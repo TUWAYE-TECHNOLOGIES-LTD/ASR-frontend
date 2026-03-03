@@ -1,121 +1,163 @@
-// FILE: app/(app)/_layout.tsx
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { View, Text, Platform, StyleSheet } from 'react-native';
 
-/**
- * MAIN APP LAYOUT (Authenticated)
- * This file controls the bottom navigation bar.
- */
 export default function AppLayout() {
   return (
     <Tabs
       screenOptions={{
-        // Global styling for the tab bar
-        tabBarActiveTintColor: '#29B6F6',   // Bright blue for active tab
-        tabBarInactiveTintColor: '#94A3B8', // Grey for inactive tabs
-        tabBarStyle: {
-          height: 70,
-          paddingBottom: 10,
-          backgroundColor: '#FFFFFF',
-          borderTopWidth: 1,
-          borderTopColor: '#E2E8F0',
+        // --- 1. THE "TUWAYE AI" CUSTOM HEADER ---
+        headerTitle: () => (
+          <View style={styles.headerContainer}>
+            <Text style={styles.headerBrand}>
+              TUWAYE <Text style={styles.headerAccent}>AI</Text>
+            </Text>
+          </View>
+        ),
+        headerStyle: {
+          backgroundColor: '#F8FAFC',
+          height: 110, // Taller header to give "Upper Space" breathing room
+          shadowColor: 'transparent', // Removes the line
+          elevation: 0,
         },
-        headerShown: true,
-        headerStyle: { backgroundColor: '#F9FAFB' },
-        headerTitleStyle: { fontWeight: '700', color: '#1E293B' },
+        headerTitleAlign: 'center',
+
+        // --- 2. FLOATING TAB BAR ---
+        tabBarStyle: {
+          position: 'absolute',
+          bottom: Platform.OS === 'ios' ? 30 : 20,
+          left: 20,
+          right: 20,
+          height: 72,
+          borderRadius: 24,
+          backgroundColor: '#FFFFFF',
+          borderTopWidth: 0,
+          // Premium Shadow
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.15,
+          shadowRadius: 12,
+          elevation: 8,
+          paddingBottom: Platform.OS === 'ios' ? 25 : 12,
+          paddingTop: 12,
+        },
+        tabBarActiveTintColor: '#0EA5E9',
+        tabBarInactiveTintColor: '#94A3B8',
+        tabBarLabelStyle: {
+          fontWeight: '800',
+          fontSize: 10,
+          marginTop: 2,
+        },
       }}
     >
-      {/* 1. HOME */}
       <Tabs.Screen
         name="home"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="home-variant-outline" size={28} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons 
+              name={focused ? "home-variant" : "home-variant-outline"} 
+              size={26} color={color} 
+            />
           ),
         }}
       />
 
-      {/* 2. LET'S TALK */}
       <Tabs.Screen
         name="talk"
         options={{
-          title: "Let's Talk",
-          headerTitle: "Conversation",
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="chat-processing-outline" size={28} color={color} />
+          title: "Talk",
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons 
+              name={focused ? "message-text" : "message-text-outline"} 
+              size={26} color={color} 
+            />
           ),
         }}
       />
 
-      {/* 3. THERAPY */}
       <Tabs.Screen
         name="therapy/index"
         options={{
           title: 'Therapy',
-          headerTitle: 'Therapy Dashboard',
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="microphone-outline" size={28} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <View style={[
+              styles.centerAction,
+              { backgroundColor: focused ? '#0EA5E9' : '#0F172A' }
+            ]}>
+              <MaterialCommunityIcons name="microphone" size={28} color="white" />
+            </View>
           ),
+          tabBarLabel: () => null,
         }}
       />
 
-      {/* 4. SETTINGS */}
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="cog-outline" size={28} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons 
+              name={focused ? "cog" : "cog-outline"} 
+              size={26} color={color} 
+            />
           ),
         }}
       />
 
-      {/* 5. LOGOUT */}
       <Tabs.Screen
         name="logout"
         options={{
-          title: 'Logout',
+          title: 'Exit',
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="logout" size={28} color={color} />
+            <MaterialCommunityIcons name="logout-variant" size={26} color={color} />
           ),
         }}
       />
 
-      {/* --- HIDDEN ROUTES --- */}
-      {/* These screens exist in your folder but we hide them from the nav bar using href: null */}
-      {/* Names below match exactly what was shown in your terminal logs */}
-      
-      <Tabs.Screen 
-        name="exercise" 
-        options={{ href: null }} 
-      />
-      
-      <Tabs.Screen 
-        name="practice" 
-        options={{ href: null }} 
-      />
-
-      <Tabs.Screen 
-        name="community/index" 
-        options={{ href: null }} 
-      />
-
-      <Tabs.Screen 
-        name="feedback/index" 
-        options={{ href: null }} 
-      />
-
-      <Tabs.Screen 
-        name="profile/index" 
-        options={{ href: null }} 
-      />
-
-      <Tabs.Screen 
-        name="therapy/guardian" 
-        options={{ href: null }} 
-      />
-
+      {/* Hidden Routes Logic */}
+      {[
+        "exercise", "practice", "community/index", 
+        "feedback/index", "profile/index", "therapy/guardian"
+      ].map((route) => (
+        <Tabs.Screen key={route} name={route as any} options={{ href: null }} />
+      ))}
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  // Custom Header Styles
+  headerContainer: {
+    paddingTop: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerBrand: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#0F172A',
+    letterSpacing: -1,
+  },
+  headerAccent: {
+    color: '#0EA5E9',
+  },
+
+  // Central Therapy Button
+  centerAction: {
+    width: 58,
+    height: 58,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: -35, // This makes it "pop" out of the tab bar
+    borderWidth: 5,
+    borderColor: '#F8FAFC',
+    // Shadow for the floating button
+    shadowColor: '#0EA5E9',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+});
