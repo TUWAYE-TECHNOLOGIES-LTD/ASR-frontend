@@ -53,4 +53,5 @@ export default function AppLayout() {
       <Tabs.Screen name="therapy" options={{ href: null }} />
     </Tabs>
   );
+  
 }
