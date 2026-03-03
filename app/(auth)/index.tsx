@@ -12,6 +12,9 @@ export default function WelcomeScreen() {
       <Link href="/(auth)/signup" style={styles.link}>
         <Text>Sign Up</Text>
       </Link>
+      <Link href="/(app)/practice/word" style={styles.link}>
+        <Text>Go to word practice(dev)</Text>
+      </Link>
     </View>
   );
 }
