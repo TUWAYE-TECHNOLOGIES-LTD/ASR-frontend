@@ -1,0 +1,13 @@
+import { View, Text, StyleSheet } from 'react-native';
+
+export default function DummyPage() {
+  return (
+    <View style={styles.container}>
+      <Text>New Screen coming soon!</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' }
+});

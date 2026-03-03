@@ -1,15 +1,9 @@
-import { Text, View } from "react-native";
+// FILE: app/index.tsx
+import { Redirect } from 'expo-router';
 
 export default function Index() {
-  return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <Text>ASR</Text>
-    </View>
-  );
+  // We use "as any" only if the red underline persists 
+  // after running 'npx expo start'.
+  // But normally, this exact string works:
+  return <Redirect href="/(app)/therapy" />;
 }
