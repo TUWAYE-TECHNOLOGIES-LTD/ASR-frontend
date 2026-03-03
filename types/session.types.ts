@@ -13,3 +13,13 @@ export interface SessionState {
   score: number;
   attempts: number;
 }
+
+
+export interface TherapyModule {
+  id: string;
+  title: string;
+  icon: any; // We'll map this to MaterialCommunityIcons names
+  color: string;
+  bgColor: string;
+  route: string;
+}
