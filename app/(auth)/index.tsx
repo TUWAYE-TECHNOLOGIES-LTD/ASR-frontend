@@ -93,6 +93,19 @@ export default function WelcomeScreen() {
 
       </ScrollView>
     </SafeAreaView>
+    <View style={styles.container}>
+      <Text style={styles.title}>Welcome to ASR App</Text>
+      <Text style={styles.subtitle}>Speech Practice Made Easy</Text>
+      <Link href="/(auth)/login" style={styles.link}>
+        <Text>Login</Text>
+      </Link>
+      <Link href="/(auth)/signup" style={styles.link}>
+        <Text>Sign Up</Text>
+      </Link>
+      <Link href="/(app)/practice/word" style={styles.link}>
+        <Text>Go to word practice(dev)</Text>
+      </Link>
+    </View>
   );
 }
 

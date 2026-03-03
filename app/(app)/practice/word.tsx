@@ -1,21 +1,216 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+import ScreenWrapper from '../../../components/layout/ScreenWrapper';
+import RecordButton from '../../../components/audio/RecordButton';
+import Button from '../../../components/ui/Button';
+import PromptText from '../../../components/practice/PromptText';
+import { colors } from '../../../constants/colors';
+import { spacing } from '../../../constants/spacing';
+import { typography } from '../../../constants/typography';
+import { useAudioRecorder } from '../../../hooks/useAudioRecorder';
 
 export default function WordPracticeScreen() {
+  const router = useRouter();
+  const { isRecording, startRecording, stopRecording } = useAudioRecorder();
+
+  const [pronunciation, setPronunciation] = useState<number | null>(90);
+  const [fluency, setFluency] = useState<number | null>(85);
+
+  const word = 'Hello';
+
+  const overallLabel = useMemo(() => {
+    if (pronunciation == null || fluency == null) return '—';
+    const avg = (pronunciation + fluency) / 2;
+    if (avg >= 85) return 'Good!';
+    if (avg >= 70) return 'Fair';
+    return 'Try again';
+  }, [fluency, pronunciation]);
+
+  const onPressPlay = useCallback(() => {
+    // Placeholder for TTS/audio playback (not implemented yet in this repo).
+  }, []);
+
+  const onToggleRecording = useCallback(async () => {
+    if (isRecording) {
+      await stopRecording();
+      // Placeholder: in the future, we’ll compute these from ASR scoring.
+      setPronunciation(90);
+      setFluency(85);
+      return;
+    }
+
+    setPronunciation(null);
+    setFluency(null);
+    await startRecording();
+  }, [isRecording, startRecording, stopRecording]);
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Word Practice</Text>
-      {/* Add word practice components here */}
-    </View>
+    <ScreenWrapper style={styles.screen}>
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={10}
+          style={styles.headerIconButton}
+        >
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Word Practice</Text>
+        <View style={styles.headerRightSpacer} />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.promptCard}>
+          <PromptText text={word} style={styles.promptText} />
+          <TouchableOpacity
+            onPress={onPressPlay}
+            accessibilityRole="button"
+            accessibilityLabel="Play word audio"
+            style={styles.playButton}
+          >
+            <Ionicons name="volume-high" size={20} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.micSection}>
+          <RecordButton
+            isRecording={isRecording}
+            onPress={onToggleRecording}
+            style={styles.recordButton}
+          />
+        </View>
+
+        <View style={styles.performanceCard}>
+          <Text style={styles.performanceTitle}>Your Performance</Text>
+          <Text style={styles.performanceOverall}>{overallLabel}</Text>
+          <Text style={styles.performanceDetails}>
+            Pronunciation:{' '}
+            <Text style={styles.performanceValue}>
+              {pronunciation == null ? '—' : `${pronunciation}%`}
+            </Text>
+            {'   '}Fluency:{' '}
+            <Text style={styles.performanceValue}>{fluency == null ? '—' : `${fluency}%`}</Text>
+          </Text>
+        </View>
+
+        <Button
+          title="View Detailed Feedback"
+          onPress={() => router.push('/(app)/feedback')}
+          style={styles.feedbackButton}
+        />
+      </ScrollView>
+    </ScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
+  screen: {
+    backgroundColor: '#EAF6FF',
   },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  headerIconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  headerTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: typography.sizes.lg,
+    fontWeight: typography.weights.semibold,
+    color: colors.text,
+  },
+  headerRightSpacer: {
+    width: 40,
+    height: 40,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
+  },
+  promptCard: {
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  promptText: {
+    paddingVertical: spacing.lg,
+    paddingHorizontal: 0,
+    fontSize: typography.sizes.xxxl,
+    fontWeight: typography.weights.bold,
+    color: colors.text,
+  },
+  playButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EAF2FF',
+  },
+  micSection: {
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+  },
+  recordButton: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+  },
+  performanceCard: {
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    padding: spacing.lg,
+    alignItems: 'center',
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  performanceTitle: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.semibold,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
+  },
+  performanceOverall: {
+    fontSize: typography.sizes.xl,
+    fontWeight: typography.weights.bold,
+    color: colors.text,
+    marginBottom: spacing.sm,
+  },
+  performanceDetails: {
+    fontSize: typography.sizes.sm,
+    color: colors.textSecondary,
+  },
+  performanceValue: {
+    fontWeight: typography.weights.semibold,
+    color: colors.text,
+  },
+  feedbackButton: {
+    marginTop: spacing.sm,
   },
 });
