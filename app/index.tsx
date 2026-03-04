@@ -5,8 +5,8 @@ export default function Index() {
   const router = useRouter();
 
   useEffect(() => {
-    // Redirect to home page
-    router.replace('/home');
+    // @ts-ignore - Navigate to app group
+    router.replace('/(app)/index');
   }, []);
 
   return null;
