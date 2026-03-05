@@ -1,181 +1,101 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Tabs } from "expo-router";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import React from 'react';
+import { Tabs } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StyleSheet } from 'react-native';
 
 export default function AppLayout() {
+  const activeColor = '#29B6F6'; 
+  const inactiveColor = '#94A3B8';
+
   return (
     <Tabs
       screenOptions={{
-        // --- 1. THE "TUWAYE AI" CUSTOM HEADER ---
-        headerTitle: () => (
-          <View style={styles.headerContainer}>
-            <Text style={styles.headerBrand}>
-              TUWAYE <Text style={styles.headerAccent}>AI</Text>
-            </Text>
-          </View>
-        ),
-        headerStyle: {
-          backgroundColor: "#F8FAFC",
-          height: 110, // Taller header to give "Upper Space" breathing room
-          shadowColor: "transparent", // Removes the line
-          elevation: 0,
-        },
-        headerTitleAlign: "center",
-
-        // --- 2. FLOATING TAB BAR ---
-        tabBarStyle: {
-          position: "absolute",
-          bottom: Platform.OS === "ios" ? 30 : 20,
-          left: 20,
-          right: 20,
-          height: 72,
-          borderRadius: 24,
-          backgroundColor: "#FFFFFF",
-          borderTopWidth: 0,
-          // Premium Shadow
-          shadowColor: "#0F172A",
-          shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.15,
-          shadowRadius: 12,
-          elevation: 8,
-          paddingBottom: Platform.OS === "ios" ? 25 : 12,
-          paddingTop: 12,
-        },
-        tabBarActiveTintColor: "#0EA5E9",
-        tabBarInactiveTintColor: "#94A3B8",
-        tabBarLabelStyle: {
-          fontWeight: "800",
-          fontSize: 10,
-          marginTop: 2,
-        },
-      }}
-    >
+        headerShown: false,
+        tabBarActiveTintColor: activeColor,
+        tabBarInactiveTintColor: inactiveColor,
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
+      }}>
+      
+      {/* 1. Home */}
       <Tabs.Screen
         name="home"
         options={{
-          title: "Home",
-          href: "/(auth)/",
-          tabBarIcon: ({ color, focused }) => (
-            <MaterialCommunityIcons
-              name={focused ? "home-variant" : "home-variant-outline"}
-              size={26}
-              color={color}
-            />
+          title: 'Home',
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="home-outline" size={26} color={color} />
           ),
         }}
       />
 
+      {/* 2. Let's Talk */}
       <Tabs.Screen
-        name="talk"
+        name="talk" 
         options={{
-          title: "Talk",
-          tabBarIcon: ({ color, focused }) => (
-            <MaterialCommunityIcons
-              name={focused ? "message-text" : "message-text-outline"}
-              size={26}
-              color={color}
-            />
+          title: "Let's Talk",
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="stethoscope" size={26} color={color} />
           ),
         }}
       />
 
+      {/* 3. Therapy */}
       <Tabs.Screen
         name="therapy/index"
         options={{
-          title: "Therapy",
-          tabBarIcon: ({ focused }) => (
-            <View
-              style={[
-                styles.centerAction,
-                { backgroundColor: focused ? "#0EA5E9" : "#0F172A" },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="microphone"
-                size={28}
-                color="white"
-              />
-            </View>
-          ),
-          tabBarLabel: () => null,
-        }}
-      />
-
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: "Settings",
-          tabBarIcon: ({ color, focused }) => (
-            <MaterialCommunityIcons
-              name={focused ? "cog" : "cog-outline"}
-              size={26}
-              color={color}
-            />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="logout"
-        options={{
-          title: "Exit",
+          title: 'Therapy',
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons
-              name="logout-variant"
-              size={26}
-              color={color}
-            />
+            <MaterialCommunityIcons name="microphone-outline" size={26} color={color} />
           ),
         }}
       />
 
-      {/* Hidden Routes Logic */}
-      {[
-        "exercise",
-        "practice",
-        "community/index",
-        "feedback/index",
-        "profile/index",
-        "therapy/guardian",
-      ].map((route) => (
-        <Tabs.Screen key={route} name={route as any} options={{ href: null }} />
-      ))}
+      {/* 4. Settings */}
+      <Tabs.Screen
+        name="profile/index"
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="comment-outline" size={26} color={color} />
+          ),
+        }}
+      />
+
+      {/* 5. Logout */}
+      <Tabs.Screen
+        name="logout" 
+        options={{
+          title: 'Logout',
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="account-outline" size={26} color={color} />
+          ),
+        }}
+      />
+
+      {/* --- HIDE ALL OTHER AUTO-GENERATED TABS --- */}
+      <Tabs.Screen name="settings" options={{ href: null }} />
+      <Tabs.Screen name="practice" options={{ href: null }} />
+      <Tabs.Screen name="community/index" options={{ href: null }} />
+      <Tabs.Screen name="exercise" options={{ href: null }} />
+      <Tabs.Screen name="feedback/index" options={{ href: null }} />
+      <Tabs.Screen name="practice/index" options={{ href: null }} />
+      <Tabs.Screen name="therapy/guardian" options={{ href: null }} />
+
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  // Custom Header Styles
-  headerContainer: {
+  tabBar: {
+    height: 75,
+    paddingBottom: 15,
     paddingTop: 10,
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
   },
-  headerBrand: {
-    fontSize: 24,
-    fontWeight: "900",
-    color: "#0F172A",
-    letterSpacing: -1,
-  },
-  headerAccent: {
-    color: "#0EA5E9",
-  },
-
-  // Central Therapy Button
-  centerAction: {
-    width: 58,
-    height: 58,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: -35, // This makes it "pop" out of the tab bar
-    borderWidth: 5,
-    borderColor: "#F8FAFC",
-    // Shadow for the floating button
-    shadowColor: "#0EA5E9",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+  tabLabel: {
+    fontSize: 11,
+    fontWeight: '600',
   },
 });
