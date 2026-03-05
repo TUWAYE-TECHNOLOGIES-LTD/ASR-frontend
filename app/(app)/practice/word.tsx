@@ -1,16 +1,22 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
-import ScreenWrapper from '../../../components/layout/ScreenWrapper';
-import RecordButton from '../../../components/audio/RecordButton';
-import Button from '../../../components/ui/Button';
-import PromptText from '../../../components/practice/PromptText';
-import { colors } from '../../../constants/colors';
-import { spacing } from '../../../constants/spacing';
-import { typography } from '../../../constants/typography';
-import { useAudioRecorder } from '../../../hooks/useAudioRecorder';
+import RecordButton from "../../../components/audio/RecordButton";
+import ScreenWrapper from "../../../components/layout/ScreenWrapper";
+import PromptText from "../../../components/practice/PromptText";
+import Button from "../../../components/ui/Button";
+import { colors } from "../../../constants/colors";
+import { spacing } from "../../../constants/spacing";
+import { typography } from "../../../constants/typography";
+import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 
 export default function WordPracticeScreen() {
   const router = useRouter();
@@ -19,14 +25,14 @@ export default function WordPracticeScreen() {
   const [pronunciation, setPronunciation] = useState<number | null>(90);
   const [fluency, setFluency] = useState<number | null>(85);
 
-  const word = 'Hello';
+  const word = "Hello";
 
   const overallLabel = useMemo(() => {
-    if (pronunciation == null || fluency == null) return '—';
+    if (pronunciation == null || fluency == null) return "—";
     const avg = (pronunciation + fluency) / 2;
-    if (avg >= 85) return 'Good!';
-    if (avg >= 70) return 'Fair';
-    return 'Try again';
+    if (avg >= 85) return "Good!";
+    if (avg >= 70) return "Fair";
+    return "Try again";
   }, [fluency, pronunciation]);
 
   const onPressPlay = useCallback(() => {
@@ -51,7 +57,7 @@ export default function WordPracticeScreen() {
     <ScreenWrapper style={styles.screen}>
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => router.push("/(app)/exercise" as any)}
           accessibilityRole="button"
           accessibilityLabel="Go back"
           hitSlop={10}
@@ -63,7 +69,10 @@ export default function WordPracticeScreen() {
         <View style={styles.headerRightSpacer} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.promptCard}>
           <PromptText text={word} style={styles.promptText} />
           <TouchableOpacity
@@ -88,18 +97,20 @@ export default function WordPracticeScreen() {
           <Text style={styles.performanceTitle}>Your Performance</Text>
           <Text style={styles.performanceOverall}>{overallLabel}</Text>
           <Text style={styles.performanceDetails}>
-            Pronunciation:{' '}
+            Pronunciation:{" "}
             <Text style={styles.performanceValue}>
-              {pronunciation == null ? '—' : `${pronunciation}%`}
+              {pronunciation == null ? "—" : `${pronunciation}%`}
             </Text>
-            {'   '}Fluency:{' '}
-            <Text style={styles.performanceValue}>{fluency == null ? '—' : `${fluency}%`}</Text>
+            {"   "}Fluency:{" "}
+            <Text style={styles.performanceValue}>
+              {fluency == null ? "—" : `${fluency}%`}
+            </Text>
           </Text>
         </View>
 
         <Button
           title="View Detailed Feedback"
-          onPress={() => router.push('/(app)/feedback')}
+          onPress={() => router.push("/(app)/feedback")}
           style={styles.feedbackButton}
         />
       </ScrollView>
@@ -109,11 +120,11 @@ export default function WordPracticeScreen() {
 
 const styles = StyleSheet.create({
   screen: {
-    backgroundColor: '#EAF6FF',
+    backgroundColor: "#EAF6FF",
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
@@ -122,13 +133,13 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: colors.white,
   },
   headerTitle: {
     flex: 1,
-    textAlign: 'center',
+    textAlign: "center",
     fontSize: typography.sizes.lg,
     fontWeight: typography.weights.semibold,
     color: colors.text,
@@ -148,7 +159,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
     paddingHorizontal: spacing.md,
-    alignItems: 'center',
+    alignItems: "center",
     shadowColor: colors.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
@@ -166,12 +177,12 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EAF2FF',
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EAF2FF",
   },
   micSection: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: spacing.md,
   },
   recordButton: {
@@ -183,7 +194,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderRadius: 16,
     padding: spacing.lg,
-    alignItems: 'center',
+    alignItems: "center",
     shadowColor: colors.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,

@@ -1,11 +1,14 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AppLayout() {
-  const activeColor = '#29B6F6'; 
-  const inactiveColor = '#94A3B8';
+  const activeColor = '#FFFFFF'; 
+  const inactiveColor = 'rgba(255,255,255,0.6)';
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = 60 + insets.bottom;
 
   return (
     <Tabs
@@ -13,7 +16,7 @@ export default function AppLayout() {
         headerShown: false,
         tabBarActiveTintColor: activeColor,
         tabBarInactiveTintColor: inactiveColor,
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: [styles.tabBar, { height: tabBarHeight, paddingBottom: insets.bottom + 6 }],
         tabBarLabelStyle: styles.tabLabel,
       }}>
       
@@ -87,10 +90,8 @@ export default function AppLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    height: 75,
-    paddingBottom: 15,
     paddingTop: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#00A8E8',
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
   },
