@@ -27,7 +27,7 @@ export default function WelcomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. Ultra-Bold Header */}
+        {/* 1. Header Section */}
         <View style={styles.headerSection}>
           <Text style={styles.brandName}>
             TUWAYE <Text style={styles.brandAccent}>AI</Text>
@@ -85,7 +85,7 @@ export default function WelcomeScreen() {
           </View>
         </View>
 
-        {/* 3. Extension: Feature Highlights (Fills the middle space) */}
+        {/* 3. Feature Highlights */}
         <View style={styles.featuresGrid}>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#E0F2FE" }]}>
@@ -128,12 +128,13 @@ export default function WelcomeScreen() {
             </Text>
           </View>
 
+          {/* CHANGED: Text updated to "Get Started" and route to "/(auth)/login" */}
           <TouchableOpacity
             style={styles.getStartedBtn}
-            onPress={() => router.push("/(app)/therapy" as any)}
+            onPress={() => router.push("/(auth)/login")}
             activeOpacity={0.8}
           >
-            <Text style={styles.btnText}>Start Therapy Now</Text>
+            <Text style={styles.btnText}>Get Started</Text>
             <MaterialCommunityIcons
               name="chevron-right"
               size={28}
@@ -148,14 +149,13 @@ export default function WelcomeScreen() {
   );
 }
 
+// ... styles remain the same as your provided code
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
   scrollContent: { paddingHorizontal: 25, paddingBottom: 40 },
-
-  // Header Adjustments
   headerSection: { alignItems: "center", marginTop: 30, marginBottom: 20 },
   brandName: {
-    fontSize: 48, // Increased significantly
+    fontSize: 48,
     fontWeight: "900",
     color: "#0F172A",
     letterSpacing: -2,
@@ -169,7 +169,6 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     marginTop: 4,
   },
-
   languageToggle: {
     flexDirection: "row",
     backgroundColor: "#F1F5F9",
@@ -200,8 +199,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   langTextActive: { color: "#0EA5E9" },
-
-  // Hero Section
   heroContainer: { marginVertical: 30 },
   imageCard: {
     width: "100%",
@@ -243,8 +240,6 @@ const styles = StyleSheet.create({
     color: "#0F172A",
     textTransform: "uppercase",
   },
-
-  // New Extension: Features Grid
   featuresGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -260,8 +255,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   featLabel: { fontSize: 12, fontWeight: "700", color: "#64748B" },
-
-  // Footer
   footer: { marginTop: "auto" },
   textWrapper: { alignItems: "center", marginBottom: 25 },
   missionText: {
@@ -277,7 +270,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 20,
   },
-
   getStartedBtn: {
     backgroundColor: "#0EA5E9",
     height: 75,
