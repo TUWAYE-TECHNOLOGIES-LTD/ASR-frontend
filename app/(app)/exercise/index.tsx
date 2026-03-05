@@ -1,17 +1,18 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
 import {
-  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const CATEGORIES = [
   {
-    icon: "face-man-outline",
+    icon: "barbell-outline",
     label: "Mouth Exercises",
     route: "/(app)/practice/sound",
   },
@@ -21,17 +22,17 @@ const CATEGORIES = [
     route: "/(app)/practice/sound",
   },
   {
-    icon: "book-open-outline",
+    icon: "book-outline",
     label: "Word Practice",
     route: "/(app)/practice/word",
   },
   {
-    icon: "text-box-outline",
+    icon: "document-text-outline",
     label: "Sentence Practice",
     route: "/(app)/practice/sentence",
   },
   {
-    icon: "plus-circle-outline",
+    icon: "add-outline",
     label: "Breathing",
     route: "/(app)/practice/breathing",
   },
@@ -42,18 +43,20 @@ export default function ExerciseScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push('/(app)/therapy')} style={styles.backBtn}>
-          <MaterialCommunityIcons
-            name="chevron-left"
-            size={28}
-            color="#1E293B"
-          />
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.push("/(app)/therapy" as any)}
+        >
+          <Ionicons name="arrow-back" size={24} color="#000" />
         </TouchableOpacity>
-        <Text style={styles.title}>Exercise Categories</Text>
+        <Text style={styles.headerTitle}>Exercise Categories</Text>
+        <View style={styles.rightSpacer} />
       </View>
 
-      <View style={styles.grid}>
+      {/* GRID */}
+      <ScrollView contentContainerStyle={styles.grid}>
         {CATEGORIES.map((item) => (
           <TouchableOpacity
             key={item.label}
@@ -61,56 +64,58 @@ export default function ExerciseScreen() {
             activeOpacity={0.7}
             onPress={() => router.push(item.route as any)}
           >
-            <MaterialCommunityIcons
-              name={item.icon as any}
-              size={36}
-              color="#29B6F6"
-            />
-            <Text style={styles.cardLabel}>{item.label}</Text>
+            <Ionicons name={item.icon as any} size={42} color="#2AA3E3" />
+            <Text style={styles.cardText}>{item.label}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
+
+      {/* FLOATING CALL BUTTON */}
+      <TouchableOpacity style={styles.fab}>
+        <MaterialIcons name="call" size={26} color="#fff" />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  container: { flex: 1, backgroundColor: "#DCEAF1" },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 20,
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 30,
+    backgroundColor: "#fff",
   },
-  backBtn: { marginRight: 8 },
-  title: { fontSize: 22, fontWeight: "700", color: "#1E293B" },
+  backButton: { padding: 8 },
+  rightSpacer: { width: 32 },
+  headerTitle: { fontSize: 18, fontWeight: "600" },
   grid: {
+    padding: 16,
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingHorizontal: 16,
-    gap: 16,
+    justifyContent: "space-between",
   },
   card: {
-    width: "45%",
-    backgroundColor: "white",
-    borderRadius: 20,
-    paddingVertical: 28,
+    width: "48%",
+    backgroundColor: "#F2F2F2",
+    borderRadius: 14,
+    paddingVertical: 26,
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  cardText: { marginTop: 10, fontWeight: "600", textAlign: "center" },
+  fab: {
+    position: "absolute",
+    right: 20,
+    bottom: 90,
+    backgroundColor: "#E84C63",
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  cardLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#334155",
-    textAlign: "center",
+    elevation: 5,
   },
 });
