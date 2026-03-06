@@ -80,7 +80,7 @@ export default function LoginScreen() {
 
             <TouchableOpacity
               style={styles.loginBtn}
-              onPress={() => router.replace("/(app)/therapy" as any)}
+              onPress={() => router.replace("/(app)/home" as any)}
             >
               <Text style={styles.loginBtnText}>Log In</Text>
             </TouchableOpacity>

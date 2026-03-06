@@ -1,13 +1,5 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { Redirect } from "expo-router";
 
-export default function DummyPage() {
-  return (
-    <View style={styles.container}>
-      <Text>New Screen coming soon!</Text>
-    </View>
-  );
+export default function TalkScreen() {
+  return <Redirect href={"/(app)/communication" as any} />;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' }
-});

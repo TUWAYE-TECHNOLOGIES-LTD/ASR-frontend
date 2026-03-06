@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Dimensions,
   Image,
   Platform,
   ScrollView,
@@ -14,8 +13,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import WelcomeRobot from "../../assets/images/welcome.png";
-
-const { width, height } = Dimensions.get("window");
 
 export default function WelcomeScreen() {
   const router = useRouter();

@@ -178,7 +178,7 @@ export default function SignupScreen() {
 
           <TouchableOpacity
             style={styles.signupBtn}
-            onPress={() => router.replace("/(app)/therapy" as any)}
+            onPress={() => router.replace("/(app)/home" as any)}
           >
             <Text style={styles.signupBtnText}>Sign Up</Text>
           </TouchableOpacity>

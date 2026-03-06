@@ -26,7 +26,7 @@ export default function AppLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="home-outline" size={26} color={color} />
+            <MaterialCommunityIcons name="home" size={26} color={color} />
           ),
         }}
       />
@@ -37,7 +37,7 @@ export default function AppLayout() {
         options={{
           title: "Let's Talk",
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="stethoscope" size={26} color={color} />
+            <MaterialCommunityIcons name="microphone" size={26} color={color} />
           ),
         }}
       />
@@ -48,7 +48,7 @@ export default function AppLayout() {
         options={{
           title: 'Therapy',
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="microphone-outline" size={26} color={color} />
+            <MaterialCommunityIcons name="medical-bag" size={26} color={color} />
           ),
         }}
       />
@@ -59,7 +59,7 @@ export default function AppLayout() {
         options={{
           title: 'Settings',
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="comment-outline" size={26} color={color} />
+            <MaterialCommunityIcons name="account-cog-outline" size={26} color={color} />
           ),
         }}
       />
@@ -70,7 +70,7 @@ export default function AppLayout() {
         options={{
           title: 'Logout',
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="account-outline" size={26} color={color} />
+            <MaterialCommunityIcons name="logout" size={26} color={color} />
           ),
         }}
       />
@@ -78,11 +78,17 @@ export default function AppLayout() {
       {/* --- HIDE ALL OTHER AUTO-GENERATED TABS --- */}
       <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="practice" options={{ href: null }} />
-      <Tabs.Screen name="community/index" options={{ href: null }} />
+      <Tabs.Screen name="communication/index" options={{ href: null }} />
       <Tabs.Screen name="exercise" options={{ href: null }} />
       <Tabs.Screen name="feedback/index" options={{ href: null }} />
       <Tabs.Screen name="practice/index" options={{ href: null }} />
+      <Tabs.Screen name="practice/mouth" options={{ href: null }} />
+      <Tabs.Screen name="practice/sentence" options={{ href: null }} />
+      <Tabs.Screen name="practice/sound" options={{ href: null }} />
+      <Tabs.Screen name="practice/voice" options={{ href: null }} />
       <Tabs.Screen name="therapy/guardian" options={{ href: null }} />
+      <Tabs.Screen name="profile/edit-details" options={{ href: null }} />
+      <Tabs.Screen name="therapy/session-review" options={{ href: null }} />
 
     </Tabs>
   );

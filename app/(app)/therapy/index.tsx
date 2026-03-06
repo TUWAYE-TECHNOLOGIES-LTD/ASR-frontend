@@ -137,7 +137,10 @@ export default function TherapyDashboard() {
               <Text style={styles.sessionTopic}>Session Topic 1</Text>
               <Text style={styles.sessionDate}>Dec 25, 2023 | 2:00 PM</Text>
             </View>
-            <TouchableOpacity style={styles.reviewBtn}>
+            <TouchableOpacity
+              style={styles.reviewBtn}
+              onPress={() => router.push('/(app)/therapy/session-review' as any)}
+            >
               <Text style={styles.reviewText}>Review</Text>
             </TouchableOpacity>
           </View>
@@ -154,7 +157,10 @@ export default function TherapyDashboard() {
               <Text style={styles.sessionTopic}>Session Topic 2</Text>
               <Text style={styles.sessionDate}>Dec 26, 2023 | 2:00 PM</Text>
             </View>
-            <TouchableOpacity style={styles.reviewBtn}>
+            <TouchableOpacity
+              style={styles.reviewBtn}
+              onPress={() => router.push('/(app)/therapy/session-review' as any)}
+            >
               <Text style={styles.reviewText}>Review</Text>
             </TouchableOpacity>
           </View>

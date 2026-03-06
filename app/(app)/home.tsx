@@ -92,7 +92,7 @@ export default function HomeScreen() {
         {/* Let's Talk Card */}
         <AnimatedCard
           style={[styles.card, styles.greenCard]}
-          onPress={() => router.push("/(app)/practice" as any)}
+          onPress={() => router.push("/(app)/communication" as any)}
         >
           <View style={styles.cardInner}>
             <View
