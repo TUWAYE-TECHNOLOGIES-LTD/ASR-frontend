@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Dimensions,
   Platform,
@@ -12,19 +13,31 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useASR } from "../../../hooks/useASR";
+import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 
 const { width } = Dimensions.get("window");
 
 export default function CommunicationScreen() {
   const router = useRouter();
-  const [isRecording, setIsRecording] = useState(false);
-  const [transcribedText, setTranscribedText] = useState("");
+  const { isRecording, audioUri, startRecording, stopRecording } =
+    useAudioRecorder();
+  const { isProcessing, result, error, processAudio } = useASR();
+  const [displayText, setDisplayText] = useState("");
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  const handleMicPress = () => {
-    setIsRecording(!isRecording);
+  // When ASR returns a result, update display text
+  useEffect(() => {
+    if (result) setDisplayText(result);
+  }, [result]);
 
+  // When audioUri is set after stopRecording, send to ASR
+  useEffect(() => {
+    if (audioUri) processAudio(audioUri);
+  }, [audioUri]);
+
+  const handleMicPress = async () => {
     Animated.sequence([
       Animated.timing(scaleAnim, {
         toValue: 0.93,
@@ -39,6 +52,7 @@ export default function CommunicationScreen() {
     ]).start();
 
     if (!isRecording) {
+      await startRecording();
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -55,12 +69,11 @@ export default function CommunicationScreen() {
       ).start();
     } else {
       pulseAnim.setValue(1);
-      // Placeholder: set transcribed text after "recording"
-      setTranscribedText("I would like some water please.");
+      await stopRecording();
     }
   };
 
-  const handleClear = () => setTranscribedText("");
+  const handleClear = () => setDisplayText("");
 
   return (
     <SafeAreaView style={styles.container}>
@@ -70,7 +83,7 @@ export default function CommunicationScreen() {
           onPress={() => router.push("/(app)/home" as any)}
           activeOpacity={0.7}
         >
-          <Ionicons name="chevron-left" color="#1E293B" size={28} />
+          <Ionicons name="chevron-back" color="#1E293B" size={28} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Let's Talk</Text>
         <Ionicons name="information-circle-outline" size={24} color="#94A3B8" />
@@ -109,7 +122,7 @@ export default function CommunicationScreen() {
           </Animated.View>
 
           <Text style={styles.micLabel}>
-            {isRecording ? "Tap to stop" : "Tap to speak"}
+            {isRecording ? "Tap to stop" : isProcessing ? "Processing..." : "Tap to speak"}
           </Text>
 
           {isRecording && (
@@ -117,6 +130,17 @@ export default function CommunicationScreen() {
               <View style={styles.listeningDot} />
               <Text style={styles.listeningText}>Listening...</Text>
             </View>
+          )}
+
+          {isProcessing && !isRecording && (
+            <View style={styles.listeningBadge}>
+              <ActivityIndicator size="small" color="#00A8E8" style={{ marginRight: 8 }} />
+              <Text style={[styles.listeningText, { color: "#00A8E8" }]}>Transcribing...</Text>
+            </View>
+          )}
+
+          {error && !isProcessing && (
+            <Text style={styles.errorText}>{error}</Text>
           )}
         </View>
 
@@ -129,17 +153,17 @@ export default function CommunicationScreen() {
             </TouchableOpacity>
           </View>
           <View style={styles.outputBody}>
-            <Text style={transcribedText ? styles.outputText : styles.outputPlaceholder}>
-              {transcribedText || "Your speech will appear here..."}
+            <Text style={displayText ? styles.outputText : styles.outputPlaceholder}>
+              {displayText || "Your speech will appear here..."}
             </Text>
           </View>
         </View>
 
         {/* Send Button */}
         <TouchableOpacity
-          style={[styles.sendButton, !transcribedText && styles.sendButtonDisabled]}
+          style={[styles.sendButton, !displayText && styles.sendButtonDisabled]}
           activeOpacity={0.8}
-          disabled={!transcribedText}
+          disabled={!displayText}
         >
           <Ionicons name="send" color="white" size={20} />
           <Text style={styles.sendButtonText}>Send Message</Text>
@@ -262,6 +286,12 @@ const styles = StyleSheet.create({
     color: "#EF4444",
     fontSize: 13,
     fontWeight: "600",
+  },
+  errorText: {
+    marginTop: 10,
+    fontSize: 13,
+    color: "#EF4444",
+    textAlign: "center",
   },
   outputCard: {
     backgroundColor: "white",

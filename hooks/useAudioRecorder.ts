@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Alert, Platform } from 'react-native';
-import { Audio } from 'expo-av';
+import { Audio } from "expo-av";
+import { useEffect, useState } from "react";
+import { Alert } from "react-native";
 
 export function useAudioRecorder() {
   const [isRecording, setIsRecording] = useState(false);
@@ -19,7 +19,10 @@ export function useAudioRecorder() {
     try {
       const { granted } = await Audio.requestPermissionsAsync();
       if (!granted) {
-        Alert.alert('Permission required', 'Please enable microphone access to record audio.');
+        Alert.alert(
+          "Permission required",
+          "Please enable microphone access to record audio.",
+        );
         return;
       }
 
@@ -27,26 +30,44 @@ export function useAudioRecorder() {
         allowsRecordingIOS: true,
         playsInSilentModeIOS: true,
         staysActiveInBackground: false,
-        interruptionModeIOS: Audio.InterruptionModeIOS.DoNotMix,
         shouldDuckAndroid: true,
-        interruptionModeAndroid: Audio.InterruptionModeAndroid.DoNotMix,
         playThroughEarpieceAndroid: false,
       });
 
-      const { recording: newRecording } = await Audio.Recording.createAsync(
-        Platform.select({
-          ios: Audio.RecordingOptionsPresets.HIGH_QUALITY,
-          android: Audio.RecordingOptionsPresets.HIGH_QUALITY,
-          default: Audio.RecordingOptionsPresets.HIGH_QUALITY,
-        })
-      );
+      const WAV_OPTIONS: Audio.RecordingOptions = {
+        android: {
+          extension: ".wav",
+          outputFormat: Audio.AndroidOutputFormat.DEFAULT,
+          audioEncoder: Audio.AndroidAudioEncoder.DEFAULT,
+          sampleRate: 16000,
+          numberOfChannels: 1,
+          bitRate: 256000,
+        },
+        ios: {
+          extension: ".wav",
+          audioQuality: Audio.IOSAudioQuality.HIGH,
+          sampleRate: 16000,
+          numberOfChannels: 1,
+          bitRate: 256000,
+          linearPCMBitDepth: 16,
+          linearPCMIsBigEndian: false,
+          linearPCMIsFloat: false,
+        },
+        web: { mimeType: "audio/wav", bitsPerSecond: 256000 },
+      };
+
+      const { recording: newRecording } =
+        await Audio.Recording.createAsync(WAV_OPTIONS);
 
       setRecording(newRecording);
       setIsRecording(true);
       setAudioUri(null);
     } catch (error) {
-      console.error('Failed to start recording', error);
-      Alert.alert('Recording error', 'Unable to start recording. Please try again.');
+      console.error("Failed to start recording", error);
+      Alert.alert(
+        "Recording error",
+        "Unable to start recording. Please try again.",
+      );
     }
   };
 
@@ -60,8 +81,11 @@ export function useAudioRecorder() {
         setAudioUri(uri);
       }
     } catch (error) {
-      console.error('Failed to stop recording', error);
-      Alert.alert('Recording error', 'Unable to stop recording. Please try again.');
+      console.error("Failed to stop recording", error);
+      Alert.alert(
+        "Recording error",
+        "Unable to stop recording. Please try again.",
+      );
     } finally {
       setIsRecording(false);
       setRecording(null);
