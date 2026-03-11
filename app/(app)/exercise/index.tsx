@@ -70,10 +70,18 @@ export default function ExerciseScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.push("/(app)/therapy" as any)}>
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#1E293B" />
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={28}
+            color="#1E293B"
+          />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Exercise Categories</Text>
-        <MaterialCommunityIcons name="filter-variant" size={24} color="#94A3B8" />
+        <MaterialCommunityIcons
+          name="filter-variant"
+          size={24}
+          color="#94A3B8"
+        />
       </View>
 
       <ScrollView

@@ -139,7 +139,9 @@ export default function TherapyDashboard() {
             </View>
             <TouchableOpacity
               style={styles.reviewBtn}
-              onPress={() => router.push('/(app)/therapy/session-review' as any)}
+              onPress={() =>
+                router.push("/(app)/therapy/session-review" as any)
+              }
             >
               <Text style={styles.reviewText}>Review</Text>
             </TouchableOpacity>
@@ -159,7 +161,9 @@ export default function TherapyDashboard() {
             </View>
             <TouchableOpacity
               style={styles.reviewBtn}
-              onPress={() => router.push('/(app)/therapy/session-review' as any)}
+              onPress={() =>
+                router.push("/(app)/therapy/session-review" as any)
+              }
             >
               <Text style={styles.reviewText}>Review</Text>
             </TouchableOpacity>

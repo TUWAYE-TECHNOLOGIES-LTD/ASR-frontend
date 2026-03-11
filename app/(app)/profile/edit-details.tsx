@@ -26,11 +26,11 @@ export default function EditDetailsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push('/(app)/profile' as any)}>
+        <TouchableOpacity onPress={() => router.push("/(app)/profile" as any)}>
           <MaterialCommunityIcons name="close" size={26} color="#64748B" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit {label}</Text>
-        <TouchableOpacity onPress={() => router.push('/(app)/profile' as any)}>
+        <TouchableOpacity onPress={() => router.push("/(app)/profile" as any)}>
           <Text style={styles.saveText}>Done</Text>
         </TouchableOpacity>
       </View>
