@@ -92,14 +92,10 @@ export default function AppLayout() {
       <Tabs.Screen name="communication/index" options={{ href: null }} />
       <Tabs.Screen name="exercise" options={{ href: null }} />
       <Tabs.Screen name="feedback/index" options={{ href: null }} />
-      <Tabs.Screen name="practice/index" options={{ href: null }} />
-      <Tabs.Screen name="practice/mouth" options={{ href: null }} />
-      <Tabs.Screen name="practice/sentence" options={{ href: null }} />
-      <Tabs.Screen name="practice/sound" options={{ href: null }} />
-      <Tabs.Screen name="practice/voice" options={{ href: null }} />
       <Tabs.Screen name="therapy/guardian" options={{ href: null }} />
       <Tabs.Screen name="profile/edit-details" options={{ href: null }} />
       <Tabs.Screen name="therapy/session-review" options={{ href: null }} />
+      <Tabs.Screen name="community/index" options={{ href: null }} />
     </Tabs>
   );
 }

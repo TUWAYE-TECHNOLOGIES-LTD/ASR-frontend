@@ -1,194 +1,500 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
+import { useAudioPlayer } from "expo-audio";
+import * as Speech from "expo-speech";
 import { useRouter } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
   Dimensions,
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useASR } from "../../../hooks/useASR";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 
-const { width } = Dimensions.get("window");
+const { width, height } = Dimensions.get("window");
+const DRAWER_WIDTH = width * 0.78;
+const PHRASES_KEY = "quick_phrases";
+
+type QuickPhrase = { id: string; text: string; savedAt: number };
+
+// States the screen can be in
+type ScreenState = "idle" | "recording" | "processing" | "review" | "typing";
 
 export default function CommunicationScreen() {
   const router = useRouter();
   const { isRecording, audioUri, startRecording, stopRecording } =
     useAudioRecorder();
   const { isProcessing, result, error, processAudio } = useASR();
-  const [displayText, setDisplayText] = useState("");
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  // When ASR returns a result, update display text
+  const [screenState, setScreenState] = useState<ScreenState>("idle");
+  const [displayText, setDisplayText] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+
+  // Quick Phrases drawer
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [phrases, setPhrases] = useState<QuickPhrase[]>([]);
+  const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const backdropAnim = useRef(new Animated.Value(0)).current;
+
+  const openDrawer = () => {
+    setDrawerOpen(true);
+    Animated.parallel([
+      Animated.timing(drawerAnim, { toValue: 0, duration: 280, useNativeDriver: true }),
+      Animated.timing(backdropAnim, { toValue: 0.45, duration: 280, useNativeDriver: true }),
+    ]).start();
+  };
+
+  const closeDrawer = () => {
+    Animated.parallel([
+      Animated.timing(drawerAnim, { toValue: -DRAWER_WIDTH, duration: 240, useNativeDriver: true }),
+      Animated.timing(backdropAnim, { toValue: 0, duration: 240, useNativeDriver: true }),
+    ]).start(() => setDrawerOpen(false));
+  };
+
+  const loadPhrases = useCallback(async () => {
+    try {
+      const raw = await AsyncStorage.getItem(PHRASES_KEY);
+      setPhrases(raw ? JSON.parse(raw) : []);
+    } catch {}
+  }, []);
+
+  const savePhrase = useCallback(async (text: string) => {
+    const newPhrase: QuickPhrase = { id: Date.now().toString(), text: text.trim(), savedAt: Date.now() };
+    const updated = [newPhrase, ...phrases].slice(0, 20); // keep last 20
+    setPhrases(updated);
+    await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
+  }, [phrases]);
+
+  const deletePhrase = useCallback(async (id: string) => {
+    const updated = phrases.filter(p => p.id !== id);
+    setPhrases(updated);
+    await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
+  }, [phrases]);
+
+  const speakText = (text: string) => {
+    Speech.speak(text, { language: "en" });
+  };
+
+  // Original recording playback
+  const [isPlayingRecording, setIsPlayingRecording] = useState(false);
+  const player = useAudioPlayer(audioUri ?? undefined);
+
+  const handlePlayRecording = async () => {
+    if (!audioUri) return;
+    try {
+      if (isPlayingRecording) {
+        player.pause();
+        setIsPlayingRecording(false);
+      } else {
+        player.seekTo(0);
+        player.play();
+        setIsPlayingRecording(true);
+      }
+    } catch (e) {
+      console.error("Playback error", e);
+    }
+  };
+
+  // Reset playing state when recording finishes
   useEffect(() => {
-    if (result) setDisplayText(result);
+    if (!player.playing && isPlayingRecording) {
+      setIsPlayingRecording(false);
+    }
+  }, [player.playing]);
+
+  useEffect(() => { loadPhrases(); }, []);
+
+  // Ripple animations
+  const ring1 = useRef(new Animated.Value(1)).current;
+  const ring2 = useRef(new Animated.Value(1)).current;
+  const ring3 = useRef(new Animated.Value(1)).current;
+  const ringOpacity1 = useRef(new Animated.Value(0.5)).current;
+  const ringOpacity2 = useRef(new Animated.Value(0.35)).current;
+  const ringOpacity3 = useRef(new Animated.Value(0.2)).current;
+  const rippleAnim = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    if (isRecording) {
+      const animate = () => {
+        rippleAnim.current = Animated.loop(
+          Animated.parallel([
+            Animated.sequence([
+              Animated.timing(ring1, {
+                toValue: 1.15,
+                duration: 900,
+                useNativeDriver: true,
+              }),
+              Animated.timing(ring1, {
+                toValue: 1,
+                duration: 900,
+                useNativeDriver: true,
+              }),
+            ]),
+            Animated.sequence([
+              Animated.timing(ring2, {
+                toValue: 1.28,
+                duration: 1100,
+                useNativeDriver: true,
+              }),
+              Animated.timing(ring2, {
+                toValue: 1,
+                duration: 1100,
+                useNativeDriver: true,
+              }),
+            ]),
+            Animated.sequence([
+              Animated.timing(ring3, {
+                toValue: 1.42,
+                duration: 1300,
+                useNativeDriver: true,
+              }),
+              Animated.timing(ring3, {
+                toValue: 1,
+                duration: 1300,
+                useNativeDriver: true,
+              }),
+            ]),
+          ]),
+        );
+        rippleAnim.current.start();
+      };
+      animate();
+    } else {
+      rippleAnim.current?.stop();
+      ring1.setValue(1);
+      ring2.setValue(1);
+      ring3.setValue(1);
+    }
+    return () => rippleAnim.current?.stop();
+  }, [isRecording]);
+
+  useEffect(() => {
+    if (result) {
+      setDisplayText(result);
+      setScreenState("review");
+    }
   }, [result]);
 
-  // When audioUri is set after stopRecording, send to ASR
+  useEffect(() => {
+    if (isProcessing) setScreenState("processing");
+    else if (!isRecording && !result) setScreenState("idle");
+  }, [isProcessing]);
+
+  useEffect(() => {
+    if (isRecording) setScreenState("recording");
+  }, [isRecording]);
+
   useEffect(() => {
     if (audioUri) processAudio(audioUri);
   }, [audioUri]);
 
   const handleMicPress = async () => {
-    Animated.sequence([
-      Animated.timing(scaleAnim, {
-        toValue: 0.93,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
     if (!isRecording) {
+      setDisplayText("");
       await startRecording();
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 1.08,
-            duration: 900,
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseAnim, {
-            toValue: 1,
-            duration: 900,
-            useNativeDriver: true,
-          }),
-        ]),
-      ).start();
     } else {
-      pulseAnim.setValue(1);
       await stopRecording();
     }
   };
 
-  const handleClear = () => setDisplayText("");
+  const handleReSpeak = async () => {
+    setDisplayText("");
+    await startRecording();
+  };
+
+  const handleConfirm = async () => {
+    if (displayText.trim()) {
+      await savePhrase(displayText.trim());
+      speakText(displayText.trim());
+    }
+    setIsEditing(false);
+    setDisplayText("");
+    setScreenState("idle");
+  };
+
+  const handlePlayAudio = () => {
+    if (!displayText) return;
+    speakText(displayText);
+  };
+
+  const handleTypeMode = () => {
+    setDisplayText("");
+    setScreenState("typing");
+    setIsEditing(true);
+  };
+
+  const micSize = width * 0.36;
+  const isActive = screenState === "recording";
+  const showReview = screenState === "review" || screenState === "typing";
 
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.push("/(app)/home" as any)}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="chevron-back" color="#1E293B" size={28} />
+        <TouchableOpacity onPress={openDrawer} activeOpacity={0.7}>
+          <Ionicons name="menu" color="#1E293B" size={28} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Let's Talk</Text>
-        <Ionicons name="information-circle-outline" size={24} color="#94A3B8" />
+        <TouchableOpacity onPress={() => router.push("/(app)/home" as any)} activeOpacity={0.7}>
+          <Ionicons name="chevron-back" color="#1E293B" size={28} />
+        </TouchableOpacity>
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={0}
       >
-        {/* Subtitle */}
-        <Text style={styles.subtitle}>
-          Tap the microphone and speak clearly
-        </Text>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.body}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Mic area with ripple rings */}
+          <View style={styles.micArea}>
+            {/* Ripple rings — only 2 rings to stay within bounds */}
+            <Animated.View
+              style={[
+                styles.ring,
+                styles.ring2,
+                { transform: [{ scale: ring2 }], opacity: ringOpacity2 },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.ring,
+                styles.ring1,
+                { transform: [{ scale: ring1 }], opacity: ringOpacity1 },
+              ]}
+            />
 
-        {/* Mic Button Card */}
-        <View style={styles.micCard}>
-          <Animated.View
-            style={{
-              transform: [
-                { scale: scaleAnim },
-                { scale: isRecording ? pulseAnim : 1 },
-              ],
-            }}
-          >
+            {/* Mic button */}
             <TouchableOpacity
               activeOpacity={0.85}
-              style={[styles.micButton, isRecording && styles.micButtonActive]}
+              style={[
+                styles.micButton,
+                { width: micSize, height: micSize, borderRadius: micSize / 2 },
+                isActive && styles.micButtonActive,
+              ]}
               onPress={handleMicPress}
+              disabled={screenState === "processing"}
             >
-              <Ionicons
-                name={isRecording ? "stop" : "mic"}
-                color="white"
-                size={48}
-              />
+              {screenState === "processing" ? (
+                <ActivityIndicator color={GREEN} size="large" />
+              ) : (
+                <>
+                  <Ionicons
+                    name={isActive ? "stop" : "mic"}
+                    color={isActive ? "#EF4444" : GREEN}
+                    size={36}
+                  />
+                  <Text style={[styles.tapLabel, isActive && styles.tapLabelActive]}>
+                    {isActive ? "tap to stop" : "tap to record"}
+                  </Text>
+                </>
+              )}
             </TouchableOpacity>
-          </Animated.View>
+          </View>
 
-          <Text style={styles.micLabel}>
-            {isRecording ? "Tap to stop" : isProcessing ? "Processing..." : "Tap to speak"}
+          {/* State label */}
+          <Text style={styles.stateLabel}>
+            {screenState === "idle" && "Tap the mic to speak"}
+            {screenState === "recording" && "Listening... tap to stop"}
+            {screenState === "processing" && "Transcribing..."}
+            {screenState === "review" && "REVIEW YOUR MESSAGE"}
+            {screenState === "typing" && "Type your message"}
           </Text>
 
-          {isRecording && (
-            <View style={styles.listeningBadge}>
-              <View style={styles.listeningDot} />
-              <Text style={styles.listeningText}>Listening...</Text>
+          {/* Text box — always visible, editable in review/typing */}
+          <View style={styles.textCard}>
+            {isEditing ? (
+              <TextInput
+                style={styles.textInput}
+                value={displayText}
+                onChangeText={setDisplayText}
+                multiline
+                autoFocus
+                placeholder="Type your message..."
+                placeholderTextColor="#CBD5E1"
+              />
+            ) : (
+              <Text
+                style={
+                  displayText ? styles.outputText : styles.outputPlaceholder
+                }
+              >
+                {displayText ||
+                  "The transcribed message will appear here for you to check if it's correct."}
+              </Text>
+            )}
+            <View style={styles.textCardActions}>
+              {/* Replay original recording */}
+              {audioUri && screenState === "review" && (
+                <TouchableOpacity
+                  style={styles.cardActionBtn}
+                  onPress={handlePlayRecording}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={isPlayingRecording ? "pause-circle" : "play-circle"}
+                    size={22}
+                    color="#64748B"
+                  />
+                </TouchableOpacity>
+              )}
+              {showReview && (
+                <TouchableOpacity
+                  style={styles.cardActionBtn}
+                  onPress={() => setIsEditing(!isEditing)}
+                >
+                  <Ionicons
+                    name={isEditing ? "checkmark" : "pencil"}
+                    size={18}
+                    color="#00A8E8"
+                  />
+                </TouchableOpacity>
+              )}
             </View>
-          )}
+          </View>
 
-          {isProcessing && !isRecording && (
-            <View style={styles.listeningBadge}>
-              <ActivityIndicator size="small" color="#00A8E8" style={{ marginRight: 8 }} />
-              <Text style={[styles.listeningText, { color: "#00A8E8" }]}>Transcribing...</Text>
+          {/* Review confirmation row */}
+          {showReview && (
+            <View style={styles.reviewSection}>
+              <Text style={styles.reviewQuestion}>
+                Is this message correct?
+              </Text>
+              <View style={styles.reviewButtons}>
+                <TouchableOpacity
+                  style={[styles.reviewBtn, styles.confirmBtn]}
+                  activeOpacity={0.8}
+                  onPress={handleConfirm}
+                >
+                  <Ionicons name="checkmark-circle" size={20} color="white" />
+                  <Text style={styles.reviewBtnText}>Confirm</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.reviewBtn, styles.respeakBtn]}
+                  activeOpacity={0.8}
+                  onPress={handleReSpeak}
+                >
+                  <Ionicons name="mic" size={20} color="white" />
+                  <Text style={styles.reviewBtnText}>Re-Speak</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           )}
 
           {error && !isProcessing && (
             <Text style={styles.errorText}>{error}</Text>
           )}
-        </View>
 
-        {/* Text Output Card */}
-        <View style={styles.outputCard}>
-          <View style={styles.outputHeader}>
-            <Text style={styles.outputLabel}>Speech Output</Text>
-            <TouchableOpacity onPress={handleClear}>
-              <Text style={styles.clearText}>Clear</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.outputBody}>
-            <Text style={displayText ? styles.outputText : styles.outputPlaceholder}>
-              {displayText || "Your speech will appear here..."}
-            </Text>
-          </View>
-        </View>
+          <View style={{ height: 20 }} />
+        </ScrollView>
+      </KeyboardAvoidingView>
 
-        {/* Send Button */}
+      {/* Bottom action bar */}
+      <View style={styles.bottomBar}>
         <TouchableOpacity
-          style={[styles.sendButton, !displayText && styles.sendButtonDisabled]}
-          activeOpacity={0.8}
-          disabled={!displayText}
+          style={styles.bottomIconBtn}
+          onPress={handleTypeMode}
+          activeOpacity={0.7}
         >
-          <Ionicons name="send" color="white" size={20} />
-          <Text style={styles.sendButtonText}>Send Message</Text>
+          <Ionicons name="keypad-outline" size={26} color="#64748B" />
         </TouchableOpacity>
 
-        <View style={{ height: 100 }} />
-      </ScrollView>
+        <TouchableOpacity
+          style={[
+            styles.playAudioBtn,
+            !displayText && styles.playAudioDisabled,
+          ]}
+          activeOpacity={0.8}
+          onPress={handlePlayAudio}
+          disabled={!displayText}
+        >
+          <Ionicons name="volume-high" size={22} color="white" />
+          <Text style={styles.playAudioText}>PLAY AUDIO</Text>
+        </TouchableOpacity>
 
-      {/* Floating Emergency Button */}
-      <TouchableOpacity
-        style={styles.fab}
-        activeOpacity={0.8}
-        onPress={() => router.push("/(app)/therapy/guardian" as any)}
-      >
-        <Ionicons name="call" color="white" size={26} />
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.callBtn}
+          activeOpacity={0.8}
+          onPress={() => router.push("/(app)/therapy/guardian" as any)}
+        >
+          <Ionicons name="call" color="white" size={24} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Drawer backdrop */}
+      {drawerOpen && (
+        <TouchableWithoutFeedback onPress={closeDrawer}>
+          <Animated.View style={[styles.backdrop, { opacity: backdropAnim }]} />
+        </TouchableWithoutFeedback>
+      )}
+
+      {/* Quick Phrases Drawer */}
+      <Animated.View style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}>
+        <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+          <View style={styles.drawerHeader}>
+            <Text style={styles.drawerTitle}>Quick Phrases</Text>
+            <TouchableOpacity onPress={closeDrawer} activeOpacity={0.7}>
+              <Ionicons name="close" size={26} color="#1E293B" />
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={styles.drawerList} showsVerticalScrollIndicator={false}>
+            {phrases.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Ionicons name="chatbubble-ellipses-outline" size={48} color="#CBD5E1" />
+                <Text style={styles.emptyText}>No saved phrases yet.</Text>
+                <Text style={styles.emptySubText}>Record a message and confirm it to save it here.</Text>
+              </View>
+            ) : (
+              phrases.map((phrase) => (
+                <View key={phrase.id} style={styles.phraseCard}>
+                  <Text style={styles.phraseText} numberOfLines={3}>{phrase.text}</Text>
+                  <View style={styles.phraseActions}>
+                    <TouchableOpacity
+                      style={styles.phrasePlayBtn}
+                      onPress={() => speakText(phrase.text)}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="play" size={16} color="white" />
+                      <Text style={styles.phrasePlayText}>Play</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.phraseDeleteBtn}
+                      onPress={() => deletePhrase(phrase.id)}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
+const GREEN = "#3DC896";
+const GREEN_LIGHT = "#E8FAF3";
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
+  container: { flex: 1, backgroundColor: "#F5F9FF", flexDirection: "column" },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -199,166 +505,208 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1E293B",
-  },
-  scrollContent: {
-    padding: 20,
+  headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
+  body: {
     alignItems: "center",
+    paddingHorizontal: 24,
+    paddingTop: 30,
+    paddingBottom: 16,
   },
-  subtitle: {
-    fontSize: 15,
-    color: "#64748B",
-    marginBottom: 28,
-    textAlign: "center",
-    lineHeight: 22,
+  tapLabel: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: GREEN,
+    letterSpacing: 0.5,
+    marginTop: 4,
+    textTransform: "lowercase",
   },
-  micCard: {
+  tapLabelActive: { color: "#EF4444" },
+  micArea: {
+    width: width * 0.72,
+    height: width * 0.72,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  ring: {
+    position: "absolute",
+    borderRadius: 999,
+    backgroundColor: "transparent",
+    borderWidth: 2,
+    borderColor: GREEN,
+  },
+  ring1: { width: width * 0.5, height: width * 0.5 },
+  ring2: { width: width * 0.62, height: width * 0.62 },
+  micButton: {
     backgroundColor: "white",
-    borderRadius: 24,
-    padding: 36,
+    borderWidth: 2,
+    borderColor: GREEN,
+    justifyContent: "center",
     alignItems: "center",
-    width: "100%",
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+    zIndex: 10,
     ...Platform.select({
       ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
+        shadowColor: GREEN,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.2,
+        shadowRadius: 16,
       },
-      android: { elevation: 3 },
+      android: { elevation: 6 },
     }),
   },
-  micButton: {
-    width: width * 0.38,
-    height: width * 0.38,
-    borderRadius: (width * 0.38) / 2,
-    backgroundColor: "#00A8E8",
+  micButtonActive: { borderColor: "#EF4444" },
+  keyboardFab: {
+    position: "absolute",
+    left: 0,
+    top: "40%",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "white",
     justifyContent: "center",
     alignItems: "center",
     ...Platform.select({
       ios: {
-        shadowColor: "#00A8E8",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.35,
-        shadowRadius: 16,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 6,
       },
-      android: { elevation: 10 },
+      android: { elevation: 4 },
     }),
   },
-  micButtonActive: {
-    backgroundColor: "#EF4444",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#EF4444",
-      },
-      android: {},
-    }),
-  },
-  micLabel: {
-    marginTop: 18,
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#475569",
-  },
-  listeningBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 12,
-    backgroundColor: "#FEF2F2",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  listeningDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#EF4444",
-    marginRight: 8,
-  },
-  listeningText: {
-    color: "#EF4444",
+  stateLabel: {
     fontSize: 13,
-    fontWeight: "600",
-  },
-  errorText: {
-    marginTop: 10,
-    fontSize: 13,
-    color: "#EF4444",
+    fontWeight: "700",
+    color: "#64748B",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    marginBottom: 18,
     textAlign: "center",
   },
-  outputCard: {
-    backgroundColor: "white",
-    borderRadius: 20,
+  textCard: {
     width: "100%",
-    marginBottom: 20,
+    backgroundColor: "white",
+    borderRadius: 16,
+    padding: 18,
+    minHeight: 100,
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    overflow: "hidden",
+    marginBottom: 16,
     ...Platform.select({
       ios: {
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06,
-        shadowRadius: 10,
+        shadowRadius: 8,
       },
       android: { elevation: 2 },
     }),
   },
-  outputHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-    backgroundColor: "#F8FAFC",
-  },
-  outputLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#64748B",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  clearText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#00A8E8",
-  },
-  outputBody: {
-    minHeight: 140,
-    padding: 18,
-    justifyContent: "center",
-  },
-  outputText: {
-    fontSize: 18,
+  textInput: {
+    fontSize: 17,
     color: "#1E293B",
-    lineHeight: 28,
-    fontWeight: "500",
+    lineHeight: 26,
+    minHeight: 80,
+    textAlignVertical: "top",
   },
+  outputText: { fontSize: 17, color: "#1E293B", lineHeight: 26 },
   outputPlaceholder: {
-    fontSize: 16,
-    color: "#CBD5E1",
-    textAlign: "center",
+    fontSize: 15,
+    color: "#94A3B8",
     fontStyle: "italic",
+    lineHeight: 24,
   },
-  sendButton: {
+  editIcon: { position: "absolute", top: 12, right: 14 },
+  textCardActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 8,
+  },
+  cardActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#F1F5F9",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  reviewSection: { width: "100%", alignItems: "center", marginBottom: 12 },
+  reviewQuestion: {
+    fontSize: 15,
+    color: "#475569",
+    fontWeight: "600",
+    marginBottom: 14,
+  },
+  reviewButtons: { flexDirection: "row", gap: 14, width: "100%" },
+  reviewBtn: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
+  confirmBtn: {
+    backgroundColor: GREEN,
+    ...Platform.select({
+      ios: {
+        shadowColor: GREEN,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+      },
+      android: { elevation: 4 },
+    }),
+  },
+  respeakBtn: {
+    backgroundColor: "#F472B6",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#F472B6",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+      },
+      android: { elevation: 4 },
+    }),
+  },
+  reviewBtnText: { color: "white", fontWeight: "700", fontSize: 15 },
+  errorText: {
+    fontSize: 13,
+    color: "#EF4444",
+    textAlign: "center",
+    marginTop: 8,
+  },
+  bottomBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: "white",
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  bottomIconBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#F1F5F9",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  playAudioBtn: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
     backgroundColor: "#00A8E8",
-    borderRadius: 16,
-    paddingVertical: 16,
-    width: "100%",
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+    borderRadius: 30,
     ...Platform.select({
       ios: {
         shadowColor: "#00A8E8",
@@ -369,32 +717,88 @@ const styles = StyleSheet.create({
       android: { elevation: 6 },
     }),
   },
-  sendButtonDisabled: {
-    opacity: 0.4,
-  },
-  sendButtonText: {
+  playAudioDisabled: { opacity: 0.4 },
+  playAudioText: {
     color: "white",
-    fontSize: 16,
     fontWeight: "700",
+    fontSize: 15,
+    letterSpacing: 0.5,
   },
-  fab: {
-    position: "absolute",
-    bottom: 90,
-    right: 20,
-    backgroundColor: "#EF4444",
-    width: 60,
-    height: 60,
-    borderRadius: 22,
+  callBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#3DC896",
     justifyContent: "center",
     alignItems: "center",
     ...Platform.select({
       ios: {
-        shadowColor: "#EF4444",
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.4,
-        shadowRadius: 12,
+        shadowColor: "#3DC896",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.35,
+        shadowRadius: 8,
       },
-      android: { elevation: 10 },
+      android: { elevation: 6 },
     }),
+  },
+
+  // Drawer
+  backdrop: {
+    position: "absolute",
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: "#000",
+    zIndex: 10,
+  },
+  drawer: {
+    position: "absolute",
+    top: 0, left: 0, bottom: 0,
+    width: DRAWER_WIDTH,
+    backgroundColor: "white",
+    zIndex: 20,
+    ...Platform.select({
+      ios: { shadowColor: "#000", shadowOffset: { width: 4, height: 0 }, shadowOpacity: 0.15, shadowRadius: 12 },
+      android: { elevation: 16 },
+    }),
+  },
+  drawerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  drawerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
+  drawerList: { padding: 16, gap: 12 },
+  emptyState: { alignItems: "center", paddingTop: 60, paddingHorizontal: 20 },
+  emptyText: { fontSize: 16, fontWeight: "600", color: "#94A3B8", marginTop: 16 },
+  emptySubText: { fontSize: 13, color: "#CBD5E1", textAlign: "center", marginTop: 8, lineHeight: 20 },
+  phraseCard: {
+    backgroundColor: "#F8FAFC",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  phraseText: { fontSize: 15, color: "#1E293B", lineHeight: 22, marginBottom: 10 },
+  phraseActions: { flexDirection: "row", alignItems: "center", gap: 10 },
+  phrasePlayBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: GREEN,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  phrasePlayText: { color: "white", fontSize: 13, fontWeight: "700" },
+  phraseDeleteBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#FEE2E2",
+    justifyContent: "center",
+    alignItems: "center",
   },
 });
