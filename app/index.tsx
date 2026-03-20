@@ -1,15 +1,6 @@
-import { Text, View } from "react-native";
+import { Redirect } from 'expo-router';
 
 export default function Index() {
-  return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <Text>ASR</Text>
-    </View>
-  );
+  // Directs the user to the landing page in app/(auth)/index.tsx
+  return <Redirect href={"/(auth)/" as any} />;
 }

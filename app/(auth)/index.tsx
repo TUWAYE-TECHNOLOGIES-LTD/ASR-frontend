@@ -1,43 +1,292 @@
-import { Link } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import React, { useState } from "react";
+import {
+  Image,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import WelcomeRobot from "../../assets/images/welcome.png";
 
 export default function WelcomeScreen() {
+  const router = useRouter();
+  const [language, setLanguage] = useState("EN");
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Welcome to ASR App</Text>
-      <Text style={styles.subtitle}>Speech Practice Made Easy</Text>
-      <Link href="/(auth)/login" style={styles.link}>
-        <Text>Login</Text>
-      </Link>
-      <Link href="/(auth)/signup" style={styles.link}>
-        <Text>Sign Up</Text>
-      </Link>
-    </View>
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 1. Header Section */}
+        <View style={styles.headerSection}>
+          <Text style={styles.brandName}>
+            TUWAYE <Text style={styles.brandAccent}>AI</Text>
+          </Text>
+          <View style={styles.underline} />
+
+          <View style={styles.languageToggle}>
+            <TouchableOpacity
+              onPress={() => setLanguage("EN")}
+              style={[
+                styles.langBtn,
+                language === "EN" && styles.langBtnActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.langText,
+                  language === "EN" && styles.langTextActive,
+                ]}
+              >
+                ENGLISH
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setLanguage("LG")}
+              style={[
+                styles.langBtn,
+                language === "LG" && styles.langBtnActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.langText,
+                  language === "LG" && styles.langTextActive,
+                ]}
+              >
+                LUGANDA
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* 2. Hero Visual Card */}
+        <View style={styles.heroContainer}>
+          <View style={styles.imageCard}>
+            <Image
+              source={WelcomeRobot}
+              style={styles.heroImage}
+              resizeMode="contain"
+            />
+            <View style={styles.floatingBadge}>
+              <MaterialCommunityIcons name="robot" size={18} color="#0EA5E9" />
+              <Text style={styles.badgeText}>Smart Assistant</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* 3. Feature Highlights */}
+        <View style={styles.featuresGrid}>
+          <View style={styles.featureItem}>
+            <View style={[styles.featIcon, { backgroundColor: "#E0F2FE" }]}>
+              <MaterialCommunityIcons
+                name="microphone"
+                size={24}
+                color="#0EA5E9"
+              />
+            </View>
+            <Text style={styles.featLabel}>Voice Analysis</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <View style={[styles.featIcon, { backgroundColor: "#F0FDF4" }]}>
+              <MaterialCommunityIcons
+                name="chart-line"
+                size={24}
+                color="#22C55E"
+              />
+            </View>
+            <Text style={styles.featLabel}>Daily Progress</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <View style={[styles.featIcon, { backgroundColor: "#FEF2F2" }]}>
+              <MaterialCommunityIcons
+                name="shield-check"
+                size={24}
+                color="#EF4444"
+              />
+            </View>
+            <Text style={styles.featLabel}>Safe & Private</Text>
+          </View>
+        </View>
+
+        {/* 4. Footer CTA */}
+        <View style={styles.footer}>
+          <View style={styles.textWrapper}>
+            <Text style={styles.missionText}>Master Your Speech</Text>
+            <Text style={styles.subText}>
+              Start your journey to clear communication today.
+            </Text>
+          </View>
+
+          {/* CHANGED: Text updated to "Get Started" and route to "/(auth)/login" */}
+          <TouchableOpacity
+            style={styles.getStartedBtn}
+            onPress={() => router.push("/(auth)/login")}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.btnText}>Get Started</Text>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={28}
+              color="white"
+            />
+          </TouchableOpacity>
+
+          <Text style={styles.trustMarks}>TRUSTED BY SPEECH SPECIALISTS</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
+// ... styles remain the same as your provided code
 const styles = StyleSheet.create({
-  container: {
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  scrollContent: { paddingHorizontal: 25, paddingBottom: 40 },
+  headerSection: { alignItems: "center", marginTop: 30, marginBottom: 20 },
+  brandName: {
+    fontSize: 48,
+    fontWeight: "900",
+    color: "#0F172A",
+    letterSpacing: -2,
+    lineHeight: 52,
+  },
+  brandAccent: { color: "#0EA5E9" },
+  underline: {
+    height: 6,
+    width: 60,
+    backgroundColor: "#0EA5E9",
+    borderRadius: 3,
+    marginTop: 4,
+  },
+  languageToggle: {
+    flexDirection: "row",
+    backgroundColor: "#F1F5F9",
+    padding: 5,
+    borderRadius: 15,
+    marginTop: 25,
+    width: 240,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  langBtn: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    paddingVertical: 10,
+    alignItems: "center",
+    borderRadius: 12,
   },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    marginBottom: 10,
+  langBtnActive: {
+    backgroundColor: "white",
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
   },
-  subtitle: {
-    fontSize: 18,
+  langText: {
+    color: "#94A3B8",
+    fontWeight: "800",
+    fontSize: 13,
+    letterSpacing: 0.5,
+  },
+  langTextActive: { color: "#0EA5E9" },
+  heroContainer: { marginVertical: 30 },
+  imageCard: {
+    width: "100%",
+    height: 280,
+    borderRadius: 35,
+    backgroundColor: "white",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "#F1F5F9",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.08,
+        shadowRadius: 24,
+      },
+      android: { elevation: 10 },
+    }),
+  },
+  heroImage: { width: "80%", height: "80%" },
+  floatingBadge: {
+    position: "absolute",
+    top: 20,
+    left: 20,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "#E0F2FE",
+  },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#0F172A",
+    textTransform: "uppercase",
+  },
+  featuresGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 40,
   },
-  link: {
-    marginVertical: 10,
-    padding: 15,
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    minWidth: 200,
-    textAlign: 'center',
+  featureItem: { alignItems: "center", flex: 1 },
+  featIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 18,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  featLabel: { fontSize: 12, fontWeight: "700", color: "#64748B" },
+  footer: { marginTop: "auto" },
+  textWrapper: { alignItems: "center", marginBottom: 25 },
+  missionText: {
+    fontSize: 24,
+    color: "#0F172A",
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  subText: {
+    fontSize: 15,
+    color: "#64748B",
+    marginTop: 10,
+    textAlign: "center",
+    paddingHorizontal: 20,
+  },
+  getStartedBtn: {
+    backgroundColor: "#0EA5E9",
+    height: 75,
+    borderRadius: 22,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 10,
+    elevation: 6,
+    shadowColor: "#0EA5E9",
+    shadowOpacity: 0.3,
+    shadowRadius: 15,
+  },
+  btnText: { color: "white", fontSize: 22, fontWeight: "800" },
+  trustMarks: {
+    fontSize: 11,
+    color: "#94A3B8",
+    fontWeight: "700",
+    textAlign: "center",
+    marginTop: 25,
+    letterSpacing: 1.2,
   },
 });
