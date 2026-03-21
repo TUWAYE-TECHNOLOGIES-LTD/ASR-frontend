@@ -39,6 +39,15 @@ export default function AppLayout() {
         name="talk"
         options={{
           title: "Let's Talk",
+          href: null,
+        }}
+      />
+
+      {/* 2b. Communication */}
+      <Tabs.Screen
+        name="communication/index"
+        options={{
+          title: "Let's Talk",
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons name="microphone" size={26} color={color} />
           ),
@@ -89,7 +98,6 @@ export default function AppLayout() {
       {/* --- HIDE ALL OTHER AUTO-GENERATED TABS --- */}
       <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="practice" options={{ href: null }} />
-      <Tabs.Screen name="communication/index" options={{ href: null }} />
       <Tabs.Screen name="exercise" options={{ href: null }} />
       <Tabs.Screen name="feedback/index" options={{ href: null }} />
       <Tabs.Screen name="therapy/guardian" options={{ href: null }} />

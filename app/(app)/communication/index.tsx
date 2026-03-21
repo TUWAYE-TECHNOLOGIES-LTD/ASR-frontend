@@ -86,6 +86,37 @@ export default function CommunicationScreen() {
     Speech.speak(text, { language: "en" });
   };
 
+  // TTS play/pause state
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const handlePlayAudio = () => {
+    if (!displayText) return;
+    if (isSpeaking) {
+      Speech.stop();
+      setIsSpeaking(false);
+    } else {
+      setIsSpeaking(true);
+      Speech.speak(displayText, {
+        language: "en-UG",  // Try Ugandan locale first
+        pitch: 1.1,         // Slightly higher pitch
+        rate: 0.9,          // Slightly slower, more natural
+        onDone: () => setIsSpeaking(false),
+        onStopped: () => setIsSpeaking(false),
+        onError: () => {
+          // Fallback to standard English if en-UG not available
+          Speech.speak(displayText, {
+            language: "en",
+            pitch: 1.1,
+            rate: 0.9,
+            onDone: () => setIsSpeaking(false),
+            onStopped: () => setIsSpeaking(false),
+            onError: () => setIsSpeaking(false),
+          });
+        },
+      });
+    }
+  };
+
   // Original recording playback
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const player = useAudioPlayer(audioUri ?? undefined);
@@ -221,11 +252,6 @@ export default function CommunicationScreen() {
     setIsEditing(false);
     setDisplayText("");
     setScreenState("idle");
-  };
-
-  const handlePlayAudio = () => {
-    if (!displayText) return;
-    speakText(displayText);
   };
 
   const handleTypeMode = () => {
@@ -418,13 +444,14 @@ export default function CommunicationScreen() {
           style={[
             styles.playAudioBtn,
             !displayText && styles.playAudioDisabled,
+            isSpeaking && styles.playAudioPausing,
           ]}
           activeOpacity={0.8}
           onPress={handlePlayAudio}
           disabled={!displayText}
         >
-          <Ionicons name="volume-high" size={22} color="white" />
-          <Text style={styles.playAudioText}>PLAY AUDIO</Text>
+          <Ionicons name={isSpeaking ? "pause" : "volume-high"} size={22} color="white" />
+          <Text style={styles.playAudioText}>{isSpeaking ? "PAUSE" : "PLAY AUDIO"}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -718,6 +745,7 @@ const styles = StyleSheet.create({
     }),
   },
   playAudioDisabled: { opacity: 0.4 },
+  playAudioPausing: { backgroundColor: "#F59E0B" },
   playAudioText: {
     color: "white",
     fontWeight: "700",
