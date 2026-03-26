@@ -1,20 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useLang } from "../../contexts/LanguageContext";
 
 export default function SignupScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const [showPassword, setShowPassword] = useState(false);
 
   return (
@@ -28,7 +21,7 @@ export default function SignupScreen() {
             color="#29B6F6"
           />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Create Account</Text>
+        <Text style={styles.headerTitle}>{t("signup_header")}</Text>
         <View style={{ width: 32 }} />
       </View>
 
@@ -40,158 +33,86 @@ export default function SignupScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.heroTitle}>Join Tuwaye AI</Text>
-          <Text style={styles.heroSub}>
-            Setting up your communication profile is the first step to clarity.
-          </Text>
+          <Text style={styles.heroTitle}>{t("signup_title")}</Text>
+          <Text style={styles.heroSub}>{t("signup_sub")}</Text>
 
-          {/* Section: Personal Details */}
           <View style={styles.sectionHeader}>
-            <MaterialCommunityIcons
-              name="account-outline"
-              size={20}
-              color="#29B6F6"
-            />
-            <Text style={styles.sectionLabel}>PERSONAL DETAILS</Text>
+            <MaterialCommunityIcons name="account-outline" size={20} color="#29B6F6" />
+            <Text style={styles.sectionLabel}>{t("signup_personal")}</Text>
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Full Name</Text>
+            <Text style={styles.inputLabel}>{t("signup_fullname")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons
-                name="account-outline"
-                size={20}
-                color="#94A3B8"
-                style={styles.inputIcon}
-              />
-              <TextInput
-                placeholder="e.g. John Doe"
-                style={styles.input}
-                placeholderTextColor="#94A3B8"
-              />
+              <MaterialCommunityIcons name="account-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
+              <TextInput placeholder={t("signup_fullname_placeholder")} style={styles.input} placeholderTextColor="#94A3B8" />
             </View>
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Email Address</Text>
+            <Text style={styles.inputLabel}>{t("signup_email")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons
-                name="email-outline"
-                size={20}
-                color="#94A3B8"
-                style={styles.inputIcon}
-              />
-              <TextInput
-                placeholder="john@example.com"
-                style={styles.input}
-                placeholderTextColor="#94A3B8"
-              />
+              <MaterialCommunityIcons name="email-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
+              <TextInput placeholder="john@example.com" style={styles.input} placeholderTextColor="#94A3B8" />
             </View>
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Contact Number</Text>
+            <Text style={styles.inputLabel}>{t("signup_contact")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons
-                name="phone-outline"
-                size={20}
-                color="#94A3B8"
-                style={styles.inputIcon}
-              />
-              <TextInput
-                placeholder="+1 (555) 000-0000"
-                style={styles.input}
-                placeholderTextColor="#94A3B8"
-              />
+              <MaterialCommunityIcons name="phone-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
+              <TextInput placeholder="+256 700 000000" style={styles.input} placeholderTextColor="#94A3B8" />
             </View>
           </View>
 
-          {/* Section: Guardian Information */}
           <View style={styles.guardianCard}>
             <View style={styles.sectionHeader}>
-              <MaterialCommunityIcons
-                name="heart-outline"
-                size={20}
-                color="#64748B"
-              />
-              <Text style={[styles.sectionLabel, { color: "#64748B" }]}>
-                GUARDIAN INFORMATION
-              </Text>
+              <MaterialCommunityIcons name="heart-outline" size={20} color="#64748B" />
+              <Text style={[styles.sectionLabel, { color: "#64748B" }]}>{t("signup_guardian_section")}</Text>
             </View>
-
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Guardian Name</Text>
-              <TextInput
-                placeholder="Full name of guardian"
-                style={styles.cardInput}
-                placeholderTextColor="#94A3B8"
-              />
+              <Text style={styles.inputLabel}>{t("signup_guardian_name")}</Text>
+              <TextInput placeholder={t("signup_guardian_name_placeholder")} style={styles.cardInput} placeholderTextColor="#94A3B8" />
             </View>
-
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Guardian Contact</Text>
-              <TextInput
-                placeholder="Guardian's phone number"
-                style={styles.cardInput}
-                placeholderTextColor="#94A3B8"
-              />
+              <Text style={styles.inputLabel}>{t("signup_guardian_contact")}</Text>
+              <TextInput placeholder={t("signup_guardian_contact_placeholder")} style={styles.cardInput} placeholderTextColor="#94A3B8" />
             </View>
-
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Relationship</Text>
-              <TextInput
-                placeholder="e.g. Spouse, Parent, Caregiver"
-                style={styles.cardInput}
-                placeholderTextColor="#94A3B8"
-              />
+              <Text style={styles.inputLabel}>{t("signup_relationship")}</Text>
+              <TextInput placeholder={t("signup_relationship_placeholder")} style={styles.cardInput} placeholderTextColor="#94A3B8" />
             </View>
           </View>
 
-          {/* Section: Security */}
           <View style={[styles.sectionHeader, { marginTop: 20 }]}>
-            <MaterialCommunityIcons
-              name="shield-check-outline"
-              size={20}
-              color="#29B6F6"
-            />
-            <Text style={styles.sectionLabel}>SECURITY</Text>
+            <MaterialCommunityIcons name="shield-check-outline" size={20} color="#29B6F6" />
+            <Text style={styles.sectionLabel}>{t("signup_security")}</Text>
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Password</Text>
+            <Text style={styles.inputLabel}>{t("signup_password")}</Text>
             <View style={styles.inputWrapper}>
-              <TextInput
-                placeholder="Create a strong password"
-                style={styles.input}
-                secureTextEntry={!showPassword}
-                placeholderTextColor="#94A3B8"
-              />
+              <TextInput placeholder={t("signup_password_placeholder")} style={styles.input} secureTextEntry={!showPassword} placeholderTextColor="#94A3B8" />
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <MaterialCommunityIcons
-                  name={showPassword ? "eye-outline" : "eye-off-outline"}
-                  size={20}
-                  color="#94A3B8"
-                />
+                <MaterialCommunityIcons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
           </View>
 
-          <TouchableOpacity
-            style={styles.signupBtn}
-            onPress={() => router.replace("/(app)/home" as any)}
-          >
-            <Text style={styles.signupBtnText}>Sign Up</Text>
+          <TouchableOpacity style={styles.signupBtn} onPress={() => router.replace("/(app)/home" as any)}>
+            <Text style={styles.signupBtnText}>{t("signup_btn")}</Text>
           </TouchableOpacity>
 
           <Text style={styles.termsText}>
-            By signing up, you agree to our{" "}
-            <Text style={styles.link}>Terms of Service</Text> and{" "}
-            <Text style={styles.link}>Privacy Policy</Text>.
+            {t("signup_terms")}
+            <Text style={styles.link}>{t("signup_terms_link1")}</Text>
+            {t("signup_terms_and")}
+            <Text style={styles.link}>{t("signup_terms_link2")}</Text>.
           </Text>
 
           <TouchableOpacity onPress={() => router.push("/(auth)/login")}>
             <Text style={styles.loginLink}>
-              Already have an account? <Text style={styles.link}>Log In</Text>
+              {t("signup_have_account")}<Text style={styles.link}>{t("signup_login_link")}</Text>
             </Text>
           </TouchableOpacity>
         </ScrollView>

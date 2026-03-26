@@ -1,17 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useLang } from "../../../contexts/LanguageContext";
 
 export default function TherapyDashboard() {
   const router = useRouter();
+  const { t } = useLang();
 
   return (
     <SafeAreaView style={styles.container}>
@@ -20,7 +16,7 @@ export default function TherapyDashboard() {
         <TouchableOpacity onPress={() => router.back()}>
           <MaterialCommunityIcons name="chevron-left" size={28} color="#333" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Therapy Dashboard</Text>
+        <Text style={styles.headerTitle}>{t("therapy_header")}</Text>
         <MaterialCommunityIcons name="dots-grid" size={28} color="#94A3B8" />
       </View>
 
@@ -38,10 +34,10 @@ export default function TherapyDashboard() {
             size={24}
             color="white"
           />
-          <Text style={styles.startBtnText}>Start Therapy</Text>
+          <Text style={styles.startBtnText}>{t("therapy_start")}</Text>
         </TouchableOpacity>
 
-        <Text style={styles.sectionTitle}>Your Therapy Journey</Text>
+        <Text style={styles.sectionTitle}>{t("therapy_journey")}</Text>
 
         {/* My Progress Card */}
         <View style={styles.card}>
@@ -49,7 +45,7 @@ export default function TherapyDashboard() {
             <View style={[styles.iconBox, { backgroundColor: "#E8F5E9" }]}>
               <MaterialCommunityIcons name="pulse" size={24} color="#4CAF50" />
             </View>
-            <Text style={styles.cardLabel}>My Progress</Text>
+            <Text style={styles.cardLabel}>{t("therapy_progress")}</Text>
             <MaterialCommunityIcons
               name="chart-line"
               size={40}
@@ -78,7 +74,7 @@ export default function TherapyDashboard() {
                 color="#4CAF50"
               />
             </View>
-            <Text style={styles.cardLabel}>Assigned Exercises</Text>
+            <Text style={styles.cardLabel}>{t("therapy_assigned")}</Text>
           </View>
 
           <View style={styles.exerciseItem}>
@@ -122,7 +118,7 @@ export default function TherapyDashboard() {
                 color="#4CAF50"
               />
             </View>
-            <Text style={styles.cardLabel}>Past Sessions</Text>
+            <Text style={styles.cardLabel}>{t("therapy_past")}</Text>
           </View>
 
           <View style={styles.sessionItem}>
@@ -143,17 +139,13 @@ export default function TherapyDashboard() {
                 router.push("/(app)/therapy/session-review" as any)
               }
             >
-              <Text style={styles.reviewText}>Review</Text>
+              <Text style={styles.reviewText}>{t("therapy_review")}</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.sessionItem}>
             <View style={[styles.iconBox, { backgroundColor: "#E8F5E9" }]}>
-              <MaterialCommunityIcons
-                name="calendar-outline"
-                size={20}
-                color="#4CAF50"
-              />
+              <MaterialCommunityIcons name="calendar-outline" size={20} color="#4CAF50" />
             </View>
             <View style={styles.sessionInfo}>
               <Text style={styles.sessionTopic}>Session Topic 2</Text>
@@ -161,11 +153,9 @@ export default function TherapyDashboard() {
             </View>
             <TouchableOpacity
               style={styles.reviewBtn}
-              onPress={() =>
-                router.push("/(app)/therapy/session-review" as any)
-              }
+              onPress={() => router.push("/(app)/therapy/session-review" as any)}
             >
-              <Text style={styles.reviewText}>Review</Text>
+              <Text style={styles.reviewText}>{t("therapy_review")}</Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -17,8 +17,11 @@ import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 
+import { useLang } from "../../../contexts/LanguageContext";
+
 export default function VoiceRecordingScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const { isRecording, startRecording, stopRecording } = useAudioRecorder();
   const [recordings, setRecordings] = useState<
     Array<{ id: number; duration: string; date: string }>
@@ -55,7 +58,7 @@ export default function VoiceRecordingScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Voice Recording</Text>
+        <Text style={styles.headerTitle}>{t("voice_header")}</Text>
         <View style={styles.headerRightSpacer} />
       </View>
 
@@ -64,11 +67,8 @@ export default function VoiceRecordingScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>Record Your Voice</Text>
-          <Text style={styles.instructionText}>
-            Practice speaking freely and listen back to analyze your speech
-            patterns.
-          </Text>
+          <Text style={styles.instructionTitle}>{t("voice_instruction_title")}</Text>
+          <Text style={styles.instructionText}>{t("voice_instruction_text")}</Text>
         </View>
 
         <View style={styles.recordingSection}>
@@ -77,22 +77,16 @@ export default function VoiceRecordingScreen() {
             onPress={onToggleRecording}
             style={styles.recordButton}
           />
-          <Text style={styles.recordHint}>
-            {isRecording
-              ? "Recording in progress..."
-              : "Tap to start recording"}
-          </Text>
+          <Text style={styles.recordHint}>{isRecording ? t("voice_recording_in_progress") : t("voice_tap_start")}</Text>
         </View>
 
         <View style={styles.recordingsCard}>
-          <Text style={styles.recordingsTitle}>Your Recordings</Text>
+          <Text style={styles.recordingsTitle}>{t("voice_recordings_title")}</Text>
           {recordings.length === 0 ? (
             <View style={styles.emptyState}>
               <Ionicons name="mic-outline" size={48} color="#CBD5E1" />
-              <Text style={styles.emptyText}>No recordings yet</Text>
-              <Text style={styles.emptySubtext}>
-                Tap the button above to start
-              </Text>
+              <Text style={styles.emptyText}>{t("voice_no_recordings")}</Text>
+              <Text style={styles.emptySubtext}>{t("voice_no_recordings_sub")}</Text>
             </View>
           ) : (
             recordings.map((recording) => (
@@ -124,12 +118,7 @@ export default function VoiceRecordingScreen() {
           )}
         </View>
 
-        <Button
-          title="Analyze Recordings"
-          onPress={() => router.push("/(app)/feedback" as any)}
-          style={styles.analyzeButton}
-          disabled={recordings.length === 0}
-        />
+        <Button title={t("voice_analyze_btn")} onPress={() => router.push("/(app)/feedback" as any)} style={styles.analyzeButton} disabled={recordings.length === 0} />
       </ScrollView>
     </ScreenWrapper>
   );

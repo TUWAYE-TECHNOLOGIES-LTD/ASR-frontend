@@ -1,20 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useLang } from "../../contexts/LanguageContext";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const [showPassword, setShowPassword] = useState(false);
 
   return (
@@ -33,79 +26,45 @@ export default function LoginScreen() {
             <MaterialCommunityIcons name="pulse" size={55} color="#1E293B" />
           </View>
 
-          <Text style={styles.tagline}>
-            Empowering communication{"\n"}through voice technology.
-          </Text>
+          <Text style={styles.tagline}>{t("login_tagline")}</Text>
 
           <View style={styles.form}>
-            <Text style={styles.label}>Email or Phone Number</Text>
+            <Text style={styles.label}>{t("login_email_label")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons
-                name="email-outline"
-                size={20}
-                color="#94A3B8"
-              />
-              <TextInput
-                placeholder="Enter your contact info"
-                style={styles.input}
-                placeholderTextColor="#94A3B8"
-              />
+              <MaterialCommunityIcons name="email-outline" size={20} color="#94A3B8" />
+              <TextInput placeholder={t("login_email_placeholder")} style={styles.input} placeholderTextColor="#94A3B8" />
             </View>
 
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>{t("login_password_label")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons
-                name="lock-outline"
-                size={20}
-                color="#94A3B8"
-              />
-              <TextInput
-                placeholder="Enter your password"
-                secureTextEntry={!showPassword}
-                style={styles.input}
-                placeholderTextColor="#94A3B8"
-              />
+              <MaterialCommunityIcons name="lock-outline" size={20} color="#94A3B8" />
+              <TextInput placeholder={t("login_password_placeholder")} secureTextEntry={!showPassword} style={styles.input} placeholderTextColor="#94A3B8" />
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <MaterialCommunityIcons
-                  name={showPassword ? "eye-outline" : "eye-off-outline"}
-                  size={20}
-                  color="#94A3B8"
-                />
+                <MaterialCommunityIcons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
             <TouchableOpacity>
-              <Text style={styles.forgotText}>Forgot Password?</Text>
+              <Text style={styles.forgotText}>{t("login_forgot")}</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.loginBtn}
-              onPress={() => router.replace("/(app)/home" as any)}
-            >
-              <Text style={styles.loginBtnText}>Log In</Text>
+            <TouchableOpacity style={styles.loginBtn} onPress={() => router.replace("/(app)/home" as any)}>
+              <Text style={styles.loginBtnText}>{t("login_btn")}</Text>
             </TouchableOpacity>
 
             <View style={styles.divider}>
               <View style={styles.line} />
-              <Text style={styles.orText}>OR</Text>
+              <Text style={styles.orText}>{t("login_or")}</Text>
               <View style={styles.line} />
             </View>
 
-            {/* CHANGED: Label updated to "Sign Up" */}
-            <TouchableOpacity
-              style={styles.signUpBtn}
-              onPress={() => router.push("/(auth)/signup")}
-            >
-              <Text style={styles.signUpText}>Sign Up</Text>
-              <MaterialCommunityIcons
-                name="account-plus-outline"
-                size={22}
-                color="white"
-              />
+            <TouchableOpacity style={styles.signUpBtn} onPress={() => router.push("/(auth)/signup")}>
+              <Text style={styles.signUpText}>{t("login_signup_btn")}</Text>
+              <MaterialCommunityIcons name="account-plus-outline" size={22} color="white" />
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.footer}>SAFE • PRIVATE • ACCESSIBLE</Text>
+          <Text style={styles.footer}>{t("login_footer")}</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

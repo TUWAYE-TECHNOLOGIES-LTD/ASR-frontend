@@ -18,8 +18,11 @@ import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 
+import { useLang } from "../../../contexts/LanguageContext";
+
 export default function SoundPracticeScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const { isRecording, startRecording, stopRecording } = useAudioRecorder();
 
   const [pronunciation, setPronunciation] = useState<number | null>(null);
@@ -30,9 +33,9 @@ export default function SoundPracticeScreen() {
   const overallLabel = useMemo(() => {
     if (pronunciation == null || clarity == null) return "—";
     const avg = (pronunciation + clarity) / 2;
-    if (avg >= 85) return "Excellent!";
-    if (avg >= 70) return "Good";
-    return "Keep practicing";
+    if (avg >= 85) return t("practice_excellent");
+    if (avg >= 70) return t("practice_good");
+    return t("practice_keep");
   }, [clarity, pronunciation]);
 
   const onPressPlay = useCallback(() => {
@@ -64,7 +67,7 @@ export default function SoundPracticeScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Sound Practice</Text>
+        <Text style={styles.headerTitle}>{t("sound_header")}</Text>
         <View style={styles.headerRightSpacer} />
       </View>
 
@@ -73,10 +76,8 @@ export default function SoundPracticeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>Practice this sound:</Text>
-          <Text style={styles.instructionText}>
-            Listen carefully and repeat the sound as clearly as you can.
-          </Text>
+          <Text style={styles.instructionTitle}>{t("sound_instruction_title")}</Text>
+          <Text style={styles.instructionText}>{t("sound_instruction_text")}</Text>
         </View>
 
         <View style={styles.promptCard}>
@@ -97,31 +98,21 @@ export default function SoundPracticeScreen() {
             onPress={onToggleRecording}
             style={styles.recordButton}
           />
-          <Text style={styles.recordHint}>
-            {isRecording ? "Recording..." : "Tap to record"}
-          </Text>
+          <Text style={styles.recordHint}>{isRecording ? t("practice_recording") : t("practice_tap_record")}</Text>
         </View>
 
         <View style={styles.performanceCard}>
-          <Text style={styles.performanceTitle}>Your Performance</Text>
+          <Text style={styles.performanceTitle}>{t("practice_your_performance")}</Text>
           <Text style={styles.performanceOverall}>{overallLabel}</Text>
           <Text style={styles.performanceDetails}>
-            Pronunciation:{" "}
-            <Text style={styles.performanceValue}>
-              {pronunciation == null ? "—" : `${pronunciation}%`}
-            </Text>
-            {"   "}Clarity:{" "}
-            <Text style={styles.performanceValue}>
-              {clarity == null ? "—" : `${clarity}%`}
-            </Text>
+            {t("practice_pronunciation")}:{" "}
+            <Text style={styles.performanceValue}>{pronunciation == null ? "—" : `${pronunciation}%`}</Text>
+            {"   "}{t("practice_clarity")}:{" "}
+            <Text style={styles.performanceValue}>{clarity == null ? "—" : `${clarity}%`}</Text>
           </Text>
         </View>
 
-        <Button
-          title="View Detailed Feedback"
-          onPress={() => router.push("/(app)/feedback" as any)}
-          style={styles.feedbackButton}
-        />
+        <Button title={t("practice_feedback_btn")} onPress={() => router.push("/(app)/feedback" as any)} style={styles.feedbackButton} />
       </ScrollView>
     </ScreenWrapper>
   );

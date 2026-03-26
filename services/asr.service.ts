@@ -41,13 +41,16 @@ export async function transcribeAudio(audioUri: string): Promise<TranscriptionRe
     name: `recording.${audioUri.split(".").pop() ?? "m4a"}`,
     type: mimeType,
   } as any);
+  // Model was fine-tuned with forced_decoder_ids using token 50259 (English marker)
+  // Luganda isn't in Whisper's vocab so the model uses 'en' as its language token
+  formData.append("language", "en");
 
   const response = await fetchWithTimeout(
     ENDPOINTS.transcribe,
     {
       method: "POST",
       body: formData,
-      headers: { "Content-Type": "multipart/form-data" },
+      // Do NOT set Content-Type manually — fetch must auto-set it with the multipart boundary
     },
     TIMEOUT_MS,
   );
