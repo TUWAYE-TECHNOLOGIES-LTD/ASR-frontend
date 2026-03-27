@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useAudioPlayer } from "expo-audio";
 import { useCallback, useMemo, useState } from "react";
 import {
   ScrollView,
@@ -17,6 +18,7 @@ import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
+import { ttsService } from "../../../services/tts.service";
 
 import { useLang } from "../../../contexts/LanguageContext";
 
@@ -29,6 +31,9 @@ export default function SentencePracticeScreen() {
   const [fluency, setFluency] = useState<number | null>(null);
 
   const sentence = t("sentence_prompt");
+  const sentence = "The quick brown fox jumps over the lazy dog.";
+  // Set to "lug" for Luganda prompts; keep "en" for Ugandan English.
+  const ttsLanguage: "en" | "lug" = "lug";
 
   const overallLabel = useMemo(() => {
     if (pronunciation == null || fluency == null) return "—";
@@ -38,9 +43,22 @@ export default function SentencePracticeScreen() {
     return t("practice_keep");
   }, [fluency, pronunciation]);
 
-  const onPressPlay = useCallback(() => {
-    // Placeholder for TTS/audio playback
-  }, []);
+  const player = useAudioPlayer(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const onPressPlay = useCallback(async () => {
+    if (isPlaying) return;
+    try {
+      setIsPlaying(true);
+      const uri = ttsService.getAudioUrl(sentence, ttsLanguage);
+      player.replace({ uri });
+      player.play();
+    } catch (e) {
+      console.error("TTS error", e);
+    } finally {
+      setIsPlaying(false);
+    }
+  }, [isPlaying, player, sentence]);
 
   const onToggleRecording = useCallback(async () => {
     if (isRecording) {
@@ -87,8 +105,13 @@ export default function SentencePracticeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Play sentence audio"
             style={styles.playButton}
+            disabled={isPlaying}
           >
-            <Ionicons name="volume-high" size={20} color={colors.primary} />
+            <Ionicons
+              name={isPlaying ? "hourglass-outline" : "volume-high"}
+              size={20}
+              color={colors.primary}
+            />
           </TouchableOpacity>
         </View>
 
