@@ -11,6 +11,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import { useLang } from "../../contexts/LanguageContext";
 
 function AnimatedCard({
   style,
@@ -56,6 +57,7 @@ function AnimatedCard({
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { t } = useLang();
 
   return (
     <View style={styles.container}>
@@ -77,16 +79,14 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>Speech Without{"\n"}Barriers</Text>
+        <Text style={styles.title}>{t("home_title")}</Text>
 
         {/* Tip Card */}
         <View style={styles.tipCard}>
           <View style={styles.tipIconWrap}>
             <Text style={{ fontSize: 22 }}>🙂</Text>
           </View>
-          <Text style={styles.tipText}>
-            Tip: Practice just 5 minutes today for big results!
-          </Text>
+          <Text style={styles.tipText}>{t("home_tip")}</Text>
         </View>
 
         {/* Let's Talk Card */}
@@ -95,21 +95,11 @@ export default function HomeScreen() {
           onPress={() => router.push("/(app)/communication" as any)}
         >
           <View style={styles.cardInner}>
-            <View
-              style={[
-                styles.cardIcon,
-                { backgroundColor: "rgba(255,255,255,0.25)" },
-              ]}
-            >
+            <View style={[styles.cardIcon, { backgroundColor: "rgba(255,255,255,0.25)" }]}>
               <Ionicons name="mic" size={28} color="#fff" />
             </View>
-            <Text style={styles.cardTitleWhite}>Let's Talk</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={22}
-              color="rgba(255,255,255,0.85)"
-              style={{ marginLeft: "auto" }}
-            />
+            <Text style={styles.cardTitleWhite}>{t("home_lets_talk")}</Text>
+            <Ionicons name="chevron-forward" size={22} color="rgba(255,255,255,0.85)" style={{ marginLeft: "auto" }} />
           </View>
         </AnimatedCard>
 
@@ -119,9 +109,7 @@ export default function HomeScreen() {
             <View style={[styles.miniIcon, { backgroundColor: "#EAF4FB" }]}>
               <Ionicons name="water-outline" size={20} color="#4A90D9" />
             </View>
-            <Text style={styles.miniCardText}>
-              Calm Breathing{"\n"}Exercise
-            </Text>
+            <Text style={styles.miniCardText}>{t("home_breathing")}</Text>
           </View>
         </View>
 
@@ -131,26 +119,14 @@ export default function HomeScreen() {
           onPress={() => router.push("/(app)/therapy" as any)}
         >
           <View style={styles.cardInner}>
-            <View
-              style={[
-                styles.cardIcon,
-                { backgroundColor: "rgba(255,255,255,0.25)" },
-              ]}
-            >
+            <View style={[styles.cardIcon, { backgroundColor: "rgba(255,255,255,0.25)" }]}>
               <Ionicons name="medkit-outline" size={28} color="#fff" />
             </View>
             <View style={styles.cardTextBlock}>
-              <Text style={styles.cardTitleWhite}>Therapy Services</Text>
-              <Text style={styles.cardSubWhite}>
-                Personalized speech practice
-              </Text>
+              <Text style={styles.cardTitleWhite}>{t("home_therapy")}</Text>
+              <Text style={styles.cardSubWhite}>{t("home_therapy_sub")}</Text>
             </View>
-            <Ionicons
-              name="chevron-forward"
-              size={22}
-              color="rgba(255,255,255,0.85)"
-              style={{ marginLeft: "auto" }}
-            />
+            <Ionicons name="chevron-forward" size={22} color="rgba(255,255,255,0.85)" style={{ marginLeft: "auto" }} />
           </View>
         </AnimatedCard>
 

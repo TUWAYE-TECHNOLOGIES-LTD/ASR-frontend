@@ -14,51 +14,20 @@ import Button from "../../../components/ui/Button";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
-
-const MOUTH_EXERCISES = [
-  {
-    id: 1,
-    title: "Lip Stretches",
-    description: "Smile wide, then pucker your lips. Repeat 10 times.",
-    duration: "30 seconds",
-    icon: "happy-outline",
-  },
-  {
-    id: 2,
-    title: "Tongue Stretches",
-    description:
-      "Stick your tongue out and move it side to side. Repeat 10 times.",
-    duration: "30 seconds",
-    icon: "fitness-outline",
-  },
-  {
-    id: 3,
-    title: "Jaw Exercises",
-    description: "Open your mouth wide, then close slowly. Repeat 10 times.",
-    duration: "30 seconds",
-    icon: "body-outline",
-  },
-  {
-    id: 4,
-    title: "Cheek Puffs",
-    description:
-      "Puff out your cheeks with air, hold for 5 seconds. Repeat 5 times.",
-    duration: "30 seconds",
-    icon: "balloon-outline",
-  },
-  {
-    id: 5,
-    title: "Lip Trills",
-    description:
-      "Blow air through closed lips to make them vibrate. Hold for 10 seconds.",
-    duration: "30 seconds",
-    icon: "musical-notes-outline",
-  },
-];
+import { useLang } from "../../../contexts/LanguageContext";
 
 export default function MouthExercisesScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const [completedExercises, setCompletedExercises] = useState<number[]>([]);
+
+  const MOUTH_EXERCISES = [
+    { id: 1, title: t("mouth_ex1_title"), description: t("mouth_ex1_desc"), duration: "30 seconds", icon: "happy-outline" },
+    { id: 2, title: t("mouth_ex2_title"), description: t("mouth_ex2_desc"), duration: "30 seconds", icon: "fitness-outline" },
+    { id: 3, title: t("mouth_ex3_title"), description: t("mouth_ex3_desc"), duration: "30 seconds", icon: "body-outline" },
+    { id: 4, title: t("mouth_ex4_title"), description: t("mouth_ex4_desc"), duration: "30 seconds", icon: "balloon-outline" },
+    { id: 5, title: t("mouth_ex5_title"), description: t("mouth_ex5_desc"), duration: "30 seconds", icon: "musical-notes-outline" },
+  ];
 
   const toggleExercise = (id: number) => {
     if (completedExercises.includes(id)) {
@@ -84,7 +53,7 @@ export default function MouthExercisesScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Mouth Exercises</Text>
+        <Text style={styles.headerTitle}>{t("mouth_header")}</Text>
         <View style={styles.headerRightSpacer} />
       </View>
 
@@ -93,23 +62,17 @@ export default function MouthExercisesScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>
-            Strengthen Your Speech Muscles
-          </Text>
-          <Text style={styles.instructionText}>
-            Complete these exercises daily to improve your speech clarity and
-            control.
-          </Text>
+          <Text style={styles.instructionTitle}>{t("mouth_instruction_title")}</Text>
+          <Text style={styles.instructionText}>{t("mouth_instruction_text")}</Text>
         </View>
 
         <View style={styles.progressCard}>
-          <Text style={styles.progressTitle}>Today's Progress</Text>
+          <Text style={styles.progressTitle}>{t("mouth_progress_title")}</Text>
           <View style={styles.progressBarContainer}>
             <View style={[styles.progressBar, { width: `${progress}%` }]} />
           </View>
           <Text style={styles.progressText}>
-            {completedExercises.length} of {MOUTH_EXERCISES.length} completed (
-            {progress}%)
+            {completedExercises.length} {t("mouth_progress_of")} {MOUTH_EXERCISES.length} {t("mouth_progress_completed")} ({progress}%)
           </Text>
         </View>
 
@@ -158,12 +121,7 @@ export default function MouthExercisesScreen() {
           })}
         </View>
 
-        <Button
-          title="Complete Session"
-          onPress={() => router.push("/(app)/feedback" as any)}
-          style={styles.completeButton}
-          disabled={completedExercises.length === 0}
-        />
+        <Button title={t("practice_complete_btn")} onPress={() => router.push("/(app)/feedback" as any)} style={styles.completeButton} disabled={completedExercises.length === 0} />
       </ScrollView>
     </ScreenWrapper>
   );

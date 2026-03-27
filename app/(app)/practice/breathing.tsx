@@ -16,8 +16,11 @@ import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 
+import { useLang } from "../../../contexts/LanguageContext";
+
 export default function BreathingExerciseScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const [isActive, setIsActive] = useState(false);
   const [phase, setPhase] = useState<"inhale" | "hold" | "exhale">("inhale");
   const [countdown, setCountdown] = useState(4);
@@ -82,7 +85,7 @@ export default function BreathingExerciseScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Breathing Exercise</Text>
+        <Text style={styles.headerTitle}>{t("breathing_header")}</Text>
         <View style={styles.headerRightSpacer} />
       </View>
 
@@ -91,11 +94,8 @@ export default function BreathingExerciseScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>Box Breathing Technique</Text>
-          <Text style={styles.instructionText}>
-            Follow the circle and breathe: Inhale for 4 seconds, hold for 4
-            seconds, exhale for 4 seconds.
-          </Text>
+          <Text style={styles.instructionTitle}>{t("breathing_instruction_title")}</Text>
+          <Text style={styles.instructionText}>{t("breathing_instruction_text")}</Text>
         </View>
 
         <View style={styles.breathingContainer}>
@@ -114,11 +114,7 @@ export default function BreathingExerciseScreen() {
             ]}
           >
             <Text style={styles.phaseText}>
-              {phase === "inhale"
-                ? "Breathe In"
-                : phase === "hold"
-                  ? "Hold"
-                  : "Breathe Out"}
+              {phase === "inhale" ? t("breathing_inhale") : phase === "hold" ? t("breathing_hold") : t("breathing_exhale")}
             </Text>
             <Text style={styles.countdownText}>{countdown}</Text>
           </Animated.View>
@@ -138,26 +134,22 @@ export default function BreathingExerciseScreen() {
         </View>
 
         <View style={styles.benefitsCard}>
-          <Text style={styles.benefitsTitle}>Benefits</Text>
+          <Text style={styles.benefitsTitle}>{t("breathing_benefits_title")}</Text>
           <View style={styles.benefitItem}>
             <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-            <Text style={styles.benefitText}>Reduces stress and anxiety</Text>
+            <Text style={styles.benefitText}>{t("breathing_benefit1")}</Text>
           </View>
           <View style={styles.benefitItem}>
             <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-            <Text style={styles.benefitText}>Improves speech control</Text>
+            <Text style={styles.benefitText}>{t("breathing_benefit2")}</Text>
           </View>
           <View style={styles.benefitItem}>
             <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-            <Text style={styles.benefitText}>Enhances focus and clarity</Text>
+            <Text style={styles.benefitText}>{t("breathing_benefit3")}</Text>
           </View>
         </View>
 
-        <Button
-          title="Complete Session"
-          onPress={() => router.push("/(app)/feedback" as any)}
-          style={styles.completeButton}
-        />
+        <Button title={t("practice_complete_btn")} onPress={() => router.push("/(app)/feedback" as any)} style={styles.completeButton} />
       </ScrollView>
     </ScreenWrapper>
   );

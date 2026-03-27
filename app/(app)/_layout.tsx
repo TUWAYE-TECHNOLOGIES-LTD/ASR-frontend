@@ -3,12 +3,14 @@ import { Tabs } from "expo-router";
 import React from "react";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLang } from "../../contexts/LanguageContext";
 
 export default function AppLayout() {
   const activeColor = "#FFFFFF";
   const inactiveColor = "rgba(255,255,255,0.6)";
   const insets = useSafeAreaInsets();
   const tabBarHeight = 60 + insets.bottom;
+  const { t } = useLang();
 
   return (
     <Tabs
@@ -23,63 +25,52 @@ export default function AppLayout() {
         tabBarLabelStyle: styles.tabLabel,
       }}
     >
-      {/* 1. Home */}
       <Tabs.Screen
         name="home"
         options={{
-          title: "Home",
+          title: t("nav_home"),
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons name="home" size={26} color={color} />
           ),
         }}
       />
 
-      {/* 2. Let's Talk */}
+      <Tabs.Screen name="talk" options={{ title: t("nav_talk"), href: null }} />
+
       <Tabs.Screen
-        name="talk"
+        name="communication/index"
         options={{
-          title: "Let's Talk",
+          title: t("nav_talk"),
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons name="microphone" size={26} color={color} />
           ),
         }}
       />
 
-      {/* 3. Therapy */}
       <Tabs.Screen
         name="therapy/index"
         options={{
-          title: "Therapy",
+          title: t("nav_therapy"),
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons
-              name="medical-bag"
-              size={26}
-              color={color}
-            />
+            <MaterialCommunityIcons name="medical-bag" size={26} color={color} />
           ),
         }}
       />
 
-      {/* 4. Settings */}
       <Tabs.Screen
         name="profile/index"
         options={{
-          title: "Settings",
+          title: t("nav_settings"),
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons
-              name="account-cog-outline"
-              size={26}
-              color={color}
-            />
+            <MaterialCommunityIcons name="account-cog-outline" size={26} color={color} />
           ),
         }}
       />
 
-      {/* 5. Logout */}
       <Tabs.Screen
         name="logout"
         options={{
-          title: "Logout",
+          title: t("nav_logout"),
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons name="logout" size={26} color={color} />
           ),
@@ -89,7 +80,6 @@ export default function AppLayout() {
       {/* --- HIDE ALL OTHER AUTO-GENERATED TABS --- */}
       <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="practice" options={{ href: null }} />
-      <Tabs.Screen name="communication/index" options={{ href: null }} />
       <Tabs.Screen name="exercise" options={{ href: null }} />
       <Tabs.Screen name="feedback/index" options={{ href: null }} />
       <Tabs.Screen name="therapy/guardian" options={{ href: null }} />

@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import React from "react";
 import React, { useEffect, useState } from "react";
 import {
   Image,
@@ -11,12 +12,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useLang } from "../../contexts/LanguageContext";
 
 import WelcomeRobot from "../../assets/images/welcome.png";
 import { languageStore } from "../../store/language.store";
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { lang, setLang, t } = useLang();
   const [language, setLanguageState] = useState<"en" | "lug">("en");
 
   useEffect(() => {
@@ -52,6 +55,10 @@ export default function WelcomeScreen() {
 
           <View style={styles.languageToggle}>
             <TouchableOpacity
+              onPress={() => setLang("EN")}
+              style={[styles.langBtn, lang === "EN" && styles.langBtnActive]}
+            >
+              <Text style={[styles.langText, lang === "EN" && styles.langTextActive]}>
               onPress={() => handleSetLanguage("en")}
               style={[
                 styles.langBtn,
@@ -68,6 +75,10 @@ export default function WelcomeScreen() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              onPress={() => setLang("LG")}
+              style={[styles.langBtn, lang === "LG" && styles.langBtnActive]}
+            >
+              <Text style={[styles.langText, lang === "LG" && styles.langTextActive]}>
               onPress={() => handleSetLanguage("lug")}
               style={[
                 styles.langBtn,
@@ -96,7 +107,7 @@ export default function WelcomeScreen() {
             />
             <View style={styles.floatingBadge}>
               <MaterialCommunityIcons name="robot" size={18} color="#0EA5E9" />
-              <Text style={styles.badgeText}>Smart Assistant</Text>
+              <Text style={styles.badgeText}>{t("welcome_badge")}</Text>
             </View>
           </View>
         </View>
@@ -111,54 +122,37 @@ export default function WelcomeScreen() {
                 color="#0EA5E9"
               />
             </View>
-            <Text style={styles.featLabel}>Voice Analysis</Text>
+            <Text style={styles.featLabel}>{t("welcome_voice")}</Text>
           </View>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#F0FDF4" }]}>
-              <MaterialCommunityIcons
-                name="chart-line"
-                size={24}
-                color="#22C55E"
-              />
+              <MaterialCommunityIcons name="chart-line" size={24} color="#22C55E" />
             </View>
-            <Text style={styles.featLabel}>Daily Progress</Text>
+            <Text style={styles.featLabel}>{t("welcome_progress")}</Text>
           </View>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#FEF2F2" }]}>
-              <MaterialCommunityIcons
-                name="shield-check"
-                size={24}
-                color="#EF4444"
-              />
+              <MaterialCommunityIcons name="shield-check" size={24} color="#EF4444" />
             </View>
-            <Text style={styles.featLabel}>Safe & Private</Text>
+            <Text style={styles.featLabel}>{t("welcome_safe")}</Text>
           </View>
         </View>
 
         {/* 4. Footer CTA */}
         <View style={styles.footer}>
           <View style={styles.textWrapper}>
-            <Text style={styles.missionText}>Master Your Speech</Text>
-            <Text style={styles.subText}>
-              Start your journey to clear communication today.
-            </Text>
+            <Text style={styles.missionText}>{t("welcome_mission")}</Text>
+            <Text style={styles.subText}>{t("welcome_sub")}</Text>
           </View>
-
-          {/* CHANGED: Text updated to "Get Started" and route to "/(auth)/login" */}
           <TouchableOpacity
             style={styles.getStartedBtn}
             onPress={() => router.push("/(auth)/login")}
             activeOpacity={0.8}
           >
-            <Text style={styles.btnText}>Get Started</Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={28}
-              color="white"
-            />
+            <Text style={styles.btnText}>{t("welcome_get_started")}</Text>
+            <MaterialCommunityIcons name="chevron-right" size={28} color="white" />
           </TouchableOpacity>
-
-          <Text style={styles.trustMarks}>TRUSTED BY SPEECH SPECIALISTS</Text>
+          <Text style={styles.trustMarks}>{t("welcome_trust")}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
