@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Image,
   Platform,
@@ -13,10 +13,29 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import WelcomeRobot from "../../assets/images/welcome.png";
+import { languageStore } from "../../store/language.store";
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const [language, setLanguage] = useState("EN");
+  const [language, setLanguageState] = useState<"en" | "lug">("en");
+
+  useEffect(() => {
+    // Subscribe to store changes
+    const unsubscribe = languageStore.subscribe(
+      (state) => state.language,
+      (lang) => setLanguageState(lang),
+    );
+
+    // Set initial value
+    setLanguageState(languageStore.getState().language);
+
+    return unsubscribe;
+  }, []);
+
+  const handleSetLanguage = (lang: "en" | "lug") => {
+    languageStore.getState().setLanguage(lang);
+    setLanguageState(lang);
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -33,32 +52,32 @@ export default function WelcomeScreen() {
 
           <View style={styles.languageToggle}>
             <TouchableOpacity
-              onPress={() => setLanguage("EN")}
+              onPress={() => handleSetLanguage("en")}
               style={[
                 styles.langBtn,
-                language === "EN" && styles.langBtnActive,
+                language === "en" && styles.langBtnActive,
               ]}
             >
               <Text
                 style={[
                   styles.langText,
-                  language === "EN" && styles.langTextActive,
+                  language === "en" && styles.langTextActive,
                 ]}
               >
                 ENGLISH
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => setLanguage("LG")}
+              onPress={() => handleSetLanguage("lug")}
               style={[
                 styles.langBtn,
-                language === "LG" && styles.langBtnActive,
+                language === "lug" && styles.langBtnActive,
               ]}
             >
               <Text
                 style={[
                   styles.langText,
-                  language === "LG" && styles.langTextActive,
+                  language === "lug" && styles.langTextActive,
                 ]}
               >
                 LUGANDA

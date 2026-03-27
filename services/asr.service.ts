@@ -1,17 +1,20 @@
 import { api } from "./api";
+import { languageStore } from "../store/language.store";
 
 const MODAL_ASR_URL =
-  "https://ack-7--custom-whisper-asr-whispertranscriber-transcribe.modal.run";
+  "https://ack-7--acam-kagimu-whisper-endpoint-transcriber-transcribe.modal.run";
 
 export const asrService = {
   async uploadAudio(audioUri: string): Promise<{ transcription: string }> {
+    const language = languageStore.getState().language;
+
     const formData = new FormData();
     formData.append("wav", {
       uri: audioUri,
       type: "audio/wav",
       name: "recording.wav",
     } as any);
-    formData.append("language", "en");
+    formData.append("language", language);
 
     const response = await fetch(MODAL_ASR_URL, {
       method: "POST",
