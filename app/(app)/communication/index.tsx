@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useAudioPlayer } from "expo-audio";
+import * as Speech from "expo-speech";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -52,6 +53,9 @@ export default function CommunicationScreen() {
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [ttsProgress, setTtsProgress] = useState(0);
   const [isTtsPlaying, setIsTtsPlaying] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [ttsError, setTtsError] = useState<string | null>(null);
   const ttsPlayer = useAudioPlayer(null);
 
   // Quick Phrases drawer
@@ -112,15 +116,58 @@ export default function CommunicationScreen() {
     [phrases],
   );
 
-  const deletePhrase = useCallback(async (id: string) => {
-    const updated = phrases.filter(p => p.id !== id);
-    setPhrases(updated);
-    await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
-  }, [phrases]);
+  const deletePhrase = useCallback(
+    async (id: string) => {
+      const updated = phrases.filter((p) => p.id !== id);
+      setPhrases(updated);
+      await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
+    },
+    [phrases],
+  );
 
   const speakText = (text: string) => {
     Speech.speak(text, { language: "en" });
   };
+
+  // Refs for pending TTS audio
+  const pendingAudioUri = useRef<string | null>(null);
+  const pendingAudioText = useRef<string | null>(null);
+
+  const preFetchTTS = useCallback(async (text: string) => {
+    try {
+      pendingAudioUri.current = null;
+      pendingAudioText.current = text;
+      setIsPreparing(true);
+      const uri = await synthesizeSpeech(text);
+      // Only store if the text hasn't changed (user didn't re-speak)
+      if (pendingAudioText.current === text) {
+        pendingAudioUri.current = uri;
+      }
+    } catch (e: any) {
+      console.error("TTS prefetch error:", e);
+    } finally {
+      setIsPreparing(false);
+    }
+  }, []);
+
+  const handlePlayAudio = useCallback(async () => {
+    if (!displayText) return;
+    try {
+      if (isSpeaking) {
+        ttsPlayer.pause();
+        setIsSpeaking(false);
+      } else {
+        setTtsError(null);
+        const uri = await synthesizeSpeech(displayText);
+        ttsPlayer.replace({ uri });
+        await ttsPlayer.play();
+        setIsSpeaking(true);
+      }
+    } catch (e: any) {
+      console.error("Audio playback error:", e);
+      setTtsError(e?.message ?? "Failed to play audio.");
+    }
+  }, [displayText, isSpeaking, ttsPlayer]);
 
   // Original recording playback
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
@@ -187,11 +234,16 @@ export default function CommunicationScreen() {
         setTtsProgress(Math.min(progress, 100));
         setIsTtsPlaying(true);
       } else {
+        setTtsProgress(0);
         setIsTtsPlaying(false);
+        // When playback completes, update isSpeaking
+        if (!ttsPlayer.playing && isSpeaking) {
+          setIsSpeaking(false);
+        }
       }
     }, 100);
     return () => clearInterval(interval);
-  }, [ttsPlayer]);
+  }, [ttsPlayer, isSpeaking]);
 
   useEffect(() => {
     loadPhrases();

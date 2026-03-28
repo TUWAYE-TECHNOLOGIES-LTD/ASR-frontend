@@ -1,7 +1,9 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { EncodingType } from "expo-file-system/legacy";
+import { languageStore } from "../store/language.store";
 
-const TTS_URL = "https://chirumatic--luganda-tts-api-ttsmodel-speak.modal.run";
+const TTS_URL =
+  "https://ack-7--acam-kagimu-whisper-endpoint-tts-synthesize.modal.run";
 const TIMEOUT_MS = 300_000; // 5 minutes — covers cold start + model download
 
 /**
@@ -9,14 +11,17 @@ const TIMEOUT_MS = 300_000; // 5 minutes — covers cold start + model download
  * Writing to a temp file is required for Android — data URIs don't play reliably.
  */
 export async function synthesizeSpeech(text: string): Promise<string> {
+  const language = languageStore.getState().language;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const response = await fetch(TTS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+    // Construct GET URL with query parameters
+    const encodedText = encodeURIComponent(text);
+    const url = `${TTS_URL}?text=${encodedText}&language=${language}`;
+
+    const response = await fetch(url, {
+      method: "GET",
       signal: controller.signal,
     });
 
@@ -29,7 +34,7 @@ export async function synthesizeSpeech(text: string): Promise<string> {
     let base64: string;
 
     if (contentType.includes("audio/")) {
-      // Raw audio bytes
+      // Raw audio bytes from GET endpoint
       const buffer = await response.arrayBuffer();
       const bytes = new Uint8Array(buffer);
       let binary = "";
@@ -77,9 +82,6 @@ export async function synthesizeSpeech(text: string): Promise<string> {
 // Supports "en" (Ugandan English, facebook/mms-tts-eng)
 //         "lug" (Luganda, facebook/mms-tts-lug)
 
-const MODAL_TTS_URL =
-  "https://ack-7--acam-kagimu-whisper-endpoint-tts-synthesize.modal.run"; // update after deploying whisper_endpoint.py
-
 export const ttsService = {
   /**
    * Returns a GET URL that streams WAV audio from the TTS endpoint.
@@ -88,6 +90,6 @@ export const ttsService = {
   getAudioUrl(text: string, language: "en" | "lug" = "en"): string {
     // URLSearchParams doesn't work in React Native — manually build query string
     const encodedText = encodeURIComponent(text);
-    return `${MODAL_TTS_URL}?text=${encodedText}&language=${language}`;
+    return `${TTS_URL}?text=${encodedText}&language=${language}`;
   },
 };

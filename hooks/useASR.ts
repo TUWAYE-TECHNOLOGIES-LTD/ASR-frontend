@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { transcribeAudio } from "@/services/asr.service";
+import { transcribeAudio } from "../services/asr.service";
 
 export function useASR() {
   const [isProcessing, setIsProcessing] = useState(false);
