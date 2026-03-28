@@ -82,8 +82,85 @@ export default function CommunicationScreen() {
     await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
   }, [phrases]);
 
+<<<<<<< Updated upstream
   const speakText = (text: string) => {
     Speech.speak(text, { language: "en" });
+=======
+  // TTS play/pause state
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [ttsError, setTtsError] = useState<string | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
+  // Pre-generated audio URI — ready before user hits Confirm
+  const pendingAudioUri = useRef<string | null>(null);
+  const pendingAudioText = useRef<string | null>(null);
+
+  const speakText = useCallback(
+    async (text: string) => {
+      try {
+        setTtsError(null);
+        setIsPreparing(true);
+        const uri = await synthesizeSpeech(text);
+        setIsPreparing(false);
+        console.log("TTS file URI:", uri);
+        ttsPlayer.replace({ uri });
+        await ttsPlayer.play();
+        setIsSpeaking(true);
+      } catch (e: any) {
+        setIsPreparing(false);
+        console.error("TTS error:", e);
+        setTtsError(e?.message ?? "Failed to play audio.");
+      }
+    },
+    [ttsPlayer],
+  );
+
+  // Pre-generate TTS in background as soon as transcription arrives
+  const preFetchTTS = useCallback(async (text: string) => {
+    try {
+      pendingAudioUri.current = null;
+      pendingAudioText.current = text;
+      setIsPreparing(true);
+      const uri = await synthesizeSpeech(text);
+      setIsPreparing(false);
+      // Only store if the text hasn't changed (user didn't re-speak)
+      if (pendingAudioText.current === text) {
+        pendingAudioUri.current = uri;
+      }
+    } catch {
+      setIsPreparing(false);
+      // Silent — if pre-fetch fails, speakText will retry on Confirm
+    }
+  }, []);
+
+  // Reset speaking state when playback ends
+  useEffect(() => {
+    if (!ttsPlayer.playing && isSpeaking) {
+      setIsSpeaking(false);
+    }
+  }, [ttsPlayer.playing]);
+
+  const handlePlayAudio = async () => {
+    if (!displayText) return;
+    if (isSpeaking) {
+      ttsPlayer.pause();
+      setIsSpeaking(false);
+    } else {
+      // Use pre-fetched audio if available for the current text
+      if (pendingAudioUri.current && pendingAudioText.current === displayText) {
+        try {
+          setTtsError(null);
+          ttsPlayer.replace({ uri: pendingAudioUri.current });
+          ttsPlayer.play();
+          setIsSpeaking(true);
+          pendingAudioUri.current = null;
+        } catch (e: any) {
+          setTtsError(e?.message ?? "Failed to play audio.");
+        }
+      } else {
+        await speakText(displayText);
+      }
+    }
+>>>>>>> Stashed changes
   };
 
   // Original recording playback
@@ -393,6 +470,11 @@ export default function CommunicationScreen() {
                   <Text style={styles.reviewBtnText}>Re-Speak</Text>
                 </TouchableOpacity>
               </View>
+              {isPreparing && (
+                <Text style={styles.preparingHint}>
+                  🔊 {t("comm_preparing_audio")}
+                </Text>
+              )}
             </View>
           )}
 
@@ -639,6 +721,12 @@ const styles = StyleSheet.create({
     color: "#475569",
     fontWeight: "600",
     marginBottom: 14,
+  },
+  preparingHint: {
+    fontSize: 12,
+    color: "#64748B",
+    marginTop: 10,
+    fontStyle: "italic",
   },
   reviewButtons: { flexDirection: "row", gap: 14, width: "100%" },
   reviewBtn: {
