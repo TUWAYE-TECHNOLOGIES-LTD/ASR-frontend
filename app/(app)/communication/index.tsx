@@ -41,7 +41,8 @@ type ScreenState = "idle" | "recording" | "processing" | "review" | "typing";
 export default function CommunicationScreen() {
   const router = useRouter();
   const { t } = useLang();
-  const { isRecording, audioUri, startRecording, stopRecording } = useAudioRecorder();
+  const { isRecording, audioUri, startRecording, stopRecording } =
+    useAudioRecorder();
   const { isProcessing, result, error, processAudio } = useASR();
 
   const [screenState, setScreenState] = useState<ScreenState>("idle");
@@ -97,18 +98,28 @@ export default function CommunicationScreen() {
     } catch {}
   }, []);
 
-  const savePhrase = useCallback(async (text: string) => {
-    const newPhrase: QuickPhrase = { id: Date.now().toString(), text: text.trim(), savedAt: Date.now() };
-    const updated = [newPhrase, ...phrases].slice(0, 20); // keep last 20
-    setPhrases(updated);
-    await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
-  }, [phrases]);
+  const savePhrase = useCallback(
+    async (text: string) => {
+      const newPhrase: QuickPhrase = {
+        id: Date.now().toString(),
+        text: text.trim(),
+        savedAt: Date.now(),
+      };
+      const updated = [newPhrase, ...phrases].slice(0, 20); // keep last 20
+      setPhrases(updated);
+      await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
+    },
+    [phrases],
+  );
 
-  const deletePhrase = useCallback(async (id: string) => {
-    const updated = phrases.filter(p => p.id !== id);
-    setPhrases(updated);
-    await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
-  }, [phrases]);
+  const deletePhrase = useCallback(
+    async (id: string) => {
+      const updated = phrases.filter((p) => p.id !== id);
+      setPhrases(updated);
+      await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
+    },
+    [phrases],
+  );
 
   // TTS play/pause state
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -118,22 +129,25 @@ export default function CommunicationScreen() {
   const pendingAudioUri = useRef<string | null>(null);
   const pendingAudioText = useRef<string | null>(null);
 
-  const speakText = useCallback(async (text: string) => {
-    try {
-      setTtsError(null);
-      setIsPreparing(true);
-      const uri = await synthesizeSpeech(text);
-      setIsPreparing(false);
-      console.log("TTS file URI:", uri);
-      ttsPlayer.replace({ uri });
-      await ttsPlayer.play();
-      setIsSpeaking(true);
-    } catch (e: any) {
-      setIsPreparing(false);
-      console.error("TTS error:", e);
-      setTtsError(e?.message ?? "Failed to play audio.");
-    }
-  }, [ttsPlayer]);
+  const speakText = useCallback(
+    async (text: string) => {
+      try {
+        setTtsError(null);
+        setIsPreparing(true);
+        const uri = await synthesizeSpeech(text);
+        setIsPreparing(false);
+        console.log("TTS file URI:", uri);
+        ttsPlayer.replace({ uri });
+        await ttsPlayer.play();
+        setIsSpeaking(true);
+      } catch (e: any) {
+        setIsPreparing(false);
+        console.error("TTS error:", e);
+        setTtsError(e?.message ?? "Failed to play audio.");
+      }
+    },
+    [ttsPlayer],
+  );
 
   // Pre-generate TTS in background as soon as transcription arrives
   const preFetchTTS = useCallback(async (text: string) => {
@@ -459,7 +473,9 @@ export default function CommunicationScreen() {
                     color={isActive ? "#EF4444" : GREEN}
                     size={36}
                   />
-                  <Text style={[styles.tapLabel, isActive && styles.tapLabelActive]}>
+                  <Text
+                    style={[styles.tapLabel, isActive && styles.tapLabelActive]}
+                  >
                     {isActive ? "tap to stop" : "tap to record"}
                   </Text>
                 </>
@@ -577,9 +593,7 @@ export default function CommunicationScreen() {
           {error && !isProcessing && (
             <Text style={styles.errorText}>{error}</Text>
           )}
-          {ttsError && (
-            <Text style={styles.errorText}>{ttsError}</Text>
-          )}
+          {ttsError && <Text style={styles.errorText}>{ttsError}</Text>}
 
           <View style={{ height: 20 }} />
         </ScrollView>
@@ -612,8 +626,14 @@ export default function CommunicationScreen() {
           onPress={handlePlayAudio}
           disabled={!displayText}
         >
-          <Ionicons name={isSpeaking ? "pause" : "volume-high"} size={22} color="white" />
-          <Text style={styles.playAudioText}>{isSpeaking ? t("comm_pause") : t("comm_play")}</Text>
+          <Ionicons
+            name={isSpeaking ? "pause" : "volume-high"}
+            size={22}
+            color="white"
+          />
+          <Text style={styles.playAudioText}>
+            {isSpeaking ? t("comm_pause") : t("comm_play")}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -649,9 +669,15 @@ export default function CommunicationScreen() {
           >
             {phrases.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="chatbubble-ellipses-outline" size={48} color="#CBD5E1" />
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={48}
+                  color="#CBD5E1"
+                />
                 <Text style={styles.emptyText}>{t("comm_no_phrases")}</Text>
-                <Text style={styles.emptySubText}>{t("comm_no_phrases_sub")}</Text>
+                <Text style={styles.emptySubText}>
+                  {t("comm_no_phrases_sub")}
+                </Text>
               </View>
             ) : (
               phrases.map((phrase) => (
@@ -666,7 +692,9 @@ export default function CommunicationScreen() {
                       activeOpacity={0.7}
                     >
                       <Ionicons name="play" size={16} color="white" />
-                      <Text style={styles.phrasePlayText}>{t("comm_play_btn")}</Text>
+                      <Text style={styles.phrasePlayText}>
+                        {t("comm_play_btn")}
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.phraseDeleteBtn}

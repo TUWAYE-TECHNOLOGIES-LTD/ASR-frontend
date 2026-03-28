@@ -19,9 +19,7 @@ export function LanguageToggle({ style }: LanguageToggleProps) {
         onPress={() => handleSetLanguage("EN")}
         style={[styles.langBtn, lang === "EN" && styles.langBtnActive]}
       >
-        <Text
-          style={[styles.langText, lang === "EN" && styles.langTextActive]}
-        >
+        <Text style={[styles.langText, lang === "EN" && styles.langTextActive]}>
           EN
         </Text>
       </TouchableOpacity>
@@ -29,9 +27,7 @@ export function LanguageToggle({ style }: LanguageToggleProps) {
         onPress={() => handleSetLanguage("LG")}
         style={[styles.langBtn, lang === "LG" && styles.langBtnActive]}
       >
-        <Text
-          style={[styles.langText, lang === "LG" && styles.langTextActive]}
-        >
+        <Text style={[styles.langText, lang === "LG" && styles.langTextActive]}>
           LUG
         </Text>
       </TouchableOpacity>

@@ -93,8 +93,12 @@ export default function SentencePracticeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>{t("sentence_instruction_title")}</Text>
-          <Text style={styles.instructionText}>{t("sentence_instruction_text")}</Text>
+          <Text style={styles.instructionTitle}>
+            {t("sentence_instruction_title")}
+          </Text>
+          <Text style={styles.instructionText}>
+            {t("sentence_instruction_text")}
+          </Text>
         </View>
 
         <View style={styles.promptCard}>
@@ -120,21 +124,34 @@ export default function SentencePracticeScreen() {
             onPress={onToggleRecording}
             style={styles.recordButton}
           />
-          <Text style={styles.recordHint}>{isRecording ? t("practice_recording") : t("practice_tap_record")}</Text>
-        </View>
-
-        <View style={styles.performanceCard}>
-          <Text style={styles.performanceTitle}>{t("practice_your_performance")}</Text>
-          <Text style={styles.performanceOverall}>{overallLabel}</Text>
-          <Text style={styles.performanceDetails}>
-            {t("practice_pronunciation")}:{" "}
-            <Text style={styles.performanceValue}>{pronunciation == null ? "—" : `${pronunciation}%`}</Text>
-            {"   "}{t("practice_fluency")}:{" "}
-            <Text style={styles.performanceValue}>{fluency == null ? "—" : `${fluency}%`}</Text>
+          <Text style={styles.recordHint}>
+            {isRecording ? t("practice_recording") : t("practice_tap_record")}
           </Text>
         </View>
 
-        <Button title={t("practice_feedback_btn")} onPress={() => router.push("/(app)/feedback" as any)} style={styles.feedbackButton} />
+        <View style={styles.performanceCard}>
+          <Text style={styles.performanceTitle}>
+            {t("practice_your_performance")}
+          </Text>
+          <Text style={styles.performanceOverall}>{overallLabel}</Text>
+          <Text style={styles.performanceDetails}>
+            {t("practice_pronunciation")}:{" "}
+            <Text style={styles.performanceValue}>
+              {pronunciation == null ? "—" : `${pronunciation}%`}
+            </Text>
+            {"   "}
+            {t("practice_fluency")}:{" "}
+            <Text style={styles.performanceValue}>
+              {fluency == null ? "—" : `${fluency}%`}
+            </Text>
+          </Text>
+        </View>
+
+        <Button
+          title={t("practice_feedback_btn")}
+          onPress={() => router.push("/(app)/feedback" as any)}
+          style={styles.feedbackButton}
+        />
       </ScrollView>
     </ScreenWrapper>
   );

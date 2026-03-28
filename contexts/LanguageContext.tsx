@@ -430,10 +430,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   };
 
   const t = (key: TranslationKey): string => translations[lang][key];
-  
+
   // Create context value - this ensures the Provider updates when lang changes
   const contextValue = { lang, setLang, t };
-  
+
   return (
     <LanguageContext.Provider value={contextValue}>
       {children}

@@ -254,8 +254,14 @@ const styles = StyleSheet.create({
     elevation: 8,
     boxShadow: "0px 8px 24px rgba(0, 0, 0, 0.2)",
   },
-  greenCard: { backgroundColor: "#3DC85C", boxShadow: "0px 8px 24px rgba(61, 200, 92, 0.2)" },
-  blueCard: { backgroundColor: "#3AACF0", boxShadow: "0px 8px 24px rgba(58, 172, 240, 0.2)" },
+  greenCard: {
+    backgroundColor: "#3DC85C",
+    boxShadow: "0px 8px 24px rgba(61, 200, 92, 0.2)",
+  },
+  blueCard: {
+    backgroundColor: "#3AACF0",
+    boxShadow: "0px 8px 24px rgba(58, 172, 240, 0.2)",
+  },
   cardInner: { flexDirection: "row", alignItems: "center", padding: 20 },
   cardIcon: {
     width: 56,

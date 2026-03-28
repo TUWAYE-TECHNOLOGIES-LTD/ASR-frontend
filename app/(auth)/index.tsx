@@ -54,10 +54,7 @@ export default function WelcomeScreen() {
           <View style={styles.languageToggle}>
             <TouchableOpacity
               onPress={() => handleSetLanguage("EN")}
-              style={[
-                styles.langBtn,
-                lang === "EN" && styles.langBtnActive,
-              ]}
+              style={[styles.langBtn, lang === "EN" && styles.langBtnActive]}
             >
               <Text
                 style={[
@@ -70,10 +67,7 @@ export default function WelcomeScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleSetLanguage("LG")}
-              style={[
-                styles.langBtn,
-                lang === "LG" && styles.langBtnActive,
-              ]}
+              style={[styles.langBtn, lang === "LG" && styles.langBtnActive]}
             >
               <Text
                 style={[
@@ -116,13 +110,21 @@ export default function WelcomeScreen() {
           </View>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#F0FDF4" }]}>
-              <MaterialCommunityIcons name="chart-line" size={24} color="#22C55E" />
+              <MaterialCommunityIcons
+                name="chart-line"
+                size={24}
+                color="#22C55E"
+              />
             </View>
             <Text style={styles.featLabel}>{t("welcome_progress")}</Text>
           </View>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#FEF2F2" }]}>
-              <MaterialCommunityIcons name="shield-check" size={24} color="#EF4444" />
+              <MaterialCommunityIcons
+                name="shield-check"
+                size={24}
+                color="#EF4444"
+              />
             </View>
             <Text style={styles.featLabel}>{t("welcome_safe")}</Text>
           </View>
@@ -140,7 +142,11 @@ export default function WelcomeScreen() {
             activeOpacity={0.8}
           >
             <Text style={styles.btnText}>{t("welcome_get_started")}</Text>
-            <MaterialCommunityIcons name="chevron-right" size={28} color="white" />
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={28}
+              color="white"
+            />
           </TouchableOpacity>
           <Text style={styles.trustMarks}>{t("welcome_trust")}</Text>
         </View>
