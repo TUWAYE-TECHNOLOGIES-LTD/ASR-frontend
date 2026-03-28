@@ -30,6 +30,8 @@ import { LanguageToggle } from "../../../components/LanguageToggle";
 const { width, height } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.78;
 const PHRASES_KEY = "quick_phrases";
+const GREEN = "#3DC896";
+const GREEN_LIGHT = "#E8FAF3";
 
 type QuickPhrase = { id: string; text: string; savedAt: number };
 
@@ -112,7 +114,6 @@ export default function CommunicationScreen() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
-  const ttsPlayer = useAudioPlayer(undefined);
   // Pre-generated audio URI — ready before user hits Confirm
   const pendingAudioUri = useRef<string | null>(null);
   const pendingAudioText = useRef<string | null>(null);
@@ -176,37 +177,6 @@ export default function CommunicationScreen() {
       } else {
         await speakText(displayText);
       }
-  const savePhrase = useCallback(
-    async (text: string) => {
-      const newPhrase: QuickPhrase = {
-        id: Date.now().toString(),
-        text: text.trim(),
-        savedAt: Date.now(),
-      };
-      const updated = [newPhrase, ...phrases].slice(0, 20); // keep last 20
-      setPhrases(updated);
-      await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
-    },
-    [phrases],
-  );
-
-  const deletePhrase = useCallback(
-    async (id: string) => {
-      const updated = phrases.filter((p) => p.id !== id);
-      setPhrases(updated);
-      await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
-    },
-    [phrases],
-  );
-
-  const speakText = async (text: string) => {
-    try {
-      const lang = languageStore.getState().language;
-      const uri = ttsService.getAudioUrl(text, lang);
-      ttsPlayer.replace({ uri });
-      await ttsPlayer.play();
-    } catch (e) {
-      console.error("Playback error:", e);
     }
   };
 
@@ -239,7 +209,7 @@ export default function CommunicationScreen() {
 
   // Recording timer
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: number | undefined;
     if (isRecording) {
       setRecordingDuration(0);
       interval = setInterval(() => {
@@ -248,7 +218,9 @@ export default function CommunicationScreen() {
     } else {
       setRecordingDuration(0);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [isRecording]);
 
   // Sync language from global store
@@ -406,18 +378,6 @@ export default function CommunicationScreen() {
     } else {
       speakText(text);
     }
-    if (displayText.trim()) {
-      await savePhrase(displayText.trim());
-      await speakText(displayText.trim());
-    }
-    setIsEditing(false);
-    setDisplayText("");
-    setScreenState("idle");
-  };
-
-  const handlePlayAudio = async () => {
-    if (!displayText) return;
-    await speakText(displayText);
   };
 
   const handleTypeMode = () => {
@@ -437,9 +397,6 @@ export default function CommunicationScreen() {
         <TouchableOpacity onPress={openDrawer} activeOpacity={0.7}>
           <Ionicons name="menu" color="#1E293B" size={28} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("comm_header")}</Text>
-        <TouchableOpacity onPress={() => router.push("/(app)/home" as any)} activeOpacity={0.7}>
-          <Ionicons name="chevron-back" color="#1E293B" size={28} />
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Let's Talk</Text>
           <LanguageToggle />
@@ -503,10 +460,6 @@ export default function CommunicationScreen() {
                     size={36}
                   />
                   <Text style={[styles.tapLabel, isActive && styles.tapLabelActive]}>
-                    {isActive ? t("comm_tap_stop") : t("comm_tap_record")}
-                  <Text
-                    style={[styles.tapLabel, isActive && styles.tapLabelActive]}
-                  >
                     {isActive ? "tap to stop" : "tap to record"}
                   </Text>
                 </>
@@ -514,13 +467,6 @@ export default function CommunicationScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* State label */}
-          <Text style={styles.stateLabel}>
-            {screenState === "idle" && t("comm_tap_mic")}
-            {screenState === "recording" && t("comm_listening")}
-            {screenState === "processing" && t("comm_transcribing")}
-            {screenState === "review" && t("comm_review")}
-            {screenState === "typing" && t("comm_type")}
           {/* State label + Recording timer + Language */}
           <View style={styles.stateContainer}>
             <Text style={styles.stateLabel}>
@@ -706,15 +652,6 @@ export default function CommunicationScreen() {
                 <Ionicons name="chatbubble-ellipses-outline" size={48} color="#CBD5E1" />
                 <Text style={styles.emptyText}>{t("comm_no_phrases")}</Text>
                 <Text style={styles.emptySubText}>{t("comm_no_phrases_sub")}</Text>
-                <Ionicons
-                  name="chatbubble-ellipses-outline"
-                  size={48}
-                  color="#CBD5E1"
-                />
-                <Text style={styles.emptyText}>No saved phrases yet.</Text>
-                <Text style={styles.emptySubText}>
-                  Record a message and confirm it to save it here.
-                </Text>
               </View>
             ) : (
               phrases.map((phrase) => (
@@ -753,9 +690,6 @@ export default function CommunicationScreen() {
   );
 }
 
-const GREEN = "#3DC896";
-const GREEN_LIGHT = "#E8FAF3";
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F5F9FF", flexDirection: "column" },
   header: {
@@ -789,6 +723,7 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
       },
       android: { elevation: 4 },
+      web: { boxShadow: "0px 4px 12px rgba(14, 165, 233, 0.25)" },
     }),
   },
   body: {

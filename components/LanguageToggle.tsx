@@ -1,50 +1,36 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { languageStore } from "../store/language.store";
+import { useLang } from "../contexts/LanguageContext";
 
 interface LanguageToggleProps {
   style?: any;
 }
 
 export function LanguageToggle({ style }: LanguageToggleProps) {
-  const [language, setLanguageState] = useState<"en" | "lug">("en");
+  const { lang, setLang } = useLang();
 
-  useEffect(() => {
-    // Subscribe to store changes
-    const unsubscribe = languageStore.subscribe(
-      (state) => state.language,
-      (lang) => setLanguageState(lang),
-    );
-
-    // Set initial value
-    setLanguageState(languageStore.getState().language);
-
-    return unsubscribe;
-  }, []);
-
-  const handleSetLanguage = (lang: "en" | "lug") => {
-    languageStore.getState().setLanguage(lang);
-    setLanguageState(lang);
+  const handleSetLanguage = (newLang: "EN" | "LG") => {
+    setLang(newLang);
   };
 
   return (
     <View style={[styles.languageToggle, style]}>
       <TouchableOpacity
-        onPress={() => handleSetLanguage("en")}
-        style={[styles.langBtn, language === "en" && styles.langBtnActive]}
+        onPress={() => handleSetLanguage("EN")}
+        style={[styles.langBtn, lang === "EN" && styles.langBtnActive]}
       >
         <Text
-          style={[styles.langText, language === "en" && styles.langTextActive]}
+          style={[styles.langText, lang === "EN" && styles.langTextActive]}
         >
           EN
         </Text>
       </TouchableOpacity>
       <TouchableOpacity
-        onPress={() => handleSetLanguage("lug")}
-        style={[styles.langBtn, language === "lug" && styles.langBtnActive]}
+        onPress={() => handleSetLanguage("LG")}
+        style={[styles.langBtn, lang === "LG" && styles.langBtnActive]}
       >
         <Text
-          style={[styles.langText, language === "lug" && styles.langTextActive]}
+          style={[styles.langText, lang === "LG" && styles.langTextActive]}
         >
           LUG
         </Text>
@@ -72,9 +58,7 @@ const styles = StyleSheet.create({
   langBtnActive: {
     backgroundColor: "white",
     elevation: 1,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
+    boxShadow: "0px 2px 4px rgba(0, 0, 0, 0.05)",
   },
   langText: {
     color: "#94A3B8",

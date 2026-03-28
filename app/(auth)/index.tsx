@@ -1,6 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
 import React, { useEffect, useState } from "react";
 import {
   Image,
@@ -12,10 +11,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLang } from "../../contexts/LanguageContext";
 
 import WelcomeRobot from "../../assets/images/welcome.png";
 import { languageStore } from "../../store/language.store";
+import { useLang } from "../../contexts/LanguageContext";
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -35,9 +34,8 @@ export default function WelcomeScreen() {
     return unsubscribe;
   }, []);
 
-  const handleSetLanguage = (lang: "en" | "lug") => {
-    languageStore.getState().setLanguage(lang);
-    setLanguageState(lang);
+  const handleSetLanguage = (lang: "EN" | "LG") => {
+    setLang(lang);
   };
 
   return (
@@ -55,40 +53,32 @@ export default function WelcomeScreen() {
 
           <View style={styles.languageToggle}>
             <TouchableOpacity
-              onPress={() => setLang("EN")}
-              style={[styles.langBtn, lang === "EN" && styles.langBtnActive]}
-            >
-              <Text style={[styles.langText, lang === "EN" && styles.langTextActive]}>
-              onPress={() => handleSetLanguage("en")}
+              onPress={() => handleSetLanguage("EN")}
               style={[
                 styles.langBtn,
-                language === "en" && styles.langBtnActive,
+                lang === "EN" && styles.langBtnActive,
               ]}
             >
               <Text
                 style={[
                   styles.langText,
-                  language === "en" && styles.langTextActive,
+                  lang === "EN" && styles.langTextActive,
                 ]}
               >
                 ENGLISH
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => setLang("LG")}
-              style={[styles.langBtn, lang === "LG" && styles.langBtnActive]}
-            >
-              <Text style={[styles.langText, lang === "LG" && styles.langTextActive]}>
-              onPress={() => handleSetLanguage("lug")}
+              onPress={() => handleSetLanguage("LG")}
               style={[
                 styles.langBtn,
-                language === "lug" && styles.langBtnActive,
+                lang === "LG" && styles.langBtnActive,
               ]}
             >
               <Text
                 style={[
                   styles.langText,
-                  language === "lug" && styles.langTextActive,
+                  lang === "LG" && styles.langTextActive,
                 ]}
               >
                 LUGANDA
@@ -198,9 +188,7 @@ const styles = StyleSheet.create({
   langBtnActive: {
     backgroundColor: "white",
     elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.1)",
   },
   langText: {
     color: "#94A3B8",
@@ -227,6 +215,7 @@ const styles = StyleSheet.create({
         shadowRadius: 24,
       },
       android: { elevation: 10 },
+      web: { boxShadow: "0px 8px 20px rgba(0, 0, 0, 0.08)" },
     }),
   },
   heroImage: { width: "80%", height: "80%" },
@@ -289,9 +278,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     elevation: 6,
-    shadowColor: "#0EA5E9",
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
+    boxShadow: "0px 6px 20px rgba(14, 165, 233, 0.3)",
   },
   btnText: { color: "white", fontSize: 22, fontWeight: "800" },
   trustMarks: {

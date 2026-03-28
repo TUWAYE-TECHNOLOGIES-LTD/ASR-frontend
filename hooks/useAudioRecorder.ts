@@ -1,12 +1,11 @@
 import { useState, useRef } from "react";
-import { Audio } from "expo-av";
 import {
   AudioModule,
   IOSOutputFormat,
   AudioQuality,
   useAudioRecorder as useExpoAudioRecorder,
+  RecordingPresets,
 } from "expo-audio";
-import { useState } from "react";
 import { Alert } from "react-native";
 
 // LinearPCM on iOS produces a true WAV file that soundfile/librosa can decode.
@@ -36,27 +35,18 @@ const WAV_RECORDING_OPTIONS = {
 export function useAudioRecorder() {
   const [isRecording, setIsRecording] = useState(false);
   const [audioUri, setAudioUri] = useState<string | null>(null);
-  const recordingRef = useRef<Audio.Recording | null>(null);
+  const recordingRef = useRef<any>(null);
 
   const recorder = useExpoAudioRecorder(WAV_RECORDING_OPTIONS as any);
 
-  // expo-audio manages the recorder lifecycle internally — no manual cleanup needed
-
   const startRecording = async () => {
     try {
-      await Audio.requestPermissionsAsync();
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
-      });
-
-      const { recording } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY
-      );
-
-      recordingRef.current = recording;
-      setIsRecording(true);
-      setAudioUri(null);
+      const result = await recorder.record();
+      if (result) {
+        recordingRef.current = result;
+        setIsRecording(true);
+        setAudioUri(null);
+      }
     } catch (err) {
       console.error("Failed to start recording:", err);
     }
@@ -66,8 +56,8 @@ export function useAudioRecorder() {
     try {
       if (!recordingRef.current) return;
 
-      await recordingRef.current.stopAndUnloadAsync();
-      const uri = recordingRef.current.getURI();
+      await recorder.stop();
+      const uri = recordingRef.current.uri || recordingRef.current.getURI?.();
       recordingRef.current = null;
       setIsRecording(false);
 

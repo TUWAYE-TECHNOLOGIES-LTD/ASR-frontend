@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { languageStore } from "../store/language.store";
 
 export type Lang = "EN" | "LG";
 
@@ -27,7 +28,8 @@ const translations = {
     comm_transcribing: "Transcribing...",
     comm_review: "REVIEW YOUR MESSAGE",
     comm_type: "Type your message",
-    comm_placeholder: "The transcribed message will appear here for you to check if it's correct.",
+    comm_placeholder:
+      "The transcribed message will appear here for you to check if it's correct.",
     comm_type_placeholder: "Type your message...",
     comm_correct: "Is this message correct?",
     comm_confirm: "Confirm",
@@ -96,35 +98,42 @@ const translations = {
     // Mouth
     mouth_header: "Mouth Exercises",
     mouth_instruction_title: "Strengthen Your Speech Muscles",
-    mouth_instruction_text: "Complete these exercises daily to improve your speech clarity and control.",
+    mouth_instruction_text:
+      "Complete these exercises daily to improve your speech clarity and control.",
     mouth_progress_title: "Today's Progress",
     mouth_progress_of: "of",
     mouth_progress_completed: "completed",
     mouth_ex1_title: "Lip Stretches",
     mouth_ex1_desc: "Smile wide, then pucker your lips. Repeat 10 times.",
     mouth_ex2_title: "Tongue Stretches",
-    mouth_ex2_desc: "Stick your tongue out and move it side to side. Repeat 10 times.",
+    mouth_ex2_desc:
+      "Stick your tongue out and move it side to side. Repeat 10 times.",
     mouth_ex3_title: "Jaw Exercises",
     mouth_ex3_desc: "Open your mouth wide, then close slowly. Repeat 10 times.",
     mouth_ex4_title: "Cheek Puffs",
-    mouth_ex4_desc: "Puff out your cheeks with air, hold for 5 seconds. Repeat 5 times.",
+    mouth_ex4_desc:
+      "Puff out your cheeks with air, hold for 5 seconds. Repeat 5 times.",
     mouth_ex5_title: "Lip Trills",
-    mouth_ex5_desc: "Blow air through closed lips to make them vibrate. Hold for 10 seconds.",
+    mouth_ex5_desc:
+      "Blow air through closed lips to make them vibrate. Hold for 10 seconds.",
     // Sound
     sound_header: "Sound Practice",
     sound_instruction_title: "Practice this sound:",
-    sound_instruction_text: "Listen carefully and repeat the sound as clearly as you can.",
+    sound_instruction_text:
+      "Listen carefully and repeat the sound as clearly as you can.",
     // Word
     word_header: "Word Practice",
     // Sentence
     sentence_header: "Sentence Practice",
     sentence_instruction_title: "Practice this sentence:",
-    sentence_instruction_text: "Read the sentence clearly and at a natural pace.",
+    sentence_instruction_text:
+      "Read the sentence clearly and at a natural pace.",
     sentence_prompt: "The quick brown fox jumps over the lazy dog.",
     // Breathing
     breathing_header: "Breathing Exercise",
     breathing_instruction_title: "Box Breathing Technique",
-    breathing_instruction_text: "Follow the circle and breathe: Inhale for 4 seconds, hold for 4 seconds, exhale for 4 seconds.",
+    breathing_instruction_text:
+      "Follow the circle and breathe: Inhale for 4 seconds, hold for 4 seconds, exhale for 4 seconds.",
     breathing_inhale: "Breathe In",
     breathing_hold: "Hold",
     breathing_exhale: "Breathe Out",
@@ -135,7 +144,8 @@ const translations = {
     // Voice
     voice_header: "Voice Recording",
     voice_instruction_title: "Record Your Voice",
-    voice_instruction_text: "Practice speaking freely and listen back to analyze your speech patterns.",
+    voice_instruction_text:
+      "Practice speaking freely and listen back to analyze your speech patterns.",
     voice_recording_in_progress: "Recording in progress...",
     voice_tap_start: "Tap to start recording",
     voice_recordings_title: "Your Recordings",
@@ -162,7 +172,8 @@ const translations = {
     // Signup
     signup_header: "Create Account",
     signup_title: "Join Tuwaye AI",
-    signup_sub: "Setting up your communication profile is the first step to clarity.",
+    signup_sub:
+      "Setting up your communication profile is the first step to clarity.",
     signup_personal: "PERSONAL DETAILS",
     signup_fullname: "Full Name",
     signup_fullname_placeholder: "e.g. John Doe",
@@ -210,7 +221,8 @@ const translations = {
     comm_transcribing: "Nkandika...",
     comm_review: "KEBERA OBUBAKA BWO",
     comm_type: "Wandiika obubaka bwo",
-    comm_placeholder: "Ebigambo ebyawandiikibwa bijja kulagirira wano okukebera nga bituufu.",
+    comm_placeholder:
+      "Ebigambo ebyawandiikibwa bijja kulagirira wano okukebera nga bituufu.",
     comm_type_placeholder: "Wandiika obubaka bwo...",
     comm_correct: "Obubaka buno butuufu?",
     comm_confirm: "Kakasa",
@@ -279,18 +291,22 @@ const translations = {
     // Mouth
     mouth_header: "Emirimu gy'Akamwa",
     mouth_instruction_title: "Malirizya Amasinzi g'Okwogera",
-    mouth_instruction_text: "Kola emirimu gino buli lunaku okwongera obulungi bw'okwogera.",
+    mouth_instruction_text:
+      "Kola emirimu gino buli lunaku okwongera obulungi bw'okwogera.",
     mouth_progress_title: "Enkukulana ya Leero",
     mouth_progress_of: "ku",
     mouth_progress_completed: "ebyamaliziddwa",
     mouth_ex1_title: "Okunaba Emimwa",
     mouth_ex1_desc: "Seka obukuumi, olwo nyiga emimwa. Powtawo emirundi 10.",
     mouth_ex2_title: "Okunaba Olulimi",
-    mouth_ex2_desc: "Fuluma olulimi era lugenze ddyo ne kkono. Powtawo emirundi 10.",
+    mouth_ex2_desc:
+      "Fuluma olulimi era lugenze ddyo ne kkono. Powtawo emirundi 10.",
     mouth_ex3_title: "Emirimu gy'Olubatu",
-    mouth_ex3_desc: "Ggulawo akamwa ko obukuumi, olwo ggalawo mpola. Powtawo emirundi 10.",
+    mouth_ex3_desc:
+      "Ggulawo akamwa ko obukuumi, olwo ggalawo mpola. Powtawo emirundi 10.",
     mouth_ex4_title: "Okuzimba Amatama",
-    mouth_ex4_desc: "Zimba amatama go n'omukka, kuuma obanga 5. Powtawo emirundi 5.",
+    mouth_ex4_desc:
+      "Zimba amatama go n'omukka, kuuma obanga 5. Powtawo emirundi 5.",
     mouth_ex5_title: "Okuzuukuma Emimwa",
     mouth_ex5_desc: "Fuuwa omukka nga emimwa eggyaggana. Kuuma obanga 10.",
     // Sound
@@ -302,12 +318,14 @@ const translations = {
     // Sentence
     sentence_header: "Okuyiga Ennyukuta",
     sentence_instruction_title: "Yiga ennyukuta eno:",
-    sentence_instruction_text: "Soma ennyukuta nga bwegera era mu ngendo ya mazima.",
+    sentence_instruction_text:
+      "Soma ennyukuta nga bwegera era mu ngendo ya mazima.",
     sentence_prompt: "Embwa ennungi eyanguwa edduka mu kibira.",
     // Breathing
     breathing_header: "Omukolo gw'Okusaasira",
     breathing_instruction_title: "Enkola y'Okusaasira mu Sanduku",
-    breathing_instruction_text: "Goberera ekizinga era saasira: Yingiza omukka obanga 4, kuuma obanga 4, fuluma omukka obanga 4.",
+    breathing_instruction_text:
+      "Goberera ekizinga era saasira: Yingiza omukka obanga 4, kuuma obanga 4, fuluma omukka obanga 4.",
     breathing_inhale: "Yingiza Omukka",
     breathing_hold: "Kuuma",
     breathing_exhale: "Fuluma Omukka",
@@ -318,7 +336,8 @@ const translations = {
     // Voice
     voice_header: "Okukola Ekirekebwa",
     voice_instruction_title: "Kola Ekirekebwa ky'Eddoboozi Lyo",
-    voice_instruction_text: "Yiga okwogera obwereere era wulira nate okukebera enkola yo y'okwogera.",
+    voice_instruction_text:
+      "Yiga okwogera obwereere era wulira nate okukebera enkola yo y'okwogera.",
     voice_recording_in_progress: "Nkola ekirekebwa...",
     voice_tap_start: "Nyiga okuddamu okukola",
     voice_recordings_title: "Ebirekebwa Byo",
@@ -345,7 +364,8 @@ const translations = {
     // Signup
     signup_header: "Tondawo Akawunti",
     signup_title: "Yingira mu Tuwaye AI",
-    signup_sub: "Okutegeka profayiro yo y'okwogera kwe kutandika okutuuka ku bulungi.",
+    signup_sub:
+      "Okutegeka profayiro yo y'okwogera kwe kutandika okutuuka ku bulungi.",
     signup_personal: "EBIMU KU MUNTU",
     signup_fullname: "Erinnya Lyonna",
     signup_fullname_placeholder: "Eg. Ssemakula Yozefu",
@@ -386,15 +406,45 @@ const LanguageContext = createContext<LanguageContextType>({
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLang] = useState<Lang>("EN");
+  const [lang, setLangState] = useState<Lang>("EN");
+
+  // Sync with languageStore on mount and language changes
+  useEffect(() => {
+    const currentLang = languageStore.getState().language;
+    setLangState(currentLang === "lug" ? "LG" : "EN");
+
+    // Subscribe to store changes
+    const unsubscribe = languageStore.subscribe(
+      (state) => state.language,
+      (storeLang) => {
+        setLangState(storeLang === "lug" ? "LG" : "EN");
+      },
+    );
+
+    return unsubscribe;
+  }, []);
+
+  const setLang = (l: Lang) => {
+    setLangState(l);
+    languageStore.getState().setLanguage(l === "EN" ? "en" : "lug");
+  };
+
   const t = (key: TranslationKey): string => translations[lang][key];
+  
+  // Create context value - this ensures the Provider updates when lang changes
+  const contextValue = { lang, setLang, t };
+  
   return (
-    <LanguageContext.Provider value={{ lang, setLang, t }}>
+    <LanguageContext.Provider value={contextValue}>
       {children}
     </LanguageContext.Provider>
   );
 }
 
 export function useLang() {
-  return useContext(LanguageContext);
+  const context = useContext(LanguageContext);
+  if (!context) {
+    throw new Error("useLang must be used within a LanguageProvider");
+  }
+  return context;
 }

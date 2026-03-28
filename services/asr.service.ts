@@ -1,27 +1,9 @@
 import { ENDPOINTS } from "@/constants/config";
 import { TranscriptionResult } from "@/types/asr.types";
-import { api } from "./api";
 import { languageStore } from "../store/language.store";
 
 const MODAL_ASR_URL =
   "https://ack-7--acam-kagimu-whisper-endpoint-transcriber-transcribe.modal.run";
-
-export const asrService = {
-  async uploadAudio(audioUri: string): Promise<{ transcription: string }> {
-    const language = languageStore.getState().language;
-
-    const formData = new FormData();
-    formData.append("wav", {
-      uri: audioUri,
-      type: "audio/wav",
-      name: "recording.wav",
-    } as any);
-    formData.append("language", language);
-
-    const response = await fetch(MODAL_ASR_URL, {
-      method: "POST",
-      body: formData,
-    });
 
 const TIMEOUT_MS = 300_000; // 5 minutes — covers cold start + model download on first run
 
@@ -55,20 +37,19 @@ function getMimeType(uri: string): string {
 }
 
 export async function transcribeAudio(audioUri: string): Promise<TranscriptionResult> {
-  const formData = new FormData();
+  const language = languageStore.getState().language;
   const mimeType = getMimeType(audioUri);
 
+  const formData = new FormData();
   formData.append("wav", {
     uri: audioUri,
     name: `recording.${audioUri.split(".").pop() ?? "m4a"}`,
     type: mimeType,
   } as any);
-  // Model was fine-tuned with forced_decoder_ids using token 50259 (English marker)
-  // Luganda isn't in Whisper's vocab so the model uses 'en' as its language token
-  formData.append("language", "en");
+  formData.append("language", language);
 
   const response = await fetchWithTimeout(
-    ENDPOINTS.transcribe,
+    MODAL_ASR_URL,
     {
       method: "POST",
       body: formData,
@@ -87,3 +68,14 @@ export async function transcribeAudio(audioUri: string): Promise<TranscriptionRe
   // Modal endpoint returns { transcription, result, segments, ... }
   return { transcription: data.transcription ?? data.result ?? "" };
 }
+
+export const asrService = {
+  async uploadAudio(audioUri: string): Promise<{ transcription: string }> {
+    return transcribeAudio(audioUri);
+  },
+
+  async getScore(transcription: string, expected: string) {
+    // TODO: implement scoring if needed
+    return { score: 0 };
+  },
+};

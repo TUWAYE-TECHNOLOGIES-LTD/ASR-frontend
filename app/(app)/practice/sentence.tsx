@@ -31,7 +31,6 @@ export default function SentencePracticeScreen() {
   const [fluency, setFluency] = useState<number | null>(null);
 
   const sentence = t("sentence_prompt");
-  const sentence = "The quick brown fox jumps over the lazy dog.";
   // Set to "lug" for Luganda prompts; keep "en" for Ugandan English.
   const ttsLanguage: "en" | "lug" = "lug";
 
