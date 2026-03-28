@@ -1,42 +1,96 @@
-import { api } from "./api";
+import { ENDPOINTS } from "@/constants/config";
+import { TranscriptionResult } from "@/types/asr.types";
+import { languageStore } from "../store/language.store";
 
 const MODAL_ASR_URL =
-  "https://ack-7--custom-whisper-asr-whispertranscriber-transcribe.modal.run";
+  "https://ack-7--acam-kagimu-whisper-endpoint-transcriber-transcribe.modal.run";
+
+const TIMEOUT_MS = 300_000; // 5 minutes — covers cold start + model download on first run
+
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err: any) {
+    if (err.name === "AbortError") {
+      throw new Error(
+        "Transcription timed out. The server may be cold starting — please try again.",
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Detect MIME type from URI extension so Android m4a/aac files are sent correctly. */
+function getMimeType(uri: string): string {
+  const ext = uri.split(".").pop()?.toLowerCase();
+  switch (ext) {
+    case "m4a":
+      return "audio/m4a";
+    case "aac":
+      return "audio/aac";
+    case "mp4":
+      return "audio/mp4";
+    case "wav":
+      return "audio/wav";
+    case "webm":
+      return "audio/webm";
+    case "ogg":
+      return "audio/ogg";
+    default:
+      return "audio/m4a"; // Android default
+  }
+}
+
+export async function transcribeAudio(
+  audioUri: string,
+): Promise<TranscriptionResult> {
+  const language = languageStore.getState().language;
+  const mimeType = getMimeType(audioUri);
+
+  const formData = new FormData();
+  formData.append("wav", {
+    uri: audioUri,
+    name: `recording.${audioUri.split(".").pop() ?? "m4a"}`,
+    type: mimeType,
+  } as any);
+  formData.append("language", language);
+
+  const response = await fetchWithTimeout(
+    MODAL_ASR_URL,
+    {
+      method: "POST",
+      body: formData,
+      // Do NOT set Content-Type manually — fetch must auto-set it with the multipart boundary
+    },
+    TIMEOUT_MS,
+  );
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    console.error("ASR error body:", body);
+    throw new Error(`Transcription failed (${response.status})`);
+  }
+
+  const data = await response.json();
+  // Modal endpoint returns { transcription, result, segments, ... }
+  return { transcription: data.transcription ?? data.result ?? "" };
+}
 
 export const asrService = {
   async uploadAudio(audioUri: string): Promise<{ transcription: string }> {
-    const formData = new FormData();
-    formData.append("wav", {
-      uri: audioUri,
-      type: "audio/wav",
-      name: "recording.wav",
-    } as any);
-    formData.append("language", "en");
-
-    const response = await fetch(MODAL_ASR_URL, {
-      method: "POST",
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      console.error("ASR error body:", body);
-      throw new Error(`Transcription failed: ${response.status} — ${body}`);
-    }
-
-    const data = await response.json();
-    if (data.error) {
-      console.error("ASR server error:", data.error);
-      throw new Error(data.error);
-    }
-    // Handle both { text: "..." } and { transcription: "..." } response shapes
-    return { transcription: data.transcription ?? data.text ?? "" };
+    return transcribeAudio(audioUri);
   },
 
   async getScore(transcription: string, expected: string) {
-    return api.request("/asr/score", {
-      method: "POST",
-      body: JSON.stringify({ transcription, expected }),
-    });
+    // TODO: implement scoring if needed
+    return { score: 0 };
   },
 };

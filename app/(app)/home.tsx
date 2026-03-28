@@ -11,6 +11,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import { useLang } from "../../contexts/LanguageContext";
 
 function AnimatedCard({
   style,
@@ -56,6 +57,7 @@ function AnimatedCard({
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { t } = useLang();
 
   return (
     <View style={styles.container}>
@@ -77,16 +79,14 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>Speech Without{"\n"}Barriers</Text>
+        <Text style={styles.title}>{t("home_title")}</Text>
 
         {/* Tip Card */}
         <View style={styles.tipCard}>
           <View style={styles.tipIconWrap}>
             <Text style={{ fontSize: 22 }}>🙂</Text>
           </View>
-          <Text style={styles.tipText}>
-            Tip: Practice just 5 minutes today for big results!
-          </Text>
+          <Text style={styles.tipText}>{t("home_tip")}</Text>
         </View>
 
         {/* Let's Talk Card */}
@@ -103,7 +103,7 @@ export default function HomeScreen() {
             >
               <Ionicons name="mic" size={28} color="#fff" />
             </View>
-            <Text style={styles.cardTitleWhite}>Let's Talk</Text>
+            <Text style={styles.cardTitleWhite}>{t("home_lets_talk")}</Text>
             <Ionicons
               name="chevron-forward"
               size={22}
@@ -119,9 +119,7 @@ export default function HomeScreen() {
             <View style={[styles.miniIcon, { backgroundColor: "#EAF4FB" }]}>
               <Ionicons name="water-outline" size={20} color="#4A90D9" />
             </View>
-            <Text style={styles.miniCardText}>
-              Calm Breathing{"\n"}Exercise
-            </Text>
+            <Text style={styles.miniCardText}>{t("home_breathing")}</Text>
           </View>
         </View>
 
@@ -140,10 +138,8 @@ export default function HomeScreen() {
               <Ionicons name="medkit-outline" size={28} color="#fff" />
             </View>
             <View style={styles.cardTextBlock}>
-              <Text style={styles.cardTitleWhite}>Therapy Services</Text>
-              <Text style={styles.cardSubWhite}>
-                Personalized speech practice
-              </Text>
+              <Text style={styles.cardTitleWhite}>{t("home_therapy")}</Text>
+              <Text style={styles.cardSubWhite}>{t("home_therapy_sub")}</Text>
             </View>
             <Ionicons
               name="chevron-forward"
@@ -203,9 +199,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.06)",
     elevation: 3,
   },
   notificationButton: {
@@ -215,9 +209,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.06)",
     elevation: 3,
   },
   scrollContent: { paddingHorizontal: 22, paddingTop: 24 },
@@ -237,9 +229,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 16,
     marginBottom: 20,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
+    boxShadow: "0px 3px 12px rgba(0, 0, 0, 0.05)",
     elevation: 3,
   },
   tipIconWrap: {
@@ -261,13 +251,17 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 24,
     marginBottom: 14,
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
     elevation: 8,
+    boxShadow: "0px 8px 24px rgba(0, 0, 0, 0.2)",
   },
-  greenCard: { backgroundColor: "#3DC85C", shadowColor: "#3DC85C" },
-  blueCard: { backgroundColor: "#3AACF0", shadowColor: "#3AACF0" },
+  greenCard: {
+    backgroundColor: "#3DC85C",
+    boxShadow: "0px 8px 24px rgba(61, 200, 92, 0.2)",
+  },
+  blueCard: {
+    backgroundColor: "#3AACF0",
+    boxShadow: "0px 8px 24px rgba(58, 172, 240, 0.2)",
+  },
   cardInner: { flexDirection: "row", alignItems: "center", padding: 20 },
   cardIcon: {
     width: 56,
@@ -299,9 +293,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     width: "60%",
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.05)",
     elevation: 3,
   },
   miniIcon: {
@@ -328,10 +320,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#E8536A",
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
+    boxShadow: "0px 6px 16px rgba(232, 83, 106, 0.45)",
     elevation: 14,
   },
 });

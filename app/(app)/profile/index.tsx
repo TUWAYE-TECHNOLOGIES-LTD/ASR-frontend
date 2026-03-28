@@ -2,20 +2,13 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import {
-  Alert,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useLang } from "../../../contexts/LanguageContext";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const [largeText, setLargeText] = useState(true);
   const [highContrast, setHighContrast] = useState(false);
   const [voiceOutput, setVoiceOutput] = useState(true);
@@ -54,7 +47,7 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <View style={{ width: 28 }} />
-        <Text style={styles.headerTitle}>Settings</Text>
+        <Text style={styles.headerTitle}>{t("settings_header")}</Text>
         <View style={{ width: 28 }} />
       </View>
 
@@ -75,7 +68,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* Personal Details */}
-        <SectionHeader title="Personal Details" icon="account-outline" />
+        <SectionHeader title={t("settings_personal")} icon="account-outline" />
         <View style={styles.detailsCard}>
           <DetailItem
             icon="account-circle-outline"
@@ -115,19 +108,15 @@ export default function ProfileScreen() {
         </View>
 
         {/* Emergency Support */}
-        <SectionHeader
-          title="Emergency Support"
-          icon="alert-circle-outline"
-          color="#EF4444"
-        />
+        <SectionHeader title={t("settings_emergency")} icon="alert-circle-outline" color="#EF4444" />
         <View style={styles.emergencyCard}>
           <View style={styles.emergencyHeader}>
-            <Text style={styles.emergencyTitle}>Guardian / Caretaker</Text>
+            <Text style={styles.emergencyTitle}>{t("settings_guardian")}</Text>
             <View style={styles.emergencyBadge}>
-              <Text style={styles.emergencyBadgeText}>emergency</Text>
+              <Text style={styles.emergencyBadgeText}>{t("settings_emergency_badge")}</Text>
             </View>
           </View>
-          <Text style={styles.emergencySubtext}>Primary emergency contact</Text>
+          <Text style={styles.emergencySubtext}>{t("settings_primary_contact")}</Text>
 
           <Text style={styles.emergencyLabel}>FULL NAME</Text>
           <TouchableOpacity
@@ -192,44 +181,21 @@ export default function ProfileScreen() {
         </View>
 
         {/* App Preferences */}
-        <SectionHeader
-          title="App Preferences"
-          icon="cog-outline"
-          color="#29B6F6"
-        />
+        <SectionHeader title={t("settings_preferences")} icon="cog-outline" color="#29B6F6" />
         <View style={styles.detailsCard}>
-          <PreferenceItem
-            icon="format-size"
-            title="Large Text Size"
-            subtitle="Optimize app for better legibility"
-            value={largeText}
-            onValueChange={setLargeText}
-          />
-          <PreferenceItem
-            icon="contrast-circle"
-            title="High Contrast Mode"
-            subtitle="Enhance visual accessibility"
-            value={highContrast}
-            onValueChange={setHighContrast}
-          />
-          <PreferenceItem
-            icon="volume-high"
-            title="Voice Output"
-            subtitle="Enable text-to-speech synthesis"
-            value={voiceOutput}
-            onValueChange={setVoiceOutput}
-            isLast
-          />
+          <PreferenceItem icon="format-size" title={t("settings_large_text")} subtitle={t("settings_large_text_sub")} value={largeText} onValueChange={setLargeText} />
+          <PreferenceItem icon="contrast-circle" title={t("settings_contrast")} subtitle={t("settings_contrast_sub")} value={highContrast} onValueChange={setHighContrast} />
+          <PreferenceItem icon="volume-high" title={t("settings_voice")} subtitle={t("settings_voice_sub")} value={voiceOutput} onValueChange={setVoiceOutput} isLast />
         </View>
 
         {/* Save Button */}
         <TouchableOpacity style={styles.saveBtn}>
           <MaterialCommunityIcons name="content-save" size={22} color="white" />
-          <Text style={styles.saveBtnText}>Save All Changes</Text>
+          <Text style={styles.saveBtnText}>{t("settings_save")}</Text>
         </TouchableOpacity>
 
         {/* Security */}
-        <SectionHeader title="Security" icon="shield-lock-outline" />
+        <SectionHeader title={t("settings_security")} icon="shield-lock-outline" />
         <View style={styles.detailsCard}>
           <DetailItem
             icon="lock-outline"
@@ -243,10 +209,10 @@ export default function ProfileScreen() {
         {/* Sign Out */}
         <TouchableOpacity
           style={styles.logoutBtn}
-          onPress={() => router.replace("/(auth)/login" as any)}
+          onPress={() => router.replace("/(auth)" as any)}
         >
           <MaterialCommunityIcons name="logout" size={22} color="#EF4444" />
-          <Text style={styles.logoutText}>Sign Out</Text>
+          <Text style={styles.logoutText}>{t("settings_signout")}</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

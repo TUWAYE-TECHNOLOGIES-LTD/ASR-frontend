@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { asrService } from "../services/asr.service";
+import { transcribeAudio } from "@/services/asr.service";
 
 export function useASR() {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -7,17 +7,33 @@ export function useASR() {
   const [error, setError] = useState<string | null>(null);
 
   const processAudio = async (audioUri: string) => {
-    setIsProcessing(true);
-    setError(null);
     try {
-      const response = await asrService.uploadAudio(audioUri);
+      setIsProcessing(true);
+      setError(null);
+      setResult(null);
+
+      console.log("ASR: sending audio URI:", audioUri);
+      const response = await transcribeAudio(audioUri);
+      console.log("ASR: response:", JSON.stringify(response));
       setResult(response.transcription);
     } catch (err: any) {
-      setError(err.message ?? "Transcription failed");
+      console.error("ASR error:", err?.message ?? err);
+      setError(err?.message ?? "Failed to transcribe. Please try again.");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  return { isProcessing, result, error, processAudio };
+  const reset = () => {
+    setResult(null);
+    setError(null);
+    setIsProcessing(false);
+  };
+
+  // aliases for backward compat
+  const transcribe = processAudio;
+  const transcription = result;
+  const status = isProcessing ? "processing" : result ? "done" : error ? "error" : "idle";
+
+  return { isProcessing, result, transcription, error, status, processAudio, transcribe, reset };
 }

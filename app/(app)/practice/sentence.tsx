@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useAudioPlayer } from "expo-audio";
 import { useCallback, useMemo, useState } from "react";
 import {
   ScrollView,
@@ -17,27 +18,46 @@ import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
+import { ttsService } from "../../../services/tts.service";
+
+import { useLang } from "../../../contexts/LanguageContext";
 
 export default function SentencePracticeScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const { isRecording, startRecording, stopRecording } = useAudioRecorder();
 
   const [pronunciation, setPronunciation] = useState<number | null>(null);
   const [fluency, setFluency] = useState<number | null>(null);
 
-  const sentence = "The quick brown fox jumps over the lazy dog.";
+  const sentence = t("sentence_prompt");
+  // Set to "lug" for Luganda prompts; keep "en" for Ugandan English.
+  const ttsLanguage: "en" | "lug" = "lug";
 
   const overallLabel = useMemo(() => {
     if (pronunciation == null || fluency == null) return "—";
     const avg = (pronunciation + fluency) / 2;
-    if (avg >= 85) return "Excellent!";
-    if (avg >= 70) return "Good";
-    return "Keep practicing";
+    if (avg >= 85) return t("practice_excellent");
+    if (avg >= 70) return t("practice_good");
+    return t("practice_keep");
   }, [fluency, pronunciation]);
 
-  const onPressPlay = useCallback(() => {
-    // Placeholder for TTS/audio playback
-  }, []);
+  const player = useAudioPlayer(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const onPressPlay = useCallback(async () => {
+    if (isPlaying) return;
+    try {
+      setIsPlaying(true);
+      const uri = ttsService.getAudioUrl(sentence, ttsLanguage);
+      player.replace({ uri });
+      player.play();
+    } catch (e) {
+      console.error("TTS error", e);
+    } finally {
+      setIsPlaying(false);
+    }
+  }, [isPlaying, player, sentence]);
 
   const onToggleRecording = useCallback(async () => {
     if (isRecording) {
@@ -64,7 +84,7 @@ export default function SentencePracticeScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Sentence Practice</Text>
+        <Text style={styles.headerTitle}>{t("sentence_header")}</Text>
         <View style={styles.headerRightSpacer} />
       </View>
 
@@ -73,9 +93,11 @@ export default function SentencePracticeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>Practice this sentence:</Text>
+          <Text style={styles.instructionTitle}>
+            {t("sentence_instruction_title")}
+          </Text>
           <Text style={styles.instructionText}>
-            Read the sentence clearly and at a natural pace.
+            {t("sentence_instruction_text")}
           </Text>
         </View>
 
@@ -86,8 +108,13 @@ export default function SentencePracticeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Play sentence audio"
             style={styles.playButton}
+            disabled={isPlaying}
           >
-            <Ionicons name="volume-high" size={20} color={colors.primary} />
+            <Ionicons
+              name={isPlaying ? "hourglass-outline" : "volume-high"}
+              size={20}
+              color={colors.primary}
+            />
           </TouchableOpacity>
         </View>
 
@@ -98,19 +125,22 @@ export default function SentencePracticeScreen() {
             style={styles.recordButton}
           />
           <Text style={styles.recordHint}>
-            {isRecording ? "Recording..." : "Tap to record"}
+            {isRecording ? t("practice_recording") : t("practice_tap_record")}
           </Text>
         </View>
 
         <View style={styles.performanceCard}>
-          <Text style={styles.performanceTitle}>Your Performance</Text>
+          <Text style={styles.performanceTitle}>
+            {t("practice_your_performance")}
+          </Text>
           <Text style={styles.performanceOverall}>{overallLabel}</Text>
           <Text style={styles.performanceDetails}>
-            Pronunciation:{" "}
+            {t("practice_pronunciation")}:{" "}
             <Text style={styles.performanceValue}>
               {pronunciation == null ? "—" : `${pronunciation}%`}
             </Text>
-            {"   "}Fluency:{" "}
+            {"   "}
+            {t("practice_fluency")}:{" "}
             <Text style={styles.performanceValue}>
               {fluency == null ? "—" : `${fluency}%`}
             </Text>
@@ -118,7 +148,7 @@ export default function SentencePracticeScreen() {
         </View>
 
         <Button
-          title="View Detailed Feedback"
+          title={t("practice_feedback_btn")}
           onPress={() => router.push("/(app)/feedback" as any)}
           style={styles.feedbackButton}
         />

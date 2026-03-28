@@ -1,11 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useAudioPlayer } from "expo-audio";
-import * as Speech from "expo-speech";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   Dimensions,
   KeyboardAvoidingView,
@@ -21,10 +21,17 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useASR } from "../../../hooks/useASR";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
+import { synthesizeSpeech } from "../../../services/tts.service";
+import { useLang } from "../../../contexts/LanguageContext";
+import { ttsService } from "../../../services/tts.service";
+import { languageStore } from "../../../store/language.store";
+import { LanguageToggle } from "../../../components/LanguageToggle";
 
 const { width, height } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.78;
 const PHRASES_KEY = "quick_phrases";
+const GREEN = "#3DC896";
+const GREEN_LIGHT = "#E8FAF3";
 
 type QuickPhrase = { id: string; text: string; savedAt: number };
 
@@ -33,6 +40,7 @@ type ScreenState = "idle" | "recording" | "processing" | "review" | "typing";
 
 export default function CommunicationScreen() {
   const router = useRouter();
+  const { t } = useLang();
   const { isRecording, audioUri, startRecording, stopRecording } =
     useAudioRecorder();
   const { isProcessing, result, error, processAudio } = useASR();
@@ -40,6 +48,11 @@ export default function CommunicationScreen() {
   const [screenState, setScreenState] = useState<ScreenState>("idle");
   const [displayText, setDisplayText] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  const [language, setLanguageState] = useState<"en" | "lug">("en");
+  const [recordingDuration, setRecordingDuration] = useState(0);
+  const [ttsProgress, setTtsProgress] = useState(0);
+  const [isTtsPlaying, setIsTtsPlaying] = useState(false);
+  const ttsPlayer = useAudioPlayer(null);
 
   // Quick Phrases drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -50,15 +63,31 @@ export default function CommunicationScreen() {
   const openDrawer = () => {
     setDrawerOpen(true);
     Animated.parallel([
-      Animated.timing(drawerAnim, { toValue: 0, duration: 280, useNativeDriver: true }),
-      Animated.timing(backdropAnim, { toValue: 0.45, duration: 280, useNativeDriver: true }),
+      Animated.timing(drawerAnim, {
+        toValue: 0,
+        duration: 280,
+        useNativeDriver: true,
+      }),
+      Animated.timing(backdropAnim, {
+        toValue: 0.45,
+        duration: 280,
+        useNativeDriver: true,
+      }),
     ]).start();
   };
 
   const closeDrawer = () => {
     Animated.parallel([
-      Animated.timing(drawerAnim, { toValue: -DRAWER_WIDTH, duration: 240, useNativeDriver: true }),
-      Animated.timing(backdropAnim, { toValue: 0, duration: 240, useNativeDriver: true }),
+      Animated.timing(drawerAnim, {
+        toValue: -DRAWER_WIDTH,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+      Animated.timing(backdropAnim, {
+        toValue: 0,
+        duration: 240,
+        useNativeDriver: true,
+      }),
     ]).start(() => setDrawerOpen(false));
   };
 
@@ -69,12 +98,19 @@ export default function CommunicationScreen() {
     } catch {}
   }, []);
 
-  const savePhrase = useCallback(async (text: string) => {
-    const newPhrase: QuickPhrase = { id: Date.now().toString(), text: text.trim(), savedAt: Date.now() };
-    const updated = [newPhrase, ...phrases].slice(0, 20); // keep last 20
-    setPhrases(updated);
-    await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
-  }, [phrases]);
+  const savePhrase = useCallback(
+    async (text: string) => {
+      const newPhrase: QuickPhrase = {
+        id: Date.now().toString(),
+        text: text.trim(),
+        savedAt: Date.now(),
+      };
+      const updated = [newPhrase, ...phrases].slice(0, 20); // keep last 20
+      setPhrases(updated);
+      await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
+    },
+    [phrases],
+  );
 
   const deletePhrase = useCallback(async (id: string) => {
     const updated = phrases.filter(p => p.id !== id);
@@ -82,85 +118,8 @@ export default function CommunicationScreen() {
     await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
   }, [phrases]);
 
-<<<<<<< Updated upstream
   const speakText = (text: string) => {
     Speech.speak(text, { language: "en" });
-=======
-  // TTS play/pause state
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [ttsError, setTtsError] = useState<string | null>(null);
-  const [isPreparing, setIsPreparing] = useState(false);
-  // Pre-generated audio URI — ready before user hits Confirm
-  const pendingAudioUri = useRef<string | null>(null);
-  const pendingAudioText = useRef<string | null>(null);
-
-  const speakText = useCallback(
-    async (text: string) => {
-      try {
-        setTtsError(null);
-        setIsPreparing(true);
-        const uri = await synthesizeSpeech(text);
-        setIsPreparing(false);
-        console.log("TTS file URI:", uri);
-        ttsPlayer.replace({ uri });
-        await ttsPlayer.play();
-        setIsSpeaking(true);
-      } catch (e: any) {
-        setIsPreparing(false);
-        console.error("TTS error:", e);
-        setTtsError(e?.message ?? "Failed to play audio.");
-      }
-    },
-    [ttsPlayer],
-  );
-
-  // Pre-generate TTS in background as soon as transcription arrives
-  const preFetchTTS = useCallback(async (text: string) => {
-    try {
-      pendingAudioUri.current = null;
-      pendingAudioText.current = text;
-      setIsPreparing(true);
-      const uri = await synthesizeSpeech(text);
-      setIsPreparing(false);
-      // Only store if the text hasn't changed (user didn't re-speak)
-      if (pendingAudioText.current === text) {
-        pendingAudioUri.current = uri;
-      }
-    } catch {
-      setIsPreparing(false);
-      // Silent — if pre-fetch fails, speakText will retry on Confirm
-    }
-  }, []);
-
-  // Reset speaking state when playback ends
-  useEffect(() => {
-    if (!ttsPlayer.playing && isSpeaking) {
-      setIsSpeaking(false);
-    }
-  }, [ttsPlayer.playing]);
-
-  const handlePlayAudio = async () => {
-    if (!displayText) return;
-    if (isSpeaking) {
-      ttsPlayer.pause();
-      setIsSpeaking(false);
-    } else {
-      // Use pre-fetched audio if available for the current text
-      if (pendingAudioUri.current && pendingAudioText.current === displayText) {
-        try {
-          setTtsError(null);
-          ttsPlayer.replace({ uri: pendingAudioUri.current });
-          ttsPlayer.play();
-          setIsSpeaking(true);
-          pendingAudioUri.current = null;
-        } catch (e: any) {
-          setTtsError(e?.message ?? "Failed to play audio.");
-        }
-      } else {
-        await speakText(displayText);
-      }
-    }
->>>>>>> Stashed changes
   };
 
   // Original recording playback
@@ -190,7 +149,53 @@ export default function CommunicationScreen() {
     }
   }, [player.playing]);
 
-  useEffect(() => { loadPhrases(); }, []);
+  // Recording timer
+  useEffect(() => {
+    let interval: number | undefined;
+    if (isRecording) {
+      setRecordingDuration(0);
+      interval = setInterval(() => {
+        setRecordingDuration((prev) => prev + 1);
+      }, 1000);
+    } else {
+      setRecordingDuration(0);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isRecording]);
+
+  // Sync language from global store
+  useEffect(() => {
+    // Initial sync
+    setLanguageState(languageStore.getState().language);
+
+    // Poll every 500ms to check for language changes
+    const interval = setInterval(() => {
+      const currentLanguage = languageStore.getState().language;
+      setLanguageState(currentLanguage);
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Track TTS playback progress
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (ttsPlayer.playing && ttsPlayer.duration > 0) {
+        const progress = (ttsPlayer.currentTime / ttsPlayer.duration) * 100;
+        setTtsProgress(Math.min(progress, 100));
+        setIsTtsPlaying(true);
+      } else {
+        setIsTtsPlaying(false);
+      }
+    }, 100);
+    return () => clearInterval(interval);
+  }, [ttsPlayer]);
+
+  useEffect(() => {
+    loadPhrases();
+  }, []);
 
   // Ripple animations
   const ring1 = useRef(new Animated.Value(1)).current;
@@ -260,6 +265,8 @@ export default function CommunicationScreen() {
     if (result) {
       setDisplayText(result);
       setScreenState("review");
+      // Start pre-generating TTS in background while user reviews
+      preFetchTTS(result);
     }
   }, [result]);
 
@@ -286,23 +293,33 @@ export default function CommunicationScreen() {
   };
 
   const handleReSpeak = async () => {
+    pendingAudioUri.current = null;
+    pendingAudioText.current = null;
     setDisplayText("");
     await startRecording();
   };
 
   const handleConfirm = async () => {
-    if (displayText.trim()) {
-      await savePhrase(displayText.trim());
-      speakText(displayText.trim());
-    }
+    const text = displayText.trim();
+    if (text) await savePhrase(text);
     setIsEditing(false);
     setDisplayText("");
     setScreenState("idle");
-  };
-
-  const handlePlayAudio = () => {
-    if (!displayText) return;
-    speakText(displayText);
+    setTtsError(null);
+    if (!text) return;
+    // Use pre-fetched audio if ready, otherwise generate now
+    if (pendingAudioUri.current && pendingAudioText.current === text) {
+      try {
+        ttsPlayer.replace({ uri: pendingAudioUri.current });
+        ttsPlayer.play();
+        setIsSpeaking(true);
+        pendingAudioUri.current = null;
+      } catch {
+        speakText(text);
+      }
+    } else {
+      speakText(text);
+    }
   };
 
   const handleTypeMode = () => {
@@ -322,9 +339,16 @@ export default function CommunicationScreen() {
         <TouchableOpacity onPress={openDrawer} activeOpacity={0.7}>
           <Ionicons name="menu" color="#1E293B" size={28} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Let's Talk</Text>
-        <TouchableOpacity onPress={() => router.push("/(app)/home" as any)} activeOpacity={0.7}>
-          <Ionicons name="chevron-back" color="#1E293B" size={28} />
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Let's Talk</Text>
+          <LanguageToggle />
+        </View>
+        <TouchableOpacity
+          onPress={() => router.push("/(app)/home" as any)}
+          style={styles.backButton}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="chevron-back" color="white" size={24} />
         </TouchableOpacity>
       </View>
 
@@ -377,7 +401,9 @@ export default function CommunicationScreen() {
                     color={isActive ? "#EF4444" : GREEN}
                     size={36}
                   />
-                  <Text style={[styles.tapLabel, isActive && styles.tapLabelActive]}>
+                  <Text
+                    style={[styles.tapLabel, isActive && styles.tapLabelActive]}
+                  >
                     {isActive ? "tap to stop" : "tap to record"}
                   </Text>
                 </>
@@ -385,13 +411,29 @@ export default function CommunicationScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* State label */}
-          <Text style={styles.stateLabel}>
-            {screenState === "idle" && "Tap the mic to speak"}
-            {screenState === "recording" && "Listening... tap to stop"}
-            {screenState === "processing" && "Transcribing..."}
-            {screenState === "review" && "REVIEW YOUR MESSAGE"}
-            {screenState === "typing" && "Type your message"}
+          {/* State label + Recording timer + Language */}
+          <View style={styles.stateContainer}>
+            <Text style={styles.stateLabel}>
+              {screenState === "idle" && "Tap the mic to speak"}
+              {screenState === "recording" && "Listening... tap to stop"}
+              {screenState === "processing" && "Transcribing..."}
+              {screenState === "review" && "REVIEW YOUR MESSAGE"}
+              {screenState === "typing" && "Type your message"}
+            </Text>
+            {screenState === "recording" && (
+              <Text style={styles.recordingTimer}>
+                {String(Math.floor(recordingDuration / 60)).padStart(2, "0")}:
+                {String(recordingDuration % 60).padStart(2, "0")}
+              </Text>
+            )}
+          </View>
+
+          {/* Active Language Indicator */}
+          <Text style={styles.languageIndicator}>
+            Using{" "}
+            <Text style={styles.languageIndicatorBold}>
+              {language === "en" ? "English" : "Luganda"}
+            </Text>
           </Text>
 
           {/* Text box — always visible, editable in review/typing */}
@@ -403,7 +445,7 @@ export default function CommunicationScreen() {
                 onChangeText={setDisplayText}
                 multiline
                 autoFocus
-                placeholder="Type your message..."
+                placeholder={t("comm_type_placeholder")}
                 placeholderTextColor="#CBD5E1"
               />
             ) : (
@@ -412,8 +454,7 @@ export default function CommunicationScreen() {
                   displayText ? styles.outputText : styles.outputPlaceholder
                 }
               >
-                {displayText ||
-                  "The transcribed message will appear here for you to check if it's correct."}
+                {displayText || t("comm_placeholder")}
               </Text>
             )}
             <View style={styles.textCardActions}>
@@ -449,17 +490,21 @@ export default function CommunicationScreen() {
           {/* Review confirmation row */}
           {showReview && (
             <View style={styles.reviewSection}>
-              <Text style={styles.reviewQuestion}>
-                Is this message correct?
-              </Text>
+              <Text style={styles.reviewQuestion}>{t("comm_correct")}</Text>
               <View style={styles.reviewButtons}>
                 <TouchableOpacity
                   style={[styles.reviewBtn, styles.confirmBtn]}
                   activeOpacity={0.8}
                   onPress={handleConfirm}
                 >
-                  <Ionicons name="checkmark-circle" size={20} color="white" />
-                  <Text style={styles.reviewBtnText}>Confirm</Text>
+                  {isPreparing ? (
+                    <ActivityIndicator color="white" size="small" />
+                  ) : (
+                    <Ionicons name="checkmark-circle" size={20} color="white" />
+                  )}
+                  <Text style={styles.reviewBtnText}>
+                    {isPreparing ? t("comm_preparing") : t("comm_confirm")}
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.reviewBtn, styles.respeakBtn]}
@@ -467,7 +512,7 @@ export default function CommunicationScreen() {
                   onPress={handleReSpeak}
                 >
                   <Ionicons name="mic" size={20} color="white" />
-                  <Text style={styles.reviewBtnText}>Re-Speak</Text>
+                  <Text style={styles.reviewBtnText}>{t("comm_respeak")}</Text>
                 </TouchableOpacity>
               </View>
               {isPreparing && (
@@ -481,10 +526,18 @@ export default function CommunicationScreen() {
           {error && !isProcessing && (
             <Text style={styles.errorText}>{error}</Text>
           )}
+          {ttsError && <Text style={styles.errorText}>{ttsError}</Text>}
 
           <View style={{ height: 20 }} />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* TTS Playback Progress Bar */}
+      {isTtsPlaying && (
+        <View style={styles.progressBarContainer}>
+          <View style={[styles.progressBar, { width: `${ttsProgress}%` }]} />
+        </View>
+      )}
 
       {/* Bottom action bar */}
       <View style={styles.bottomBar}>
@@ -500,13 +553,20 @@ export default function CommunicationScreen() {
           style={[
             styles.playAudioBtn,
             !displayText && styles.playAudioDisabled,
+            isSpeaking && styles.playAudioPausing,
           ]}
           activeOpacity={0.8}
           onPress={handlePlayAudio}
           disabled={!displayText}
         >
-          <Ionicons name="volume-high" size={22} color="white" />
-          <Text style={styles.playAudioText}>PLAY AUDIO</Text>
+          <Ionicons
+            name={isSpeaking ? "pause" : "volume-high"}
+            size={22}
+            color="white"
+          />
+          <Text style={styles.playAudioText}>
+            {isSpeaking ? t("comm_pause") : t("comm_play")}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -526,25 +586,38 @@ export default function CommunicationScreen() {
       )}
 
       {/* Quick Phrases Drawer */}
-      <Animated.View style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}>
+      <Animated.View
+        style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}
+      >
         <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
           <View style={styles.drawerHeader}>
-            <Text style={styles.drawerTitle}>Quick Phrases</Text>
+            <Text style={styles.drawerTitle}>{t("comm_quick_phrases")}</Text>
             <TouchableOpacity onPress={closeDrawer} activeOpacity={0.7}>
               <Ionicons name="close" size={26} color="#1E293B" />
             </TouchableOpacity>
           </View>
-          <ScrollView contentContainerStyle={styles.drawerList} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={styles.drawerList}
+            showsVerticalScrollIndicator={false}
+          >
             {phrases.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="chatbubble-ellipses-outline" size={48} color="#CBD5E1" />
-                <Text style={styles.emptyText}>No saved phrases yet.</Text>
-                <Text style={styles.emptySubText}>Record a message and confirm it to save it here.</Text>
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={48}
+                  color="#CBD5E1"
+                />
+                <Text style={styles.emptyText}>{t("comm_no_phrases")}</Text>
+                <Text style={styles.emptySubText}>
+                  {t("comm_no_phrases_sub")}
+                </Text>
               </View>
             ) : (
               phrases.map((phrase) => (
                 <View key={phrase.id} style={styles.phraseCard}>
-                  <Text style={styles.phraseText} numberOfLines={3}>{phrase.text}</Text>
+                  <Text style={styles.phraseText} numberOfLines={3}>
+                    {phrase.text}
+                  </Text>
                   <View style={styles.phraseActions}>
                     <TouchableOpacity
                       style={styles.phrasePlayBtn}
@@ -552,14 +625,20 @@ export default function CommunicationScreen() {
                       activeOpacity={0.7}
                     >
                       <Ionicons name="play" size={16} color="white" />
-                      <Text style={styles.phrasePlayText}>Play</Text>
+                      <Text style={styles.phrasePlayText}>
+                        {t("comm_play_btn")}
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.phraseDeleteBtn}
                       onPress={() => deletePhrase(phrase.id)}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                      <Ionicons
+                        name="trash-outline"
+                        size={16}
+                        color="#EF4444"
+                      />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -571,9 +650,6 @@ export default function CommunicationScreen() {
     </SafeAreaView>
   );
 }
-
-const GREEN = "#3DC896";
-const GREEN_LIGHT = "#E8FAF3";
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F5F9FF", flexDirection: "column" },
@@ -587,7 +663,30 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
   },
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
+    gap: 8,
+  },
   headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#0EA5E9",
+    justifyContent: "center",
+    alignItems: "center",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#0EA5E9",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 8,
+      },
+      android: { elevation: 4 },
+      web: { boxShadow: "0px 4px 12px rgba(14, 165, 233, 0.25)" },
+    }),
+  },
   body: {
     alignItems: "center",
     paddingHorizontal: 24,
@@ -663,8 +762,37 @@ const styles = StyleSheet.create({
     color: "#64748B",
     letterSpacing: 0.8,
     textTransform: "uppercase",
-    marginBottom: 18,
     textAlign: "center",
+  },
+  stateContainer: {
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 12,
+  },
+  recordingTimer: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#EF4444",
+    letterSpacing: 0.5,
+  },
+  languageIndicator: {
+    fontSize: 12,
+    color: "#64748B",
+    marginBottom: 16,
+    textAlign: "center",
+  },
+  languageIndicatorBold: {
+    fontWeight: "700",
+    color: "#0EA5E9",
+  },
+  progressBarContainer: {
+    height: 3,
+    backgroundColor: "#F1F5F9",
+    overflow: "hidden",
+  },
+  progressBar: {
+    height: "100%",
+    backgroundColor: "#0EA5E9",
   },
   textCard: {
     width: "100%",
@@ -806,11 +934,34 @@ const styles = StyleSheet.create({
     }),
   },
   playAudioDisabled: { opacity: 0.4 },
+  playAudioPausing: { backgroundColor: "#F59E0B" },
   playAudioText: {
     color: "white",
     fontWeight: "700",
     fontSize: 15,
     letterSpacing: 0.5,
+  },
+  languageBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#7C3AED",
+    justifyContent: "center",
+    alignItems: "center",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#7C3AED",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+      },
+      android: { elevation: 4 },
+    }),
+  },
+  languageBtnText: {
+    color: "white",
+    fontWeight: "700",
+    fontSize: 12,
   },
   callBtn: {
     width: 48,
@@ -833,18 +984,28 @@ const styles = StyleSheet.create({
   // Drawer
   backdrop: {
     position: "absolute",
-    top: 0, left: 0, right: 0, bottom: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: "#000",
     zIndex: 10,
   },
   drawer: {
     position: "absolute",
-    top: 0, left: 0, bottom: 0,
+    top: 0,
+    left: 0,
+    bottom: 0,
     width: DRAWER_WIDTH,
     backgroundColor: "white",
     zIndex: 20,
     ...Platform.select({
-      ios: { shadowColor: "#000", shadowOffset: { width: 4, height: 0 }, shadowOpacity: 0.15, shadowRadius: 12 },
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 4, height: 0 },
+        shadowOpacity: 0.15,
+        shadowRadius: 12,
+      },
       android: { elevation: 16 },
     }),
   },
@@ -860,8 +1021,19 @@ const styles = StyleSheet.create({
   drawerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
   drawerList: { padding: 16, gap: 12 },
   emptyState: { alignItems: "center", paddingTop: 60, paddingHorizontal: 20 },
-  emptyText: { fontSize: 16, fontWeight: "600", color: "#94A3B8", marginTop: 16 },
-  emptySubText: { fontSize: 13, color: "#CBD5E1", textAlign: "center", marginTop: 8, lineHeight: 20 },
+  emptyText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#94A3B8",
+    marginTop: 16,
+  },
+  emptySubText: {
+    fontSize: 13,
+    color: "#CBD5E1",
+    textAlign: "center",
+    marginTop: 8,
+    lineHeight: 20,
+  },
   phraseCard: {
     backgroundColor: "#F8FAFC",
     borderRadius: 14,
@@ -869,7 +1041,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-  phraseText: { fontSize: 15, color: "#1E293B", lineHeight: 22, marginBottom: 10 },
+  phraseText: {
+    fontSize: 15,
+    color: "#1E293B",
+    lineHeight: 22,
+    marginBottom: 10,
+  },
   phraseActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   phrasePlayBtn: {
     flexDirection: "row",
