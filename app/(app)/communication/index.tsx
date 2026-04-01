@@ -132,6 +132,7 @@ export default function CommunicationScreen() {
   // Refs for pending TTS audio
   const pendingAudioUri = useRef<string | null>(null);
   const pendingAudioText = useRef<string | null>(null);
+  const currentAudioUri = useRef<string | null>(null);
 
   const preFetchTTS = useCallback(async (text: string) => {
     try {
@@ -158,8 +159,20 @@ export default function CommunicationScreen() {
         setIsSpeaking(false);
       } else {
         setTtsError(null);
-        const uri = await synthesizeSpeech(displayText);
-        ttsPlayer.replace({ uri });
+        // If audio not loaded yet, synthesize it
+        if (!currentAudioUri.current) {
+          const uri = await synthesizeSpeech(displayText);
+          currentAudioUri.current = uri;
+          ttsPlayer.replace({ uri });
+        } else {
+          // Audio already loaded — if it finished, seek to beginning
+          if (
+            ttsPlayer.duration > 0 &&
+            ttsPlayer.currentTime >= ttsPlayer.duration - 0.1
+          ) {
+            ttsPlayer.seekTo(0);
+          }
+        }
         await ttsPlayer.play();
         setIsSpeaking(true);
       }
@@ -338,6 +351,7 @@ export default function CommunicationScreen() {
   const handleMicPress = async () => {
     if (!isRecording) {
       setDisplayText("");
+      currentAudioUri.current = null;
       await startRecording();
     } else {
       await stopRecording();
@@ -347,6 +361,7 @@ export default function CommunicationScreen() {
   const handleReSpeak = async () => {
     pendingAudioUri.current = null;
     pendingAudioText.current = null;
+    currentAudioUri.current = null;
     setDisplayText("");
     await startRecording();
   };
@@ -358,11 +373,13 @@ export default function CommunicationScreen() {
     setDisplayText("");
     setScreenState("idle");
     setTtsError(null);
+    currentAudioUri.current = null;
     if (!text) return;
     // Use pre-fetched audio if ready, otherwise generate now
     if (pendingAudioUri.current && pendingAudioText.current === text) {
       try {
         ttsPlayer.replace({ uri: pendingAudioUri.current });
+        currentAudioUri.current = pendingAudioUri.current;
         ttsPlayer.play();
         setIsSpeaking(true);
         pendingAudioUri.current = null;
@@ -376,6 +393,7 @@ export default function CommunicationScreen() {
 
   const handleTypeMode = () => {
     setDisplayText("");
+    currentAudioUri.current = null;
     setScreenState("typing");
     setIsEditing(true);
   };
@@ -549,14 +567,8 @@ export default function CommunicationScreen() {
                   activeOpacity={0.8}
                   onPress={handleConfirm}
                 >
-                  {isPreparing ? (
-                    <ActivityIndicator color="white" size="small" />
-                  ) : (
-                    <Ionicons name="checkmark-circle" size={20} color="white" />
-                  )}
-                  <Text style={styles.reviewBtnText}>
-                    {isPreparing ? t("comm_preparing") : t("comm_confirm")}
-                  </Text>
+                  <Ionicons name="checkmark-circle" size={20} color="white" />
+                  <Text style={styles.reviewBtnText}>{t("comm_confirm")}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.reviewBtn, styles.respeakBtn]}
@@ -567,11 +579,6 @@ export default function CommunicationScreen() {
                   <Text style={styles.reviewBtnText}>{t("comm_respeak")}</Text>
                 </TouchableOpacity>
               </View>
-              {isPreparing && (
-                <Text style={styles.preparingHint}>
-                  🔊 {t("comm_preparing_audio")}
-                </Text>
-              )}
             </View>
           )}
 
@@ -606,19 +613,29 @@ export default function CommunicationScreen() {
             styles.playAudioBtn,
             !displayText && styles.playAudioDisabled,
             isSpeaking && styles.playAudioPausing,
+            isPreparing && styles.playAudioDisabled,
           ]}
           activeOpacity={0.8}
           onPress={handlePlayAudio}
-          disabled={!displayText}
+          disabled={!displayText || isPreparing}
         >
-          <Ionicons
-            name={isSpeaking ? "pause" : "volume-high"}
-            size={22}
-            color="white"
-          />
-          <Text style={styles.playAudioText}>
-            {isSpeaking ? t("comm_pause") : t("comm_play")}
-          </Text>
+          {isPreparing ? (
+            <>
+              <ActivityIndicator color="white" size="small" />
+              <Text style={styles.playAudioText}>{t("comm_preparing")}</Text>
+            </>
+          ) : (
+            <>
+              <Ionicons
+                name={isSpeaking ? "pause" : "volume-high"}
+                size={22}
+                color="white"
+              />
+              <Text style={styles.playAudioText}>
+                {isSpeaking ? t("comm_pause") : t("comm_play")}
+              </Text>
+            </>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity

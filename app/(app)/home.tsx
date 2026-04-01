@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -58,6 +59,21 @@ function AnimatedCard({
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const [currentTipIndex, setCurrentTipIndex] = useState(0);
+
+  const tips = [
+    "Practice just 5 minutes today for big results!",
+    "Consistency is key to improving your speech.",
+    "Take deep breaths before each practice session.",
+    "Don't rush - focus on clear pronunciation.",
+  ];
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTipIndex((prev) => (prev + 1) % tips.length);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [tips.length]);
 
   return (
     <View style={styles.container}>
@@ -70,9 +86,14 @@ export default function HomeScreen() {
         <View style={styles.logoContainer}>
           <Ionicons name="chatbubble-outline" size={20} color="#4A90D9" />
         </View>
-        <TouchableOpacity style={styles.notificationButton}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.notificationButton,
+            { opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
           <Ionicons name="notifications-outline" size={24} color="#5A7A8A" />
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -81,13 +102,28 @@ export default function HomeScreen() {
       >
         <Text style={styles.title}>{t("home_title")}</Text>
 
-        {/* Tip Card */}
+        {/* Tip Card - Rotating Tips */}
         <View style={styles.tipCard}>
           <View style={styles.tipIconWrap}>
-            <Text style={{ fontSize: 22 }}>🙂</Text>
+            <Text style={{ fontSize: 24 }}>💡</Text>
           </View>
-          <Text style={styles.tipText}>{t("home_tip")}</Text>
+          <View style={styles.tipContent}>
+            <Text style={styles.tipLabel}>{tips[currentTipIndex]}</Text>
+            <View style={styles.tipIndicator}>
+              {tips.map((_, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.tipDot,
+                    index === currentTipIndex && styles.tipDotActive,
+                  ]}
+                />
+              ))}
+            </View>
+          </View>
         </View>
+
+        <View style={styles.divider} />
 
         {/* Let's Talk Card */}
         <AnimatedCard
@@ -98,30 +134,24 @@ export default function HomeScreen() {
             <View
               style={[
                 styles.cardIcon,
-                { backgroundColor: "rgba(255,255,255,0.25)" },
+                { backgroundColor: "rgba(255,255,255,0.3)" },
               ]}
             >
-              <Ionicons name="mic" size={28} color="#fff" />
+              <Ionicons name="mic" size={32} color="#fff" />
             </View>
-            <Text style={styles.cardTitleWhite}>{t("home_lets_talk")}</Text>
+            <View style={styles.cardContent}>
+              <Text style={styles.cardTitleWhite}>{t("home_lets_talk")}</Text>
+              <Text style={styles.cardDescWhite}>
+                Practice speaking & communicate
+              </Text>
+            </View>
             <Ionicons
               name="chevron-forward"
-              size={22}
-              color="rgba(255,255,255,0.85)"
-              style={{ marginLeft: "auto" }}
+              size={24}
+              color="rgba(255,255,255,0.9)"
             />
           </View>
         </AnimatedCard>
-
-        {/* Calm Breathing Mini Card */}
-        <View style={styles.miniCardRow}>
-          <View style={styles.miniCard}>
-            <View style={[styles.miniIcon, { backgroundColor: "#EAF4FB" }]}>
-              <Ionicons name="water-outline" size={20} color="#4A90D9" />
-            </View>
-            <Text style={styles.miniCardText}>{t("home_breathing")}</Text>
-          </View>
-        </View>
 
         {/* Therapy Services Card */}
         <AnimatedCard
@@ -132,20 +162,19 @@ export default function HomeScreen() {
             <View
               style={[
                 styles.cardIcon,
-                { backgroundColor: "rgba(255,255,255,0.25)" },
+                { backgroundColor: "rgba(255,255,255,0.3)" },
               ]}
             >
-              <Ionicons name="medkit-outline" size={28} color="#fff" />
+              <Ionicons name="medkit-outline" size={32} color="#fff" />
             </View>
-            <View style={styles.cardTextBlock}>
+            <View style={styles.cardContent}>
               <Text style={styles.cardTitleWhite}>{t("home_therapy")}</Text>
-              <Text style={styles.cardSubWhite}>{t("home_therapy_sub")}</Text>
+              <Text style={styles.cardDescWhite}>{t("home_therapy_sub")}</Text>
             </View>
             <Ionicons
               name="chevron-forward"
-              size={22}
-              color="rgba(255,255,255,0.85)"
-              style={{ marginLeft: "auto" }}
+              size={24}
+              color="rgba(255,255,255,0.9)"
             />
           </View>
         </AnimatedCard>
@@ -159,22 +188,23 @@ export default function HomeScreen() {
         onPress={() => router.push("/(app)/therapy/guardian" as any)}
         activeOpacity={0.85}
       >
-        <Ionicons name="call" size={26} color="#fff" />
+        <Ionicons name="call" size={30} color="#fff" />
       </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#D6EAF8" },
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
   blob1: {
     position: "absolute",
-    top: -40,
-    right: -50,
+    top: -100,
+    right: -200,
     width: 200,
     height: 200,
     borderRadius: 100,
-    backgroundColor: "rgba(179, 229, 252, 0.35)",
+    backgroundColor: "rgba(14, 165, 233, 0.08)",
+    pointerEvents: "none",
   },
   blob2: {
     position: "absolute",
@@ -183,7 +213,7 @@ const styles = StyleSheet.create({
     width: 160,
     height: 160,
     borderRadius: 80,
-    backgroundColor: "rgba(200, 230, 201, 0.35)",
+    backgroundColor: "rgba(61, 200, 92, 0.08)",
   },
   header: {
     flexDirection: "row",
@@ -195,132 +225,156 @@ const styles = StyleSheet.create({
   logoContainer: {
     width: 44,
     height: 44,
-    backgroundColor: "rgba(255,255,255,0.85)",
+    backgroundColor: "white",
     borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
-    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.06)",
-    elevation: 3,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+      },
+      android: { elevation: 2 },
+    }),
   },
   notificationButton: {
     width: 44,
     height: 44,
-    backgroundColor: "rgba(255,255,255,0.85)",
+    backgroundColor: "transparent",
     borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
-    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.06)",
-    elevation: 3,
   },
-  scrollContent: { paddingHorizontal: 22, paddingTop: 24 },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 28,
+    paddingBottom: 20,
+  },
   title: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: "800",
-    color: "#1E293B",
+    color: "#0F172A",
+    marginBottom: 24,
+    lineHeight: 40,
+    letterSpacing: -0.5,
     textAlign: "center",
-    marginBottom: 28,
-    lineHeight: 36,
-    letterSpacing: 0.2,
   },
   tipCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.88)",
-    borderRadius: 22,
+    backgroundColor: "#FEF3C7",
+    borderRadius: 16,
     padding: 16,
-    marginBottom: 20,
-    boxShadow: "0px 3px 12px rgba(0, 0, 0, 0.05)",
-    elevation: 3,
+    marginBottom: 28,
+    borderLeftWidth: 4,
+    borderLeftColor: "#F97316",
   },
   tipIconWrap: {
-    width: 48,
-    height: 48,
-    backgroundColor: "#FFF3E0",
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
     marginRight: 14,
   },
-  tipText: {
+  tipContent: {
     flex: 1,
-    fontSize: 14.5,
-    color: "#455A64",
-    fontWeight: "500",
-    lineHeight: 21,
+  },
+  tipLabel: {
+    fontSize: 14,
+    color: "#92400E",
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+  tipIndicator: {
+    flexDirection: "row",
+    gap: 4,
+    marginTop: 8,
+  },
+  tipDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(146, 64, 14, 0.3)",
+  },
+  tipDotActive: {
+    backgroundColor: "#F97316",
+    width: 6,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "#E2E8F0",
+    marginBottom: 20,
   },
   card: {
-    borderRadius: 24,
-    marginBottom: 14,
-    elevation: 8,
-    boxShadow: "0px 8px 24px rgba(0, 0, 0, 0.2)",
+    borderRadius: 20,
+    marginBottom: 16,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.1,
+        shadowRadius: 12,
+      },
+      android: { elevation: 4 },
+    }),
   },
   greenCard: {
-    backgroundColor: "#3DC85C",
-    boxShadow: "0px 8px 24px rgba(61, 200, 92, 0.2)",
+    backgroundColor: "#3DC896",
   },
   blueCard: {
-    backgroundColor: "#3AACF0",
-    boxShadow: "0px 8px 24px rgba(58, 172, 240, 0.2)",
+    backgroundColor: "#00A8E8",
   },
-  cardInner: { flexDirection: "row", alignItems: "center", padding: 20 },
+  cardInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 20,
+    gap: 16,
+  },
   cardIcon: {
     width: 56,
     height: 56,
-    borderRadius: 18,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 16,
+    flexShrink: 0,
+  },
+  cardContent: {
+    flex: 1,
   },
   cardTitleWhite: {
-    fontSize: 22,
-    fontWeight: "800",
+    fontSize: 20,
+    fontWeight: "700",
     color: "#fff",
-    letterSpacing: 0.2,
+    letterSpacing: 0.3,
   },
-  cardTextBlock: { flex: 1 },
-  cardSubWhite: {
-    fontSize: 13.5,
-    color: "rgba(255,255,255,0.85)",
-    fontWeight: "500",
-    marginTop: 2,
-  },
-  miniCardRow: { alignItems: "flex-end", marginBottom: 14, marginTop: -4 },
-  miniCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.88)",
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    width: "60%",
-    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.05)",
-    elevation: 3,
-  },
-  miniIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 10,
-  },
-  miniCardText: {
+  cardDescWhite: {
     fontSize: 13,
-    color: "#37474F",
-    fontWeight: "600",
+    color: "rgba(255,255,255,0.9)",
+    fontWeight: "500",
+    marginTop: 4,
     lineHeight: 18,
   },
   floatingButton: {
     position: "absolute",
-    bottom: 90,
-    right: 22,
-    width: 64,
-    height: 64,
-    backgroundColor: "#E8536A",
-    borderRadius: 22,
+    bottom: 30,
+    right: 30,
+    width: 65,
+    height: 65,
+    borderRadius: 32.5,
+    backgroundColor: "#EF4444",
     justifyContent: "center",
     alignItems: "center",
-    boxShadow: "0px 6px 16px rgba(232, 83, 106, 0.45)",
-    elevation: 14,
+    elevation: 8,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#EF4444",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.4,
+        shadowRadius: 8,
+      },
+    }),
   },
 });
