@@ -22,7 +22,6 @@ import { useASR } from "../../../hooks/useASR";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 import { synthesizeSpeech } from "../../../services/tts.service";
 import { useLang } from "../../../contexts/LanguageContext";
-
 import { saveRating } from "../../../utils/ratings";
 
 const { width } = Dimensions.get("window");
@@ -318,6 +317,11 @@ export default function CommunicationScreen() {
               )}
             </View>
           </View>
+          {displayText.length > 0 && (
+            <Text style={styles.wordCount}>
+              {displayText.trim().split(/\s+/).filter(Boolean).length} words · {displayText.length} chars
+            </Text>
+          )}
 
           {/* Review buttons — Confirm just saves and plays, Re-Speak re-records */}
           {showReview && (
@@ -473,6 +477,7 @@ const styles = StyleSheet.create({
   respeakBtn: { backgroundColor: "#F472B6", elevation: 4 },
   reviewBtnText: { color: "white", fontWeight: "700", fontSize: 15 },
   errorText: { fontSize: 13, color: "#EF4444", textAlign: "center", marginTop: 8 },
+  wordCount: { fontSize: 11, color: "#94A3B8", alignSelf: "flex-end", marginTop: -12, marginBottom: 8 },
   bottomBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 14, backgroundColor: "white", borderTopWidth: 1, borderTopColor: "#F1F5F9" },
   bottomIconBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: "#F1F5F9", justifyContent: "center", alignItems: "center" },
   playAudioBtn: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#00A8E8", paddingHorizontal: 28, paddingVertical: 14, borderRadius: 30, elevation: 6 },
