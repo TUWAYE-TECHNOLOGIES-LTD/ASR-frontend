@@ -23,6 +23,8 @@ import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 import { synthesizeSpeech } from "../../../services/tts.service";
 import { useLang } from "../../../contexts/LanguageContext";
 
+import { saveRating } from "../../../utils/ratings";
+
 const { width } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.78;
 const PHRASES_KEY = "quick_phrases";
@@ -49,6 +51,9 @@ export default function CommunicationScreen() {
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [phrases, setPhrases] = useState<QuickPhrase[]>([]);
+  const [speechRating, setSpeechRating] = useState<number>(0);
+  const [showRatingModal, setShowRatingModal] = useState(false);
+  const [tempRating, setTempRating] = useState<number>(0);
 
   const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -106,6 +111,9 @@ export default function CommunicationScreen() {
       setIsLoadingAudio(true);
       const uri = await synthesizeSpeech(text);
       setIsLoadingAudio(false);
+      // Switch audio mode back to playback (recording mode routes to earpiece)
+      const { setAudioModeAsync } = await import("expo-audio");
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       ttsPlayer.replace({ uri });
       ttsPlayer.play();
       setIsSpeaking(true);
@@ -155,7 +163,9 @@ export default function CommunicationScreen() {
     if (result) {
       setDisplayText(result);
       setScreenState("review");
-      // No auto TTS here — user must confirm first
+      setSpeechRating(0);
+      setTempRating(0);
+      setShowRatingModal(true); // pop up rating modal
     }
   }, [result]);
 
@@ -191,11 +201,20 @@ export default function CommunicationScreen() {
   // Confirm = save phrase + reset screen + play audio
   const handleConfirm = async () => {
     const text = displayText.trim();
-    if (text) await savePhrase(text);
+    if (text) {
+      await savePhrase(text);
+      if (speechRating > 0) await saveRating(text, speechRating);
+    }
     setIsEditing(false);
     setDisplayText("");
     setScreenState("idle");
+    setSpeechRating(0);
     if (text) speakText(text);
+  };
+
+  const handleRatingSubmit = () => {
+    setSpeechRating(tempRating);
+    setShowRatingModal(false);
   };
 
   // Play Audio button = play current displayText via TTS
@@ -391,6 +410,35 @@ export default function CommunicationScreen() {
           </ScrollView>
         </SafeAreaView>
       </Animated.View>
+
+      {/* Rating Modal */}
+      {showRatingModal && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>{t("comm_rate_speech")}</Text>
+            <Text style={styles.modalSub}>{t("comm_rate_sub")}</Text>
+            <View style={styles.modalStars}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <TouchableOpacity key={star} onPress={() => setTempRating(star)} activeOpacity={0.7}>
+                  <Ionicons
+                    name={star <= tempRating ? "star" : "star-outline"}
+                    size={40}
+                    color={star <= tempRating ? "#F59E0B" : "#CBD5E1"}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TouchableOpacity
+              style={[styles.modalBtn, tempRating === 0 && styles.modalBtnDisabled]}
+              onPress={handleRatingSubmit}
+              disabled={tempRating === 0}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modalBtnText}>{t("comm_rate_done")}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -417,6 +465,8 @@ const styles = StyleSheet.create({
   cardActionBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#F1F5F9", justifyContent: "center", alignItems: "center" },
   reviewSection: { width: "100%", alignItems: "center", marginBottom: 12 },
   reviewQuestion: { fontSize: 15, color: "#475569", fontWeight: "600", marginBottom: 14 },
+  ratingLabel: { fontSize: 13, color: "#64748B", marginBottom: 10 },
+  starsRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
   reviewButtons: { flexDirection: "row", gap: 14, width: "100%" },
   reviewBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 14 },
   confirmBtn: { backgroundColor: GREEN, elevation: 4 },
@@ -444,4 +494,13 @@ const styles = StyleSheet.create({
   phrasePlayBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GREEN, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
   phrasePlayText: { color: "white", fontSize: 13, fontWeight: "700" },
   phraseDeleteBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#FEE2E2", justifyContent: "center", alignItems: "center" },
+  // Rating modal
+  modalOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", alignItems: "center", zIndex: 50 },
+  modalBox: { backgroundColor: "white", borderRadius: 24, padding: 28, width: width * 0.82, alignItems: "center", elevation: 20 },
+  modalTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B", marginBottom: 6, textAlign: "center" },
+  modalSub: { fontSize: 13, color: "#64748B", marginBottom: 24, textAlign: "center" },
+  modalStars: { flexDirection: "row", gap: 10, marginBottom: 28 },
+  modalBtn: { backgroundColor: GREEN, paddingHorizontal: 40, paddingVertical: 14, borderRadius: 14, width: "100%", alignItems: "center" },
+  modalBtnDisabled: { opacity: 0.4 },
+  modalBtnText: { color: "white", fontWeight: "700", fontSize: 16 },
 });

@@ -60,6 +60,8 @@ export function useAudioRecorder() {
       const uri = recorder.uri;
       console.log("Recording URI:", uri);
       if (uri) setAudioUri(uri);
+      // Reset audio mode so playback goes through speaker, not earpiece
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
     } catch (error) {
       console.error("Failed to stop recording", error);
       Alert.alert("Recording error", "Unable to stop recording. Please try again.");
