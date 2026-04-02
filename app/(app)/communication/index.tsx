@@ -556,6 +556,11 @@ export default function CommunicationScreen() {
               )}
             </View>
           </View>
+          {displayText.length > 0 && (
+            <Text style={styles.wordCount}>
+              {displayText.trim().split(/\s+/).filter(Boolean).length} words · {displayText.length} chars
+            </Text>
+          )}
 
           {/* Review confirmation row */}
           {showReview && (
@@ -966,6 +971,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 8,
   },
+  wordCount: { fontSize: 11, color: "#94A3B8", alignSelf: "flex-end", marginTop: -12, marginBottom: 8 },
   bottomBar: {
     flexDirection: "row",
     alignItems: "center",

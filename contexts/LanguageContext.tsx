@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { languageStore } from "../store/language.store";
 
 export type Lang = "EN" | "LG";
@@ -410,15 +411,29 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   // Sync with languageStore on mount and language changes
   useEffect(() => {
-    const currentLang = languageStore.getState().language;
-    setLangState(currentLang === "lug" ? "LG" : "EN");
+    (async () => {
+      // Load persisted language first
+      try {
+        const saved = await AsyncStorage.getItem("app_language");
+        if (saved === "EN" || saved === "LG") {
+          setLangState(saved);
+          languageStore.getState().setLanguage(saved === "EN" ? "en" : "lug");
+        } else {
+          // Fall back to languageStore
+          const currentLang = languageStore.getState().language;
+          setLangState(currentLang === "lug" ? "LG" : "EN");
+        }
+      } catch {
+        // Fall back on error
+        const currentLang = languageStore.getState().language;
+        setLangState(currentLang === "lug" ? "LG" : "EN");
+      }
+    })();
 
     // Subscribe to store changes
     const unsubscribe = languageStore.subscribe(
       (state) => state.language,
-      (storeLang) => {
-        setLangState(storeLang === "lug" ? "LG" : "EN");
-      },
+      (storeLang) => { setLangState(storeLang === "lug" ? "LG" : "EN"); },
     );
 
     return unsubscribe;
@@ -427,6 +442,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const setLang = (l: Lang) => {
     setLangState(l);
     languageStore.getState().setLanguage(l === "EN" ? "en" : "lug");
+    AsyncStorage.setItem("app_language", l);
   };
 
   const t = (key: TranslationKey): string => translations[lang][key];

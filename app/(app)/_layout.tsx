@@ -52,7 +52,11 @@ export default function AppLayout() {
         options={{
           title: t("nav_therapy"),
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="medical-bag" size={26} color={color} />
+            <MaterialCommunityIcons
+              name="medical-bag"
+              size={26}
+              color={color}
+            />
           ),
         }}
       />
@@ -62,7 +66,11 @@ export default function AppLayout() {
         options={{
           title: t("nav_settings"),
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="account-cog-outline" size={26} color={color} />
+            <MaterialCommunityIcons
+              name="account-cog-outline"
+              size={26}
+              color={color}
+            />
           ),
         }}
       />
