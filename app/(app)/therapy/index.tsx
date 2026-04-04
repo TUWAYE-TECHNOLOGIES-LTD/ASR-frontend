@@ -1,13 +1,59 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLang } from "../../../contexts/LanguageContext";
+import {
+  getRecentSessions,
+  getSessionStats,
+  SessionStats,
+  TherapySession,
+} from "../../../utils/therapy-sessions";
+import {
+  getPendingAssignments,
+  ExerciseAssignment,
+  initializeDefaultAssignments,
+} from "../../../utils/therapy-assignments";
+import { useFocusEffect } from "expo-router";
 
 export default function TherapyDashboard() {
   const router = useRouter();
   const { t } = useLang();
+  const [stats, setStats] = useState<SessionStats | null>(null);
+  const [recentSessions, setRecentSessions] = useState<TherapySession[]>([]);
+  const [assignments, setAssignments] = useState<ExerciseAssignment[]>([]);
+
+  const loadData = async () => {
+    // Initialize default assignments if first time
+    await initializeDefaultAssignments();
+
+    // Load stats and sessions
+    const [sessionStats, sessions, pendingAssignments] = await Promise.all([
+      getSessionStats(),
+      getRecentSessions(5),
+      getPendingAssignments(),
+    ]);
+
+    setStats(sessionStats);
+    setRecentSessions(sessions);
+    setAssignments(pendingAssignments);
+  };
+
+  // Reload data when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, []),
+  );
+
+  const progressPercentage = stats ? stats.completionRate : 0;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -55,13 +101,27 @@ export default function TherapyDashboard() {
           </View>
           <View style={styles.progressContainer}>
             <View style={styles.progressBarBackground}>
-              <View style={[styles.progressBarFill, { width: "75%" }]} />
+              <View
+                style={[
+                  styles.progressBarFill,
+                  { width: `${progressPercentage}%` },
+                ]}
+              />
             </View>
             <View style={styles.progressLabels}>
-              <Text style={styles.progressPercent}>75%</Text>
-              <Text style={styles.progressPercent}>20%</Text>
+              <Text style={styles.progressPercent}>{progressPercentage}%</Text>
+              <Text style={styles.progressLabel}>
+                {stats?.totalSessions || 0} sessions · {stats?.avgScore || 0}%
+                avg
+              </Text>
             </View>
           </View>
+          {stats && stats.streak > 0 && (
+            <View style={styles.streakBadge}>
+              <MaterialCommunityIcons name="fire" size={16} color="#F97316" />
+              <Text style={styles.streakText}>{stats.streak} day streak!</Text>
+            </View>
+          )}
         </View>
 
         {/* Assigned Exercises Card */}
@@ -77,35 +137,44 @@ export default function TherapyDashboard() {
             <Text style={styles.cardLabel}>{t("therapy_assigned")}</Text>
           </View>
 
-          <View style={styles.exerciseItem}>
-            {/* Fixed Icon Name Below */}
-            <MaterialCommunityIcons
-              name="checkbox-marked-circle-outline"
-              size={24}
-              color="#4CAF50"
-            />
-            <Text style={styles.exerciseText}>Assigned Exercises 1</Text>
-            <MaterialCommunityIcons
-              name="check-circle"
-              size={20}
-              color="#4CAF50"
-            />
-          </View>
-
-          <View style={styles.exerciseItem}>
-            {/* Fixed Icon Name Below */}
-            <MaterialCommunityIcons
-              name="checkbox-marked-circle-outline"
-              size={24}
-              color="#4CAF50"
-            />
-            <Text style={styles.exerciseText}>Assigned Exercises 2</Text>
-            <MaterialCommunityIcons
-              name="check-circle"
-              size={20}
-              color="#4CAF50"
-            />
-          </View>
+          {assignments.length === 0 ? (
+            <Text style={styles.emptyText}>
+              No assignments yet. Start practicing to get personalized
+              exercises!
+            </Text>
+          ) : (
+            assignments.map((assignment) => (
+              <TouchableOpacity
+                key={assignment.id}
+                style={styles.exerciseItem}
+                onPress={() => {
+                  // Navigate to specific practice screen based on type
+                  router.push(
+                    `/(app)/practice/${assignment.exerciseType}` as any,
+                  );
+                }}
+              >
+                <MaterialCommunityIcons
+                  name="checkbox-marked-circle-outline"
+                  size={24}
+                  color="#00A8E8"
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.exerciseText}>
+                    {assignment.exerciseName}
+                  </Text>
+                  {assignment.goal && (
+                    <Text style={styles.exerciseGoal}>{assignment.goal}</Text>
+                  )}
+                </View>
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={20}
+                  color="#94A3B8"
+                />
+              </TouchableOpacity>
+            ))
+          )}
         </View>
 
         {/* Past Sessions Card */}
@@ -121,48 +190,58 @@ export default function TherapyDashboard() {
             <Text style={styles.cardLabel}>{t("therapy_past")}</Text>
           </View>
 
-          <View style={styles.sessionItem}>
-            <View style={[styles.iconBox, { backgroundColor: "#E8F5E9" }]}>
-              <MaterialCommunityIcons
-                name="calendar-outline"
-                size={20}
-                color="#4CAF50"
-              />
-            </View>
-            <View style={styles.sessionInfo}>
-              <Text style={styles.sessionTopic}>Session Topic 1</Text>
-              <Text style={styles.sessionDate}>Dec 25, 2023 | 2:00 PM</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.reviewBtn}
-              onPress={() =>
-                router.push("/(app)/therapy/session-review" as any)
-              }
-            >
-              <Text style={styles.reviewText}>{t("therapy_review")}</Text>
-            </TouchableOpacity>
-          </View>
+          {recentSessions.length === 0 ? (
+            <Text style={styles.emptyText}>
+              No sessions yet. Start your therapy journey!
+            </Text>
+          ) : (
+            recentSessions.map((session) => {
+              const sessionDate = new Date(session.date);
+              const formattedDate = sessionDate.toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              });
+              const formattedTime = sessionDate.toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+              });
 
-          <View style={styles.sessionItem}>
-            <View style={[styles.iconBox, { backgroundColor: "#E8F5E9" }]}>
-              <MaterialCommunityIcons name="calendar-outline" size={20} color="#4CAF50" />
-            </View>
-            <View style={styles.sessionInfo}>
-              <Text style={styles.sessionTopic}>Session Topic 2</Text>
-              <Text style={styles.sessionDate}>Dec 26, 2023 | 2:00 PM</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.reviewBtn}
-              onPress={() => router.push("/(app)/therapy/session-review" as any)}
-            >
-              <Text style={styles.reviewText}>{t("therapy_review")}</Text>
-            </TouchableOpacity>
-          </View>
+              return (
+                <View key={session.id} style={styles.sessionItem}>
+                  <View
+                    style={[styles.iconBox, { backgroundColor: "#E8F5E9" }]}
+                  >
+                    <MaterialCommunityIcons
+                      name="calendar-outline"
+                      size={20}
+                      color="#4CAF50"
+                    />
+                  </View>
+                  <View style={styles.sessionInfo}>
+                    <Text style={styles.sessionTopic}>
+                      {session.exerciseName}
+                    </Text>
+                    <Text style={styles.sessionDate}>
+                      {formattedDate} | {formattedTime} · Score: {session.score}
+                      %
+                    </Text>
+                  </View>
+                  <View style={styles.scoreCircle}>
+                    <Text style={styles.scoreText}>{session.score}%</Text>
+                  </View>
+                </View>
+              );
+            })
+          )}
         </View>
       </ScrollView>
 
       {/* FAB */}
-      <TouchableOpacity style={styles.fab}>
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => router.push("/(app)/therapy/guardian" as any)}
+      >
         <MaterialCommunityIcons name="phone-outline" size={30} color="white" />
       </TouchableOpacity>
     </SafeAreaView>
@@ -221,6 +300,22 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   progressPercent: { fontSize: 12, color: "#64748B" },
+  progressLabel: { fontSize: 11, color: "#94A3B8" },
+  streakBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 10,
+    backgroundColor: "#FFF7ED",
+    padding: 8,
+    borderRadius: 8,
+    alignSelf: "flex-start",
+  },
+  streakText: {
+    fontSize: 13,
+    color: "#F97316",
+    fontWeight: "600",
+    marginLeft: 5,
+  },
   exerciseItem: {
     flexDirection: "row",
     alignItems: "center",
@@ -228,7 +323,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
   },
-  exerciseText: { flex: 1, marginLeft: 10, fontSize: 16, color: "#334155" },
+  exerciseText: { fontSize: 16, color: "#334155", fontWeight: "600" },
+  exerciseGoal: { fontSize: 12, color: "#94A3B8", marginTop: 2 },
+  emptyText: {
+    fontSize: 14,
+    color: "#94A3B8",
+    textAlign: "center",
+    paddingVertical: 20,
+  },
+  scoreCircle: {
+    backgroundColor: "#E8F5E9",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  scoreText: { fontSize: 14, color: "#4CAF50", fontWeight: "700" },
   sessionItem: {
     flexDirection: "row",
     alignItems: "center",

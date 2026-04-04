@@ -433,7 +433,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     // Subscribe to store changes
     const unsubscribe = languageStore.subscribe(
       (state) => state.language,
-      (storeLang) => { setLangState(storeLang === "lug" ? "LG" : "EN"); },
+      (storeLang) => {
+        setLangState(storeLang === "lug" ? "LG" : "EN");
+      },
     );
 
     return unsubscribe;

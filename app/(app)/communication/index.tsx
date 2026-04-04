@@ -10,6 +10,7 @@ import {
   Animated,
   Dimensions,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -27,17 +28,28 @@ import { useLang } from "../../../contexts/LanguageContext";
 import { ttsService } from "../../../services/tts.service";
 import { languageStore } from "../../../store/language.store";
 import { LanguageToggle } from "../../../components/LanguageToggle";
+import { colors } from "../../../constants/colors";
+import { spacing } from "../../../constants/spacing";
+import { typography } from "../../../constants/typography";
 
 const { width, height } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.78;
 const PHRASES_KEY = "quick_phrases";
+const VOICE_RECORDINGS_KEY = "voice_recordings";
 const GREEN = "#3DC896";
 const GREEN_LIGHT = "#E8FAF3";
 
 type QuickPhrase = { id: string; text: string; savedAt: number };
-
-// States the screen can be in
 type ScreenState = "idle" | "recording" | "processing" | "review" | "typing";
+
+interface VoiceRecording {
+  id: string;
+  audioUri: string;
+  transcription: string;
+  rating: number;
+  timestamp: number;
+  date: string;
+}
 
 export default function CommunicationScreen() {
   const router = useRouter();
@@ -58,9 +70,19 @@ export default function CommunicationScreen() {
   const [ttsError, setTtsError] = useState<string | null>(null);
   const ttsPlayer = useAudioPlayer(null);
 
+  // Star rating popup state
+  const [showRatingModal, setShowRatingModal] = useState(false);
+  const [pendingRecording, setPendingRecording] = useState<{
+    audioUri: string;
+    transcription: string;
+  } | null>(null);
+  const [selectedRating, setSelectedRating] = useState(0);
+
   // Quick Phrases drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<"phrases" | "recordings">("phrases");
   const [phrases, setPhrases] = useState<QuickPhrase[]>([]);
+  const [recordings, setRecordings] = useState<VoiceRecording[]>([]);
   const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
 
@@ -99,6 +121,13 @@ export default function CommunicationScreen() {
     try {
       const raw = await AsyncStorage.getItem(PHRASES_KEY);
       setPhrases(raw ? JSON.parse(raw) : []);
+    } catch {}
+  }, []);
+
+  const loadRecordings = useCallback(async () => {
+    try {
+      const raw = await AsyncStorage.getItem(VOICE_RECORDINGS_KEY);
+      setRecordings(raw ? JSON.parse(raw) : []);
     } catch {}
   }, []);
 
@@ -367,27 +396,89 @@ export default function CommunicationScreen() {
   };
 
   const handleConfirm = async () => {
-    const text = displayText.trim();
-    if (text) await savePhrase(text);
-    setIsEditing(false);
-    setDisplayText("");
-    setScreenState("idle");
-    setTtsError(null);
-    currentAudioUri.current = null;
-    if (!text) return;
-    // Use pre-fetched audio if ready, otherwise generate now
-    if (pendingAudioUri.current && pendingAudioText.current === text) {
-      try {
-        ttsPlayer.replace({ uri: pendingAudioUri.current });
-        currentAudioUri.current = pendingAudioUri.current;
-        ttsPlayer.play();
-        setIsSpeaking(true);
-        pendingAudioUri.current = null;
-      } catch {
-        speakText(text);
+    // Show star rating modal instead of immediately confirming
+    if (audioUri && displayText) {
+      setPendingRecording({
+        audioUri: audioUri,
+        transcription: displayText.trim(),
+      });
+      setShowRatingModal(true);
+      setSelectedRating(0);
+    }
+  };
+
+  const saveRatedRecording = useCallback(
+    async (rating: number) => {
+      if (!pendingRecording || rating === 0) {
+        Alert.alert("Rating Required", "Please select a star rating (1-5)");
+        return;
       }
-    } else {
-      speakText(text);
+
+      try {
+        const newRecording: VoiceRecording = {
+          id: Date.now().toString(),
+          audioUri: pendingRecording.audioUri,
+          transcription: pendingRecording.transcription,
+          rating,
+          timestamp: Date.now(),
+          date: new Date().toLocaleString(),
+        };
+
+        // Get existing recordings from AsyncStorage
+        const existingData = await AsyncStorage.getItem(VOICE_RECORDINGS_KEY);
+        const recordings: VoiceRecording[] = existingData
+          ? JSON.parse(existingData)
+          : [];
+
+        // Add new recording
+        recordings.unshift(newRecording);
+
+        // Save updated list
+        await AsyncStorage.setItem(
+          VOICE_RECORDINGS_KEY,
+          JSON.stringify(recordings),
+        );
+
+        // Close modal and reset
+        setShowRatingModal(false);
+        setPendingRecording(null);
+        setSelectedRating(0);
+
+        // Reset screen state
+        setDisplayText("");
+        setScreenState("idle");
+        setTtsError(null);
+        currentAudioUri.current = null;
+
+        // Reload recordings in drawer
+        await loadRecordings();
+
+        Alert.alert(
+          "Recording Saved!",
+          `Your recording has been saved to your Voice Practice page with a ${rating} ⭐ rating!`,
+        );
+      } catch (error) {
+        console.error("Error saving recording:", error);
+        Alert.alert("Error", "Failed to save recording. Please try again.");
+      }
+    },
+    [pendingRecording],
+  );
+
+  const getRatingFeedback = (rating: number): string => {
+    switch (rating) {
+      case 1:
+        return "Keep practicing! You're building your foundation.";
+      case 2:
+        return "Good effort! Work on clarity and pace.";
+      case 3:
+        return "Nice work! Your pronunciation is improving.";
+      case 4:
+        return "Excellent! You're showing great improvement!";
+      case 5:
+        return "Perfect! Outstanding clarity and confidence!";
+      default:
+        return "Rate your recording (1-5 stars)";
     }
   };
 
@@ -558,7 +649,8 @@ export default function CommunicationScreen() {
           </View>
           {displayText.length > 0 && (
             <Text style={styles.wordCount}>
-              {displayText.trim().split(/\s+/).filter(Boolean).length} words · {displayText.length} chars
+              {displayText.trim().split(/\s+/).filter(Boolean).length} words ·{" "}
+              {displayText.length} chars
             </Text>
           )}
 
@@ -659,7 +751,7 @@ export default function CommunicationScreen() {
         </TouchableWithoutFeedback>
       )}
 
-      {/* Quick Phrases Drawer */}
+      {/* Quick Phrases & Recordings Drawer */}
       <Animated.View
         style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}
       >
@@ -670,49 +762,131 @@ export default function CommunicationScreen() {
               <Ionicons name="close" size={26} color="#1E293B" />
             </TouchableOpacity>
           </View>
+
+          {/* Tabs */}
+          <View style={styles.drawerTabs}>
+            <TouchableOpacity
+              style={[
+                styles.drawerTab,
+                drawerTab === "phrases" && styles.drawerTabActive,
+              ]}
+              onPress={() => setDrawerTab("phrases")}
+            >
+              <Text
+                style={[
+                  styles.drawerTabText,
+                  drawerTab === "phrases" && styles.drawerTabTextActive,
+                ]}
+              >
+                Phrases
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.drawerTab,
+                drawerTab === "recordings" && styles.drawerTabActive,
+              ]}
+              onPress={() => setDrawerTab("recordings")}
+            >
+              <Text
+                style={[
+                  styles.drawerTabText,
+                  drawerTab === "recordings" && styles.drawerTabTextActive,
+                ]}
+              >
+                Recordings
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <ScrollView
             contentContainerStyle={styles.drawerList}
             showsVerticalScrollIndicator={false}
           >
-            {phrases.length === 0 ? (
+            {drawerTab === "phrases" ? (
+              phrases.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Ionicons
+                    name="chatbubble-ellipses-outline"
+                    size={48}
+                    color="#CBD5E1"
+                  />
+                  <Text style={styles.emptyText}>{t("comm_no_phrases")}</Text>
+                  <Text style={styles.emptySubText}>
+                    {t("comm_no_phrases_sub")}
+                  </Text>
+                </View>
+              ) : (
+                phrases.map((phrase) => (
+                  <View key={phrase.id} style={styles.phraseCard}>
+                    <Text style={styles.phraseText} numberOfLines={3}>
+                      {phrase.text}
+                    </Text>
+                    <View style={styles.phraseActions}>
+                      <TouchableOpacity
+                        style={styles.phrasePlayBtn}
+                        onPress={() => speakText(phrase.text)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="play" size={16} color="white" />
+                        <Text style={styles.phrasePlayText}>
+                          {t("comm_play_btn")}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.phraseDeleteBtn}
+                        onPress={() => deletePhrase(phrase.id)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={16}
+                          color="#EF4444"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))
+              )
+            ) : recordings.length === 0 ? (
               <View style={styles.emptyState}>
                 <Ionicons
-                  name="chatbubble-ellipses-outline"
+                  name="mic-outline"
                   size={48}
                   color="#CBD5E1"
                 />
-                <Text style={styles.emptyText}>{t("comm_no_phrases")}</Text>
+                <Text style={styles.emptyText}>No Recordings</Text>
                 <Text style={styles.emptySubText}>
-                  {t("comm_no_phrases_sub")}
+                  Save recordings from the Voice Practice page to see them here.
                 </Text>
               </View>
             ) : (
-              phrases.map((phrase) => (
-                <View key={phrase.id} style={styles.phraseCard}>
-                  <Text style={styles.phraseText} numberOfLines={3}>
-                    {phrase.text}
+              recordings.map((recording) => (
+                <View key={recording.id} style={styles.recordingCard}>
+                  <View style={styles.recordingHeader}>
+                    <Text style={styles.recordingDate}>{recording.date}</Text>
+                    <View style={styles.ratingStars}>
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Ionicons
+                          key={i}
+                          name={i < recording.rating ? "star" : "star-outline"}
+                          size={14}
+                          color={i < recording.rating ? "#F59E0B" : "#D1D5DB"}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                  <Text style={styles.recordingText} numberOfLines={2}>
+                    {recording.transcription}
                   </Text>
                   <View style={styles.phraseActions}>
                     <TouchableOpacity
                       style={styles.phrasePlayBtn}
-                      onPress={() => speakText(phrase.text)}
+                      onPress={() => router.push("/(app)/practice/voice" as any)}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="play" size={16} color="white" />
-                      <Text style={styles.phrasePlayText}>
-                        {t("comm_play_btn")}
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.phraseDeleteBtn}
-                      onPress={() => deletePhrase(phrase.id)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={16}
-                        color="#EF4444"
-                      />
+                      <Ionicons name="open" size={16} color="white" />
+                      <Text style={styles.phrasePlayText}>View</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -721,6 +895,75 @@ export default function CommunicationScreen() {
           </ScrollView>
         </SafeAreaView>
       </Animated.View>
+
+      {/* Star Rating Modal */}
+      <Modal
+        visible={showRatingModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (showRatingModal) setShowRatingModal(false);
+        }}
+      >
+        <View style={styles.ratingModalOverlay}>
+          <View style={styles.ratingModalContent}>
+            {/* Close Button */}
+            <TouchableOpacity
+              style={styles.ratingCloseBtn}
+              onPress={() => setShowRatingModal(false)}
+            >
+              <Ionicons name="close" size={24} color={colors.text} />
+            </TouchableOpacity>
+
+            {/* Title */}
+            <Text style={styles.ratingTitle}>How was your recording?</Text>
+
+            {/* Stars */}
+            <View style={styles.starsContainer}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <TouchableOpacity
+                  key={star}
+                  onPress={() => setSelectedRating(star)}
+                  style={styles.starButton}
+                >
+                  <Ionicons
+                    name={selectedRating >= star ? "star" : "star-outline"}
+                    size={40}
+                    color={selectedRating >= star ? "#F59E0B" : "#D1D5DB"}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Feedback Message */}
+            {selectedRating > 0 && (
+              <View style={styles.feedbackContainer}>
+                <Text style={styles.feedbackText}>
+                  {getRatingFeedback(selectedRating)}
+                </Text>
+              </View>
+            )}
+
+            {/* Save Button */}
+            <TouchableOpacity
+              style={[
+                styles.ratingConfirmBtn,
+                selectedRating === 0 && styles.ratingConfirmBtnDisabled,
+              ]}
+              onPress={() => saveRatedRecording(selectedRating)}
+              disabled={selectedRating === 0}
+            >
+              <Text style={styles.ratingConfirmBtnText}>Save & Continue</Text>
+            </TouchableOpacity>
+
+            {/* Info Text */}
+            <Text style={styles.ratingInfoText}>
+              This rating will help track your progress on the Voice Practice
+              page
+            </Text>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -767,6 +1010,91 @@ const styles = StyleSheet.create({
     paddingTop: 30,
     paddingBottom: 16,
   },
+
+  // Star Rating Modal Styles
+  ratingModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "flex-end",
+  },
+  ratingModalContent: {
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xxl,
+    alignItems: "center",
+  },
+  ratingCloseBtn: {
+    position: "absolute",
+    top: spacing.md,
+    right: spacing.md,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#F3F4F6",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  ratingTitle: {
+    fontSize: typography.sizes.xl,
+    fontWeight: typography.weights.bold,
+    color: colors.text,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  starsContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: spacing.md,
+    marginVertical: spacing.lg,
+  },
+  starButton: {
+    width: 50,
+    height: 50,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  feedbackContainer: {
+    marginVertical: spacing.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    backgroundColor: "#EFF6FF",
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.primary,
+  },
+  feedbackText: {
+    fontSize: typography.sizes.sm,
+    color: colors.text,
+    fontWeight: typography.weights.semibold,
+    textAlign: "center",
+  },
+  ratingConfirmBtn: {
+    width: "100%",
+    paddingVertical: spacing.md,
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    alignItems: "center",
+    marginVertical: spacing.md,
+  },
+  ratingConfirmBtnDisabled: {
+    backgroundColor: "#D1D5DB",
+  },
+  ratingConfirmBtnText: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.bold,
+    color: colors.white,
+  },
+  ratingInfoText: {
+    fontSize: typography.sizes.xs,
+    color: colors.textSecondary,
+    textAlign: "center",
+    marginTop: spacing.sm,
+  },
+
   tapLabel: {
     fontSize: 10,
     fontWeight: "600",
@@ -971,7 +1299,13 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 8,
   },
-  wordCount: { fontSize: 11, color: "#94A3B8", alignSelf: "flex-end", marginTop: -12, marginBottom: 8 },
+  wordCount: {
+    fontSize: 11,
+    color: "#94A3B8",
+    alignSelf: "flex-end",
+    marginTop: -12,
+    marginBottom: 8,
+  },
   bottomBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -1094,6 +1428,29 @@ const styles = StyleSheet.create({
     borderBottomColor: "#F1F5F9",
   },
   drawerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
+  drawerTabs: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  drawerTab: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderBottomWidth: 2,
+    borderBottomColor: "transparent",
+  },
+  drawerTabActive: {
+    borderBottomColor: "#0EA5E9",
+  },
+  drawerTabText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#94A3B8",
+  },
+  drawerTabTextActive: {
+    color: "#0EA5E9",
+  },
   drawerList: { padding: 16, gap: 12 },
   emptyState: { alignItems: "center", paddingTop: 60, paddingHorizontal: 20 },
   emptyText: {
@@ -1115,6 +1472,34 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: "#E2E8F0",
+  },
+  recordingCard: {
+    backgroundColor: "#F8FAFC",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  recordingHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  recordingDate: {
+    fontSize: 12,
+    color: "#94A3B8",
+    fontWeight: "600",
+  },
+  ratingStars: {
+    flexDirection: "row",
+    gap: 2,
+  },
+  recordingText: {
+    fontSize: 13,
+    color: "#1E293B",
+    lineHeight: 18,
+    marginBottom: 10,
   },
   phraseText: {
     fontSize: 15,

@@ -1,21 +1,71 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLang } from "../../../contexts/LanguageContext";
+import { LanguageToggle } from "../../../components/LanguageToggle";
 
 export default function ExerciseScreen() {
   const router = useRouter();
   const { t } = useLang();
 
   const CATEGORIES = [
-    { icon: "dumbbell", label: t("exercise_mouth"), description: t("exercise_mouth_desc"), route: "/(app)/practice/mouth", color: "#3B82F6", bgColor: "#EFF6FF" },
-    { icon: "volume-high", label: t("exercise_sound"), description: t("exercise_sound_desc"), route: "/(app)/practice/sound", color: "#8B5CF6", bgColor: "#F5F3FF" },
-    { icon: "text", label: t("exercise_word"), description: t("exercise_word_desc"), route: "/(app)/practice/word", color: "#EC4899", bgColor: "#FDF2F8" },
-    { icon: "format-text", label: t("exercise_sentence"), description: t("exercise_sentence_desc"), route: "/(app)/practice/sentence", color: "#F59E0B", bgColor: "#FFFBEB" },
-    { icon: "lungs", label: t("exercise_breathing"), description: t("exercise_breathing_desc"), route: "/(app)/practice/breathing", color: "#10B981", bgColor: "#F0FDF4" },
-    { icon: "microphone-variant", label: t("exercise_voice"), description: t("exercise_voice_desc"), route: "/(app)/practice/voice", color: "#06B6D4", bgColor: "#ECFEFF" },
+    {
+      icon: "dumbbell",
+      label: t("exercise_mouth"),
+      description: t("exercise_mouth_desc"),
+      route: "/(app)/practice/mouth",
+      color: "#3B82F6",
+      bgColor: "#EFF6FF",
+    },
+    {
+      icon: "volume-high",
+      label: t("exercise_sound"),
+      description: t("exercise_sound_desc"),
+      route: "/(app)/practice/sound",
+      color: "#8B5CF6",
+      bgColor: "#F5F3FF",
+    },
+    {
+      icon: "text",
+      label: t("exercise_word"),
+      description: t("exercise_word_desc"),
+      route: "/(app)/practice/word",
+      color: "#EC4899",
+      bgColor: "#FDF2F8",
+    },
+    {
+      icon: "format-text",
+      label: t("exercise_sentence"),
+      description: t("exercise_sentence_desc"),
+      route: "/(app)/practice/sentence",
+      color: "#F59E0B",
+      bgColor: "#FFFBEB",
+    },
+    {
+      icon: "lungs",
+      label: t("exercise_breathing"),
+      description: t("exercise_breathing_desc"),
+      route: "/(app)/practice/breathing",
+      color: "#10B981",
+      bgColor: "#F0FDF4",
+    },
+    {
+      icon: "microphone-variant",
+      label: t("exercise_voice"),
+      description: t("exercise_voice_desc"),
+      route: "/(app)/practice/voice",
+      color: "#06B6D4",
+      bgColor: "#ECFEFF",
+    },
   ];
 
   return (
@@ -29,7 +79,10 @@ export default function ExerciseScreen() {
             color="#1E293B"
           />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("exercise_header")}</Text>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>{t("exercise_header")}</Text>
+          <LanguageToggle />
+        </View>
         <MaterialCommunityIcons
           name="filter-variant"
           size={24}
@@ -89,6 +142,12 @@ const styles = StyleSheet.create({
     backgroundColor: "white",
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
   headerTitle: { fontSize: 20, fontWeight: "700", color: "#1E293B" },
   scrollContent: { padding: 20 },
