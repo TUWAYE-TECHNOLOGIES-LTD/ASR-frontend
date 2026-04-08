@@ -26,13 +26,6 @@ export default function ProfileScreen() {
     await saveProfile(updated);
   };
 
-  const update = async (field: keyof UserProfile, value: string) => {
-    if (!profile) return;
-    const updated = { ...profile, [field]: value };
-    setProfile(updated);
-    await saveProfile(updated);
-  };
-
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {

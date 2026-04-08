@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import { colors } from "../../../constants/colors";
@@ -12,22 +12,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 const TOTAL_CYCLES = 3;
 const BREATHING_SESSIONS_KEY = "breathing_sessions";
 
+// Type definitions
+type PracticeMode = "list" | "practice";
+interface BreathingTechnique {
+  id: string;
+  name: string;
+}
+
 export default function BreathingExerciseScreen() {
   const router = useRouter();
   const { t } = useLang();
-
-  // Practice state
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>("list");
-  const [activeExerciseId, setActiveExerciseId] =
-    useState<BreathingTechnique | null>(null);
-  const [completedExercises, setCompletedExercises] = useState<
-    BreathingTechnique[]
-  >([]);
-  const [showRestPeriod, setShowRestPeriod] = useState(false);
-  const [showSummary, setShowSummary] = useState(false);
-  const [guidedSessionActive, setGuidedSessionActive] = useState(false);
-  const [guidedIndex, setGuidedIndex] = useState(0);
-  const [sessionStartTime, setSessionStartTime] = useState(Date.now());
 
   // Exercise state
   const [isActive, setIsActive] = useState(false);
@@ -38,16 +32,6 @@ export default function BreathingExerciseScreen() {
   const [scaleAnim] = useState(new Animated.Value(1));
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
-
-  const activeExercise = useMemo(
-    () => BREATHING_LIBRARY.find((e) => e.id === activeExerciseId),
-    [activeExerciseId],
-  );
-
-  const currentPhase = useMemo(
-    () => activeExercise?.phases[phaseIndex % activeExercise.phases.length],
-    [activeExercise, phaseIndex],
-  );
 
   // Main breathing loop
   useEffect(() => {

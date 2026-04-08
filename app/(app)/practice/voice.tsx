@@ -78,7 +78,7 @@ export default function VoiceRecordingScreen() {
         setPlayingId(recording.id);
         const { sound } = await Audio.Sound.createAsync(
           { uri: recording.audioUri },
-          { shouldPlay: true }
+          { shouldPlay: true },
         );
 
         sound.setOnPlaybackStatusUpdate(async (status) => {
@@ -328,7 +328,7 @@ export default function VoiceRecordingScreen() {
                       ? "trending-up"
                       : analytics.trend === "declining"
                         ? "trending-down"
-                        : "minus"
+                        : "remove"
                   }
                   size={16}
                   color={
