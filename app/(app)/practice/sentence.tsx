@@ -22,6 +22,138 @@ function ScoreBar({ label, value, color }: { label: string; value: number; color
   );
 }
 
+type PracticeMode = "list" | "individual" | "guided";
+type SentenceDifficulty = "easy" | "medium" | "hard";
+
+interface Sentence {
+  id: number;
+  text: string;
+  difficulty: SentenceDifficulty;
+  category: string;
+  wordCount: number;
+  targetPatterns: string[];
+  tips: string;
+}
+
+// Sentence library with progression from easy to hard
+const SENTENCE_LIBRARY: Sentence[] = [
+  // EASY - Simple, 3-5 words
+  {
+    id: 1,
+    text: "Hello, how are you?",
+    difficulty: "easy",
+    category: "Greetings",
+    wordCount: 4,
+    targetPatterns: ["hello how are you", "hello how are you", "how are you"],
+    tips: "Start with Hello, then pause slightly before asking the question",
+  },
+  {
+    id: 2,
+    text: "My name is Robert.",
+    difficulty: "easy",
+    category: "Introduction",
+    wordCount: 4,
+    targetPatterns: ["my name is robert", "name is robert", "robert"],
+    tips: "Speak clearly, stress your name at the end",
+  },
+  {
+    id: 3,
+    text: "I would like water.",
+    difficulty: "easy",
+    category: "Requests",
+    wordCount: 4,
+    targetPatterns: ["i would like water", "like water", "water"],
+    tips: "Clear pronunciation of each word",
+  },
+  {
+    id: 4,
+    text: "What time is it?",
+    difficulty: "easy",
+    category: "Questions",
+    wordCount: 4,
+    targetPatterns: ["what time is it", "time is it", "what time"],
+    tips: "Use rising intonation at the end for a question",
+  },
+
+  // MEDIUM - Longer, 5-8 words
+  {
+    id: 5,
+    text: "Can you help me please?",
+    difficulty: "medium",
+    category: "Requests",
+    wordCount: 5,
+    targetPatterns: [
+      "can you help me please",
+      "help me please",
+      "can you help",
+    ],
+    tips: "Polite tone, emphasize please at the end",
+  },
+  {
+    id: 6,
+    text: "I am very happy today.",
+    difficulty: "medium",
+    category: "Emotions",
+    wordCount: 5,
+    targetPatterns: ["i am very happy today", "very happy", "happy today"],
+    tips: "Express emotion through your voice, not just words",
+  },
+  {
+    id: 7,
+    text: "The weather is beautiful this morning.",
+    difficulty: "medium",
+    category: "Observations",
+    wordCount: 6,
+    targetPatterns: [
+      "weather is beautiful this morning",
+      "beautiful morning",
+      "weather",
+    ],
+    tips: "Use natural pacing, don't rush through adjectives",
+  },
+  {
+    id: 8,
+    text: "I enjoy reading books in the evening.",
+    difficulty: "medium",
+    category: "Hobbies",
+    wordCount: 7,
+    targetPatterns: [
+      "enjoy reading books evening",
+      "reading books",
+      "enjoy reading",
+    ],
+    tips: "Maintain steady rhythm throughout the sentence",
+  },
+
+  // HARD - Complex, 8+ words
+  {
+    id: 9,
+    text: "I appreciate your help with this important project.",
+    difficulty: "hard",
+    category: "Professional",
+    wordCount: 8,
+    targetPatterns: [
+      "appreciate your help important project",
+      "important project",
+      "appreciate",
+    ],
+    tips: "Stress key words: appreciate, important, project",
+  },
+  {
+    id: 10,
+    text: "Would you like to join us for dinner this evening?",
+    difficulty: "hard",
+    category: "Social",
+    wordCount: 10,
+    targetPatterns: [
+      "would you like join us dinner evening",
+      "join us dinner",
+      "this evening",
+    ],
+    tips: "Natural conversational pace, emphasize the invitation",
+  },
+];
+
 export default function SentencePracticeScreen() {
   const router = useRouter();
   const { t } = useLang();

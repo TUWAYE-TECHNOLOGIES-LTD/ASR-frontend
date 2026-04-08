@@ -10,6 +10,104 @@ import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
 
+type PracticeMode = "list" | "individual" | "guided";
+type SoundDifficulty = "easy" | "medium" | "hard";
+
+interface Sound {
+  id: number;
+  symbol: string;
+  ipa: string;
+  description: string;
+  difficulty: SoundDifficulty;
+  exampleWord: string;
+  expectedPatterns: string[]; // Patterns to match in transcription
+  icon: string;
+}
+
+// Sound library with progression from easy to hard
+const SOUND_LIBRARY: Sound[] = [
+  {
+    id: 1,
+    symbol: "/a/",
+    ipa: "ɑː",
+    description: "Open back vowel (as in 'father')",
+    difficulty: "easy",
+    exampleWord: "ahhh",
+    expectedPatterns: ["a", "ah", "aah", "aaah"],
+    icon: "mouth-open",
+  },
+  {
+    id: 2,
+    symbol: "/m/",
+    ipa: "m",
+    description: "Bilabial nasal (lips together)",
+    difficulty: "easy",
+    exampleWord: "mmm",
+    expectedPatterns: ["m", "mm", "mmm", "hm"],
+    icon: "musical-note",
+  },
+  {
+    id: 3,
+    symbol: "/s/",
+    ipa: "s",
+    description: "Voiceless alveolar fricative",
+    difficulty: "medium",
+    exampleWord: "snake",
+    expectedPatterns: ["s", "ss", "sss", "se"],
+    icon: "bug",
+  },
+  {
+    id: 4,
+    symbol: "/f/",
+    ipa: "f",
+    description: "Voiceless labiodental fricative",
+    difficulty: "medium",
+    exampleWord: "fan",
+    expectedPatterns: ["f", "ff", "fff", "ph"],
+    icon: "leaf",
+  },
+  {
+    id: 5,
+    symbol: "/th/",
+    ipa: "θ",
+    description: "Voiceless dental fricative (as in 'think')",
+    difficulty: "hard",
+    exampleWord: "think",
+    expectedPatterns: ["th", "think", "thick"],
+    icon: "chatbubble",
+  },
+  {
+    id: 6,
+    symbol: "/r/",
+    ipa: "r",
+    description: "Alveolar approximant",
+    difficulty: "hard",
+    exampleWord: "red",
+    expectedPatterns: ["r", "rr", "rrr", "ar"],
+    icon: "ribbon",
+  },
+  {
+    id: 7,
+    symbol: "/l/",
+    ipa: "l",
+    description: "Alveolar lateral approximant",
+    difficulty: "medium",
+    exampleWord: "light",
+    expectedPatterns: ["l", "ll", "la", "el"],
+    icon: "bulb",
+  },
+  {
+    id: 8,
+    symbol: "/z/",
+    ipa: "z",
+    description: "Voiced alveolar fricative",
+    difficulty: "medium",
+    exampleWord: "zebra",
+    expectedPatterns: ["z", "zz", "zzz", "ze"],
+    icon: "flash",
+  },
+];
+
 export default function SoundPracticeScreen() {
   const router = useRouter();
   const { t } = useLang();
@@ -17,6 +115,196 @@ export default function SoundPracticeScreen() {
 
   return (
     <ScreenWrapper style={styles.screen}>
+      {/* Modals */}
+      {practiceMode !== "list" && activeSoundAsExercise && (
+        <View style={styles.practiceOverlay}>
+          <View style={styles.practiceContainer}>
+            {/* Header */}
+            <View style={styles.practiceHeader}>
+              <TouchableOpacity
+                onPress={() => {
+                  setActiveSoundIndex(null);
+                  setPracticeMode("list");
+                  setGuidedSessionActive(false);
+                }}
+                style={styles.closeButton}
+              >
+                <Ionicons name="close" size={28} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Sound Info */}
+            <View style={styles.soundInfo}>
+              <View style={styles.soundIconContainer}>
+                <Ionicons
+                  name={activeSound!.icon as any}
+                  size={48}
+                  color={colors.primary}
+                />
+              </View>
+              <Text style={styles.soundSymbol}>{activeSound!.symbol}</Text>
+              <Text style={styles.soundIPA}>{activeSound!.ipa}</Text>
+              <Text style={styles.soundDescription}>
+                {activeSound!.description}
+              </Text>
+              <Text style={styles.soundExample}>
+                Example: "{activeSound!.exampleWord}"
+              </Text>
+
+              {/* Listen to Example Button */}
+              <TouchableOpacity
+                onPress={playPronunciation}
+                disabled={isSpeaking || isRecording}
+                style={[
+                  styles.ttsButton,
+                  (isSpeaking || isRecording) && styles.ttsButtonDisabled,
+                ]}
+              >
+                <Ionicons
+                  name={isSpeaking ? "volume-high" : "play-circle-outline"}
+                  size={20}
+                  color={
+                    isSpeaking || isRecording
+                      ? colors.textSecondary
+                      : colors.primary
+                  }
+                />
+                <Text
+                  style={[
+                    styles.ttsButtonText,
+                    (isSpeaking || isRecording) && styles.ttsButtonTextDisabled,
+                  ]}
+                >
+                  {isSpeaking ? "Playing..." : t("comm_play_btn")}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Recording Section */}
+            <View style={styles.recordingSection}>
+              <RecordButton
+                isRecording={isRecording}
+                onPress={onToggleRecording}
+                style={styles.recordButton}
+              />
+              <Text style={styles.recordHint}>
+                {isRecording
+                  ? t("practice_recording")
+                  : t("practice_tap_record")}
+              </Text>
+
+              {/* Play Recording Button */}
+              {audioUri && !isRecording && !isProcessing && (
+                <TouchableOpacity
+                  onPress={playRecording}
+                  disabled={isPlayingRecording}
+                  style={[
+                    styles.playbackButton,
+                    isPlayingRecording && styles.playbackButtonDisabled,
+                  ]}
+                >
+                  <Ionicons
+                    name={isPlayingRecording ? "volume-high" : "play"}
+                    size={18}
+                    color={
+                      isPlayingRecording ? colors.textSecondary : "#10B981"
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.playbackButtonText,
+                      isPlayingRecording && styles.playbackButtonTextDisabled,
+                    ]}
+                  >
+                    {isPlayingRecording ? "Playing..." : "Play My Recording"}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* ASR Processing/Result */}
+            {isProcessing && (
+              <View style={styles.processingCard}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text style={styles.processingText}>
+                  Analyzing your pronunciation...
+                </Text>
+              </View>
+            )}
+
+            {transcription &&
+              !isProcessing &&
+              currentRecordingForSound === null && (
+                <View style={styles.resultCard}>
+                  <Text style={styles.resultLabel}>You said:</Text>
+                  <Text style={styles.resultTranscription}>
+                    "{transcription}"
+                  </Text>
+                  {activeSound && (
+                    <View style={styles.scoreDisplay}>
+                      <Text style={styles.scoreLabel}>Accuracy:</Text>
+                      <Text
+                        style={[
+                          styles.scoreValue,
+                          {
+                            color:
+                              (soundScores.get(activeSound.id) || 0) >= 70
+                                ? "#10B981"
+                                : "#F59E0B",
+                          },
+                        ]}
+                      >
+                        {soundScores.get(activeSound.id) || 0}%
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+
+            {asrError && (
+              <View style={[styles.resultCard, styles.errorCard]}>
+                <Ionicons name="alert-circle" size={32} color="#EF4444" />
+                <Text style={styles.errorText}>{asrError}</Text>
+              </View>
+            )}
+
+            {/* Action Buttons */}
+            <View style={styles.actionButtons}>
+              {transcription && !isProcessing && (
+                <Button
+                  title="Continue"
+                  onPress={handleExerciseComplete}
+                  style={styles.continueButton}
+                />
+              )}
+              <TouchableOpacity
+                onPress={handleExerciseSkip}
+                style={styles.skipTextButton}
+              >
+                <Text style={styles.skipText}>Skip Sound</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
+
+      <RestPeriod
+        visible={showRestPeriod}
+        nextExerciseTitle={nextSound ? `Sound: ${nextSound.symbol}` : ""}
+        exerciseNumber={(activeSoundIndex || 0) + 2}
+        totalExercises={SOUND_LIBRARY.length}
+        onComplete={handleRestComplete}
+        onSkip={handleRestComplete}
+      />
+
+      <SessionSummary
+        visible={showSummary}
+        completedExercises={completedSoundObjects}
+        totalExercises={SOUND_LIBRARY.length}
+        totalDuration={totalDuration}
+        onClose={handleSummaryClose}
+      />
+      {/* Main List View */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.push("/(app)/exercise" as any)} style={styles.headerIconButton}>
           <Ionicons name="chevron-back" size={24} color={colors.text} />
@@ -27,8 +315,12 @@ export default function SoundPracticeScreen() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>{t("sound_instruction_title")}</Text>
-          <Text style={styles.instructionText}>{t("sound_instruction_text")}</Text>
+          <Text style={styles.instructionTitle}>
+            {t("sound_instruction_title")}
+          </Text>
+          <Text style={styles.instructionText}>
+            {t("sound_instruction_text")}
+          </Text>
         </View>
 
         {isLoadingContent ? (

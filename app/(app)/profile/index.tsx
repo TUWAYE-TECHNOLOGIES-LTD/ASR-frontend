@@ -26,6 +26,13 @@ export default function ProfileScreen() {
     await saveProfile(updated);
   };
 
+  const update = async (field: keyof UserProfile, value: string) => {
+    if (!profile) return;
+    const updated = { ...profile, [field]: value };
+    setProfile(updated);
+    await saveProfile(updated);
+  };
+
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
@@ -90,15 +97,23 @@ export default function ProfileScreen() {
         </View>
 
         {/* Emergency Support */}
-        <SectionHeader title={t("settings_emergency")} icon="alert-circle-outline" color="#EF4444" />
+        <SectionHeader
+          title={t("settings_emergency")}
+          icon="alert-circle-outline"
+          color="#EF4444"
+        />
         <View style={styles.emergencyCard}>
           <View style={styles.emergencyHeader}>
             <Text style={styles.emergencyTitle}>{t("settings_guardian")}</Text>
             <View style={styles.emergencyBadge}>
-              <Text style={styles.emergencyBadgeText}>{t("settings_emergency_badge")}</Text>
+              <Text style={styles.emergencyBadgeText}>
+                {t("settings_emergency_badge")}
+              </Text>
             </View>
           </View>
-          <Text style={styles.emergencySubtext}>{t("settings_primary_contact")}</Text>
+          <Text style={styles.emergencySubtext}>
+            {t("settings_primary_contact")}
+          </Text>
 
           <Text style={styles.emergencyLabel}>FULL NAME</Text>
           <TouchableOpacity style={styles.emergencyInputBox} onPress={() => navigateToEdit("guardianName", "Guardian Name")}>
@@ -125,11 +140,34 @@ export default function ProfileScreen() {
         </View>
 
         {/* App Preferences */}
-        <SectionHeader title={t("settings_preferences")} icon="cog-outline" color="#29B6F6" />
+        <SectionHeader
+          title={t("settings_preferences")}
+          icon="cog-outline"
+          color="#29B6F6"
+        />
         <View style={styles.detailsCard}>
-          <PreferenceItem icon="format-size" title={t("settings_large_text")} subtitle={t("settings_large_text_sub")} value={largeText} onValueChange={setLargeText} />
-          <PreferenceItem icon="contrast-circle" title={t("settings_contrast")} subtitle={t("settings_contrast_sub")} value={highContrast} onValueChange={setHighContrast} />
-          <PreferenceItem icon="volume-high" title={t("settings_voice")} subtitle={t("settings_voice_sub")} value={voiceOutput} onValueChange={setVoiceOutput} isLast />
+          <PreferenceItem
+            icon="format-size"
+            title={t("settings_large_text")}
+            subtitle={t("settings_large_text_sub")}
+            value={largeText}
+            onValueChange={setLargeText}
+          />
+          <PreferenceItem
+            icon="contrast-circle"
+            title={t("settings_contrast")}
+            subtitle={t("settings_contrast_sub")}
+            value={highContrast}
+            onValueChange={setHighContrast}
+          />
+          <PreferenceItem
+            icon="volume-high"
+            title={t("settings_voice")}
+            subtitle={t("settings_voice_sub")}
+            value={voiceOutput}
+            onValueChange={setVoiceOutput}
+            isLast
+          />
         </View>
 
         {/* Save Button */}
@@ -139,14 +177,17 @@ export default function ProfileScreen() {
         </TouchableOpacity>
 
         {/* Security */}
-        <SectionHeader title={t("settings_security")} icon="shield-lock-outline" />
+        <SectionHeader
+          title={t("settings_security")}
+          icon="shield-lock-outline"
+        />
         <View style={styles.detailsCard}>
           <DetailItem
             icon="lock-outline"
             label="PASSWORD"
             value="••••••••••••"
             isLast
-            onPress={() => navigateToEdit("password", "", "Password")}
+            onPress={() => navigateToEdit("password", "Password")}
           />
         </View>
 

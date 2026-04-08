@@ -15,6 +15,21 @@ const BREATHING_SESSIONS_KEY = "breathing_sessions";
 export default function BreathingExerciseScreen() {
   const router = useRouter();
   const { t } = useLang();
+
+  // Practice state
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>("list");
+  const [activeExerciseId, setActiveExerciseId] =
+    useState<BreathingTechnique | null>(null);
+  const [completedExercises, setCompletedExercises] = useState<
+    BreathingTechnique[]
+  >([]);
+  const [showRestPeriod, setShowRestPeriod] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+  const [guidedSessionActive, setGuidedSessionActive] = useState(false);
+  const [guidedIndex, setGuidedIndex] = useState(0);
+  const [sessionStartTime, setSessionStartTime] = useState(Date.now());
+
+  // Exercise state
   const [isActive, setIsActive] = useState(false);
   const [phase, setPhase] = useState<"inhale" | "hold" | "exhale">("inhale");
   const [countdown, setCountdown] = useState(4);
@@ -24,6 +39,17 @@ export default function BreathingExerciseScreen() {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
+  const activeExercise = useMemo(
+    () => BREATHING_LIBRARY.find((e) => e.id === activeExerciseId),
+    [activeExerciseId],
+  );
+
+  const currentPhase = useMemo(
+    () => activeExercise?.phases[phaseIndex % activeExercise.phases.length],
+    [activeExercise, phaseIndex],
+  );
+
+  // Main breathing loop
   useEffect(() => {
     if (!isActive) return;
     const interval = setInterval(() => {
@@ -56,6 +82,7 @@ export default function BreathingExerciseScreen() {
     return () => clearInterval(interval);
   }, [isActive]);
 
+  // Animation effect
   useEffect(() => {
     if (phase === "inhale") {
       Animated.timing(scaleAnim, { toValue: 1.5, duration: 4000, useNativeDriver: true }).start();

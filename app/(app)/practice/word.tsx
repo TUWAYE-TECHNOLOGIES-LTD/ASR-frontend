@@ -22,6 +22,149 @@ function ScoreBar({ label, value, color }: { label: string; value: number; color
   );
 }
 
+type PracticeMode = "list" | "individual" | "guided";
+type WordDifficulty = "easy" | "medium" | "hard";
+
+interface Word {
+  id: number;
+  text: string;
+  phonetic: string;
+  difficulty: WordDifficulty;
+  category: string;
+  syllables: number;
+  targetPatterns: string[];
+  tips: string;
+}
+
+// Word library with progression from easy to hard
+const WORD_LIBRARY: Word[] = [
+  // EASY - 1-2 syllables, common words
+  {
+    id: 1,
+    text: "Hello",
+    phonetic: "/həˈloʊ/",
+    difficulty: "easy",
+    category: "Greetings",
+    syllables: 2,
+    targetPatterns: ["hello", "helo", "hallo"],
+    tips: "Say 'heh-LOW' with stress on the second syllable",
+  },
+  {
+    id: 2,
+    text: "Yes",
+    phonetic: "/jɛs/",
+    difficulty: "easy",
+    category: "Common Words",
+    syllables: 1,
+    targetPatterns: ["yes", "yess", "yeah"],
+    tips: "Simple one syllable. Say 'YESS'",
+  },
+  {
+    id: 3,
+    text: "Water",
+    phonetic: "/ˈw��ːtər/",
+    difficulty: "easy",
+    category: "Common Objects",
+    syllables: 2,
+    targetPatterns: ["water", "wata", "waater"],
+    tips: "Say 'WAH-ter' clearly",
+  },
+  {
+    id: 4,
+    text: "Happy",
+    phonetic: "/ˈhæpi/",
+    difficulty: "easy",
+    category: "Emotions",
+    syllables: 2,
+    targetPatterns: ["happy", "hapi", "hapy"],
+    tips: "Say 'HAP-py' with first syllable stressed",
+  },
+
+  // MEDIUM - 2-3 syllables, slightly complex
+  {
+    id: 5,
+    text: "Beautiful",
+    phonetic: "/ˈbjuːtɪfəl/",
+    difficulty: "medium",
+    category: "Descriptive",
+    syllables: 3,
+    targetPatterns: ["beautiful", "beautifull", "beutiful", "beatiful"],
+    tips: "Say 'BYOO-ti-ful' - three syllables",
+  },
+  {
+    id: 6,
+    text: "Family",
+    phonetic: "/ˈfæməli/",
+    difficulty: "medium",
+    category: "Relationships",
+    syllables: 3,
+    targetPatterns: ["family", "famly", "fambly"],
+    tips: "Say 'FAM-i-ly' - stress the first syllable",
+  },
+  {
+    id: 7,
+    text: "Morning",
+    phonetic: "/ˈmɔːrnɪŋ/",
+    difficulty: "medium",
+    category: "Time",
+    syllables: 2,
+    targetPatterns: ["morning", "mornin", "mornung"],
+    tips: "Say 'MOR-ning' with clear 'R'",
+  },
+  {
+    id: 8,
+    text: "Important",
+    phonetic: "/ɪmˈpɔːrtənt/",
+    difficulty: "medium",
+    category: "Descriptive",
+    syllables: 3,
+    targetPatterns: ["important", "importent", "improtant"],
+    tips: "Say 'im-POR-tant' with stress on second syllable",
+  },
+
+  // HARD - 3+ syllables, complex pronunciation
+  {
+    id: 9,
+    text: "Comfortable",
+    phonetic: "/ˈkʌmftəbəl/",
+    difficulty: "hard",
+    category: "Descriptive",
+    syllables: 3,
+    targetPatterns: ["comfortable", "comfterble", "comftable", "comfotable"],
+    tips: "Say 'KUM-fter-bl' - 'fort' becomes 'fter'",
+  },
+  {
+    id: 10,
+    text: "Vocabulary",
+    phonetic: "/voʊˈkæbjəleri/",
+    difficulty: "hard",
+    category: "Education",
+    syllables: 5,
+    targetPatterns: ["vocabulary", "vocabular", "vocbulary"],
+    tips: "Say 'vo-CAB-yoo-lair-ee' - five syllables",
+  },
+  {
+    id: 11,
+    text: "Immediately",
+    phonetic: "/ɪˈmiːdiətli/",
+    difficulty: "hard",
+    category: "Time",
+    syllables: 5,
+    targetPatterns: ["immediately", "imediately", "immediatly"],
+    tips: "Say 'ih-MEE-dee-it-lee' - stress second syllable",
+  },
+  {
+    id: 12,
+    text: "Responsibility",
+    phonetic: "/rɪˌspɒnsəˈbɪləti/",
+    difficulty: "hard",
+    category: "Character",
+    syllables: 6,
+    targetPatterns: ["responsibility", "responsability", "responsibilty"],
+    tips: "Say 're-spon-si-BIL-i-ty' - six syllables",
+  },
+];
+
 export default function WordPracticeScreen() {
   const router = useRouter();
   const { t } = useLang();

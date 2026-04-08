@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -11,41 +11,279 @@ import {
 
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import Button from "../../../components/ui/Button";
+import ExerciseTimerModal from "../../../components/practice/ExerciseTimerModal";
+import RestPeriod from "../../../components/practice/RestPeriod";
+import SessionSummary from "../../../components/practice/SessionSummary";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
+import { saveSession } from "../../../utils/therapy-sessions";
+
+type PracticeMode = "list" | "individual" | "guided";
+
+interface Exercise {
+  id: number;
+  title: string;
+  description: string;
+  duration: string;
+  icon: string;
+}
 
 export default function MouthExercisesScreen() {
   const router = useRouter();
   const { t } = useLang();
   const [completedExercises, setCompletedExercises] = useState<number[]>([]);
+  const [sessionStartTime, setSessionStartTime] = useState(Date.now());
 
-  const MOUTH_EXERCISES = [
-    { id: 1, title: t("mouth_ex1_title"), description: t("mouth_ex1_desc"), duration: "30 seconds", icon: "happy-outline" },
-    { id: 2, title: t("mouth_ex2_title"), description: t("mouth_ex2_desc"), duration: "30 seconds", icon: "fitness-outline" },
-    { id: 3, title: t("mouth_ex3_title"), description: t("mouth_ex3_desc"), duration: "30 seconds", icon: "body-outline" },
-    { id: 4, title: t("mouth_ex4_title"), description: t("mouth_ex4_desc"), duration: "30 seconds", icon: "balloon-outline" },
-    { id: 5, title: t("mouth_ex5_title"), description: t("mouth_ex5_desc"), duration: "30 seconds", icon: "musical-notes-outline" },
+  // Modal states
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>("list");
+  const [activeExerciseIndex, setActiveExerciseIndex] = useState<number | null>(
+    null,
+  );
+  const [showRestPeriod, setShowRestPeriod] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+  const [guidedSessionActive, setGuidedSessionActive] = useState(false);
+
+  const MOUTH_EXERCISES: Exercise[] = [
+    {
+      id: 1,
+      title: t("mouth_ex1_title"),
+      description: t("mouth_ex1_desc"),
+      duration: "30 seconds",
+      icon: "happy-outline",
+    },
+    {
+      id: 2,
+      title: t("mouth_ex2_title"),
+      description: t("mouth_ex2_desc"),
+      duration: "30 seconds",
+      icon: "fitness-outline",
+    },
+    {
+      id: 3,
+      title: t("mouth_ex3_title"),
+      description: t("mouth_ex3_desc"),
+      duration: "30 seconds",
+      icon: "body-outline",
+    },
+    {
+      id: 4,
+      title: t("mouth_ex4_title"),
+      description: t("mouth_ex4_desc"),
+      duration: "30 seconds",
+      icon: "balloon-outline",
+    },
+    {
+      id: 5,
+      title: t("mouth_ex5_title"),
+      description: t("mouth_ex5_desc"),
+      duration: "30 seconds",
+      icon: "musical-notes-outline",
+    },
   ];
 
-  const toggleExercise = (id: number) => {
-    if (completedExercises.includes(id)) {
-      setCompletedExercises(completedExercises.filter((eid) => eid !== id));
-    } else {
-      setCompletedExercises([...completedExercises, id]);
-    }
-  };
+  // Individual practice mode
+  const startIndividualPractice = useCallback((exerciseId: number) => {
+    const index = MOUTH_EXERCISES.findIndex((ex) => ex.id === exerciseId);
+    setActiveExerciseIndex(index);
+    setPracticeMode("individual");
+  }, []);
 
-  const progress = Math.round(
-    (completedExercises.length / MOUTH_EXERCISES.length) * 100,
+  // Guided session mode
+  const startGuidedSession = useCallback(() => {
+    setSessionStartTime(Date.now());
+    setCompletedExercises([]);
+    setActiveExerciseIndex(0);
+    setPracticeMode("guided");
+    setGuidedSessionActive(true);
+  }, []);
+
+  const finishGuidedSession = useCallback(() => {
+    setGuidedSessionActive(false);
+    setActiveExerciseIndex(null);
+    setPracticeMode("list");
+    setShowSummary(true);
+  }, []);
+
+  const handleExerciseComplete = useCallback(() => {
+    if (activeExerciseIndex === null) return;
+
+    const exerciseId = MOUTH_EXERCISES[activeExerciseIndex].id;
+
+    // Mark as completed
+    if (!completedExercises.includes(exerciseId)) {
+      setCompletedExercises([...completedExercises, exerciseId]);
+    }
+
+    if (practiceMode === "individual") {
+      // Individual mode: close modal and return to list
+      setActiveExerciseIndex(null);
+      setPracticeMode("list");
+    } else if (practiceMode === "guided") {
+      // Guided mode: move to next exercise or finish
+      if (activeExerciseIndex < MOUTH_EXERCISES.length - 1) {
+        // Show rest period before next exercise
+        setActiveExerciseIndex(null);
+        setShowRestPeriod(true);
+      } else {
+        // All exercises completed
+        finishGuidedSession();
+      }
+    }
+  }, [
+    activeExerciseIndex,
+    completedExercises,
+    practiceMode,
+    finishGuidedSession,
+  ]);
+
+  const handleExerciseSkip = useCallback(() => {
+    if (practiceMode === "individual") {
+      setActiveExerciseIndex(null);
+      setPracticeMode("list");
+    } else if (practiceMode === "guided") {
+      if (
+        activeExerciseIndex !== null &&
+        activeExerciseIndex < MOUTH_EXERCISES.length - 1
+      ) {
+        setActiveExerciseIndex(null);
+        setShowRestPeriod(true);
+      } else {
+        finishGuidedSession();
+      }
+    }
+  }, [activeExerciseIndex, practiceMode, finishGuidedSession]);
+
+  const handleRestComplete = useCallback(() => {
+    setShowRestPeriod(false);
+    if (activeExerciseIndex !== null) {
+      setActiveExerciseIndex(activeExerciseIndex + 1);
+    }
+  }, [activeExerciseIndex]);
+
+  const handleRestSkip = useCallback(() => {
+    handleRestComplete();
+  }, [handleRestComplete]);
+
+  const progress = useMemo(
+    () =>
+      Math.round((completedExercises.length / MOUTH_EXERCISES.length) * 100),
+    [completedExercises.length],
   );
+
+  const handleSaveAndContinue = useCallback(async () => {
+    if (completedExercises.length > 0) {
+      const duration = Math.floor((Date.now() - sessionStartTime) / 1000);
+      const completedExercisesList = MOUTH_EXERCISES.filter((ex) =>
+        completedExercises.includes(ex.id),
+      )
+        .map((ex) => ex.title)
+        .join(", ");
+
+      await saveSession({
+        exerciseType: "mouth",
+        exerciseName: "Mouth Exercises",
+        date: new Date().toISOString(),
+        duration,
+        score: progress,
+        transcription: `Completed: ${completedExercisesList}`,
+        completed: true,
+      });
+    }
+
+    router.push("/(app)/feedback" as any);
+  }, [
+    completedExercises.length,
+    sessionStartTime,
+    progress,
+    router,
+    MOUTH_EXERCISES,
+  ]);
+
+  const handleSummaryClose = useCallback(async () => {
+    setShowSummary(false);
+    await handleSaveAndContinue();
+  }, [handleSaveAndContinue]);
+
+  const handleBack = useCallback(async () => {
+    if (completedExercises.length > 0) {
+      const duration = Math.floor((Date.now() - sessionStartTime) / 1000);
+      const completedExercisesList = MOUTH_EXERCISES.filter((ex) =>
+        completedExercises.includes(ex.id),
+      )
+        .map((ex) => ex.title)
+        .join(", ");
+
+      await saveSession({
+        exerciseType: "mouth",
+        exerciseName: "Mouth Exercises",
+        date: new Date().toISOString(),
+        duration,
+        score: progress,
+        transcription: `Completed: ${completedExercisesList}`,
+        completed: true,
+      });
+    }
+
+    router.push("/(app)/exercise" as any);
+  }, [
+    completedExercises.length,
+    sessionStartTime,
+    progress,
+    router,
+    MOUTH_EXERCISES,
+  ]);
+
+  const activeExercise =
+    activeExerciseIndex !== null ? MOUTH_EXERCISES[activeExerciseIndex] : null;
+
+  const nextExercise =
+    activeExerciseIndex !== null &&
+    activeExerciseIndex < MOUTH_EXERCISES.length - 1
+      ? MOUTH_EXERCISES[activeExerciseIndex + 1]
+      : null;
+
+  const completedExerciseObjects = MOUTH_EXERCISES.filter((ex) =>
+    completedExercises.includes(ex.id),
+  );
+
+  const totalDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
 
   return (
     <ScreenWrapper style={styles.screen}>
+      {/* Modals */}
+      <ExerciseTimerModal
+        visible={activeExercise !== null && !showRestPeriod}
+        exercise={activeExercise}
+        onComplete={handleExerciseComplete}
+        onSkip={handleExerciseSkip}
+        onClose={() => {
+          setActiveExerciseIndex(null);
+          setPracticeMode("list");
+          setGuidedSessionActive(false);
+        }}
+      />
+
+      <RestPeriod
+        visible={showRestPeriod}
+        nextExerciseTitle={nextExercise?.title || ""}
+        exerciseNumber={(activeExerciseIndex || 0) + 2}
+        totalExercises={MOUTH_EXERCISES.length}
+        onComplete={handleRestComplete}
+        onSkip={handleRestSkip}
+      />
+
+      <SessionSummary
+        visible={showSummary}
+        completedExercises={completedExerciseObjects}
+        totalExercises={MOUTH_EXERCISES.length}
+        totalDuration={totalDuration}
+        onClose={handleSummaryClose}
+      />
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => router.push("/(app)/exercise" as any)}
+          onPress={handleBack}
           accessibilityRole="button"
           accessibilityLabel="Go back"
           hitSlop={10}
@@ -61,33 +299,64 @@ export default function MouthExercisesScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        {/* Instruction Card */}
         <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>{t("mouth_instruction_title")}</Text>
-          <Text style={styles.instructionText}>{t("mouth_instruction_text")}</Text>
+          <Text style={styles.instructionTitle}>
+            {t("mouth_instruction_title")}
+          </Text>
+          <Text style={styles.instructionText}>
+            {t("mouth_instruction_text")}
+          </Text>
         </View>
 
+        {/* Guided Session CTA */}
+        <TouchableOpacity
+          style={styles.guidedSessionCard}
+          onPress={startGuidedSession}
+          activeOpacity={0.9}
+          disabled={guidedSessionActive}
+        >
+          <View style={styles.guidedSessionContent}>
+            <View style={styles.guidedSessionIconBox}>
+              <Ionicons name="play-circle" size={40} color={colors.white} />
+            </View>
+            <View style={styles.guidedSessionText}>
+              <Text style={styles.guidedSessionTitle}>
+                Start Guided Session
+              </Text>
+              <Text style={styles.guidedSessionSubtitle}>
+                Complete all 5 exercises • ~3 min
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={24} color={colors.white} />
+          </View>
+        </TouchableOpacity>
+
+        {/* Progress Card */}
         <View style={styles.progressCard}>
           <Text style={styles.progressTitle}>{t("mouth_progress_title")}</Text>
           <View style={styles.progressBarContainer}>
             <View style={[styles.progressBar, { width: `${progress}%` }]} />
           </View>
           <Text style={styles.progressText}>
-            {completedExercises.length} {t("mouth_progress_of")} {MOUTH_EXERCISES.length} {t("mouth_progress_completed")} ({progress}%)
+            {completedExercises.length} {t("mouth_progress_of")}{" "}
+            {MOUTH_EXERCISES.length} {t("mouth_progress_completed")} ({progress}
+            %)
           </Text>
         </View>
 
+        {/* Exercises List */}
         <View style={styles.exercisesList}>
+          <Text style={styles.sectionTitle}>Individual Exercises</Text>
           {MOUTH_EXERCISES.map((exercise) => {
             const isCompleted = completedExercises.includes(exercise.id);
             return (
-              <TouchableOpacity
+              <View
                 key={exercise.id}
                 style={[
                   styles.exerciseCard,
                   isCompleted && styles.exerciseCardCompleted,
                 ]}
-                onPress={() => toggleExercise(exercise.id)}
-                activeOpacity={0.7}
               >
                 <View style={styles.exerciseIconBox}>
                   <Ionicons
@@ -105,23 +374,36 @@ export default function MouthExercisesScreen() {
                     ⏱ {exercise.duration}
                   </Text>
                 </View>
-                <View style={styles.checkboxContainer}>
-                  {isCompleted ? (
+                {isCompleted ? (
+                  <View style={styles.completedBadge}>
                     <Ionicons
                       name="checkmark-circle"
                       size={28}
                       color="#10B981"
                     />
-                  ) : (
-                    <View style={styles.checkboxEmpty} />
-                  )}
-                </View>
-              </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.startButton}
+                    onPress={() => startIndividualPractice(exercise.id)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="play" size={18} color={colors.white} />
+                    <Text style={styles.startButtonText}>Start</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             );
           })}
         </View>
 
-        <Button title={t("practice_complete_btn")} onPress={() => router.push("/(app)/feedback" as any)} style={styles.completeButton} disabled={completedExercises.length === 0} />
+        {/* Complete Session Button */}
+        <Button
+          title={t("practice_complete_btn")}
+          onPress={handleSaveAndContinue}
+          style={styles.completeButton}
+          disabled={completedExercises.length === 0}
+        />
       </ScrollView>
     </ScreenWrapper>
   );
@@ -180,6 +462,42 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     lineHeight: 20,
   },
+  guidedSessionCard: {
+    backgroundColor: colors.primary,
+    borderRadius: 20,
+    padding: spacing.lg,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  guidedSessionContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  guidedSessionIconBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guidedSessionText: {
+    flex: 1,
+  },
+  guidedSessionTitle: {
+    fontSize: typography.sizes.lg,
+    fontWeight: typography.weights.bold,
+    color: colors.white,
+    marginBottom: 4,
+  },
+  guidedSessionSubtitle: {
+    fontSize: typography.sizes.sm,
+    color: "rgba(255, 255, 255, 0.9)",
+  },
   progressCard: {
     backgroundColor: colors.white,
     borderRadius: 16,
@@ -211,6 +529,12 @@ const styles = StyleSheet.create({
   progressText: {
     fontSize: typography.sizes.sm,
     color: colors.textSecondary,
+  },
+  sectionTitle: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.semibold,
+    color: colors.text,
+    marginBottom: spacing.sm,
   },
   exercisesList: {
     gap: spacing.md,
@@ -261,15 +585,23 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: typography.weights.medium,
   },
-  checkboxContainer: {
+  completedBadge: {
     marginLeft: spacing.sm,
   },
-  checkboxEmpty: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: "#CBD5E1",
+  startButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 20,
+    gap: 4,
+    marginLeft: spacing.sm,
+  },
+  startButtonText: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.semibold,
+    color: colors.white,
   },
   completeButton: {
     marginTop: spacing.sm,

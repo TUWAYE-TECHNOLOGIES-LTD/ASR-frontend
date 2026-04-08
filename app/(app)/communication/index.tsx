@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useAudioPlayer } from "expo-audio";
+import * as Speech from "expo-speech";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -8,6 +9,7 @@ import {
   Animated,
   Dimensions,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -27,10 +29,20 @@ import { saveRating } from "../../../utils/ratings";
 const { width } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.78;
 const PHRASES_KEY = "quick_phrases";
+const VOICE_RECORDINGS_KEY = "voice_recordings";
 const GREEN = "#3DC896";
 
 type QuickPhrase = { id: string; text: string; savedAt: number };
 type ScreenState = "idle" | "recording" | "processing" | "review" | "typing";
+
+interface VoiceRecording {
+  id: string;
+  audioUri: string;
+  transcription: string;
+  rating: number;
+  timestamp: number;
+  date: string;
+}
 
 export default function CommunicationScreen() {
   const router = useRouter();
@@ -49,6 +61,7 @@ export default function CommunicationScreen() {
 
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<"phrases" | "recordings">("phrases");
   const [phrases, setPhrases] = useState<QuickPhrase[]>([]);
   const [speechRating, setSpeechRating] = useState<number>(0);
   const [showRatingModal, setShowRatingModal] = useState(false);
@@ -96,11 +109,14 @@ export default function CommunicationScreen() {
     await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
   }, [phrases]);
 
-  const deletePhrase = useCallback(async (id: string) => {
-    const updated = phrases.filter(p => p.id !== id);
-    setPhrases(updated);
-    await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
-  }, [phrases]);
+  const deletePhrase = useCallback(
+    async (id: string) => {
+      const updated = phrases.filter((p) => p.id !== id);
+      setPhrases(updated);
+      await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
+    },
+    [phrases],
+  );
 
   // TTS — called only when user explicitly requests audio
   const speakText = useCallback(async (text: string) => {
@@ -241,6 +257,7 @@ export default function CommunicationScreen() {
 
   const handleTypeMode = () => {
     setDisplayText("");
+    currentAudioUri.current = null;
     setScreenState("typing");
     setIsEditing(true);
   };
@@ -489,6 +506,29 @@ const styles = StyleSheet.create({
   drawer: { position: "absolute", top: 0, left: 0, bottom: 0, width: DRAWER_WIDTH, backgroundColor: "white", zIndex: 20, elevation: 16 },
   drawerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: "#F1F5F9" },
   drawerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
+  drawerTabs: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  drawerTab: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderBottomWidth: 2,
+    borderBottomColor: "transparent",
+  },
+  drawerTabActive: {
+    borderBottomColor: "#0EA5E9",
+  },
+  drawerTabText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#94A3B8",
+  },
+  drawerTabTextActive: {
+    color: "#0EA5E9",
+  },
   drawerList: { padding: 16, gap: 12 },
   emptyState: { alignItems: "center", paddingTop: 60, paddingHorizontal: 20 },
   emptyText: { fontSize: 16, fontWeight: "600", color: "#94A3B8", marginTop: 16 },

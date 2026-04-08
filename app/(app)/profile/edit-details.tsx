@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,8 +9,10 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { getProfile, saveProfile, UserProfile } from "../../../utils/profile";
 
 export default function EditDetailsScreen() {
   const router = useRouter();
@@ -21,7 +23,30 @@ export default function EditDetailsScreen() {
   }>();
   const [value, setValue] = useState(initialValue || "");
   const [showPassword, setShowPassword] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const isPassword = field === "password";
+
+  const handleSave = useCallback(async () => {
+    if (!value.trim()) {
+      Alert.alert("Error", `${label} cannot be empty`);
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const profile = await getProfile();
+      if (profile) {
+        const updated = { ...profile, [field!]: value };
+        await saveProfile(updated);
+        router.push("/(app)/profile" as any);
+      }
+    } catch (error) {
+      console.error("Error saving profile:", error);
+      Alert.alert("Error", "Failed to save changes. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
+  }, [value, field, label, router]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -30,8 +55,10 @@ export default function EditDetailsScreen() {
           <MaterialCommunityIcons name="close" size={26} color="#64748B" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit {label}</Text>
-        <TouchableOpacity onPress={() => router.push("/(app)/profile" as any)}>
-          <Text style={styles.saveText}>Done</Text>
+        <TouchableOpacity onPress={handleSave} disabled={isSaving}>
+          <Text style={[styles.saveText, isSaving && styles.saveTextDisabled]}>
+            {isSaving ? "Saving..." : "Done"}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -48,6 +75,7 @@ export default function EditDetailsScreen() {
             secureTextEntry={isPassword && !showPassword}
             autoFocus
             keyboardType={field?.includes("phone") ? "phone-pad" : "default"}
+            editable={!isSaving}
           />
           {isPassword && (
             <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
@@ -77,6 +105,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 17, fontWeight: "700" },
   saveText: { color: "#29B6F6", fontWeight: "700", fontSize: 16 },
+  saveTextDisabled: { opacity: 0.5 },
   content: { padding: 20 },
   label: {
     fontSize: 14,
