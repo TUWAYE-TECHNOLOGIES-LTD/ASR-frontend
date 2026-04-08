@@ -1,29 +1,26 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import * as Speech from "expo-speech";
-import { Audio } from "expo-audio";
-
-import RecordButton from "../../../components/audio/RecordButton";
+import React from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
-import RestPeriod from "../../../components/practice/RestPeriod";
-import SessionSummary from "../../../components/practice/SessionSummary";
-import Button from "../../../components/ui/Button";
+import RecordButton from "../../../components/audio/RecordButton";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
-import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
-import { useASR } from "../../../hooks/useASR";
-import { saveSession } from "../../../utils/therapy-sessions";
 import { useLang } from "../../../contexts/LanguageContext";
+import { usePractice } from "../../../hooks/usePractice";
+
+function ScoreBar({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <View style={{ width: "100%", marginBottom: 10 }}>
+      <Text style={{ fontSize: 12, color: "#64748B", marginBottom: 4 }}>{label}</Text>
+      <View style={{ height: 8, backgroundColor: "#E2E8F0", borderRadius: 4, overflow: "hidden" }}>
+        <View style={{ height: "100%", width: `${value}%` as any, backgroundColor: color, borderRadius: 4 }} />
+      </View>
+      <Text style={{ fontSize: 12, fontWeight: "700", color: "#1E293B", marginTop: 2 }}>{value}%</Text>
+    </View>
+  );
+}
 
 type PracticeMode = "list" | "individual" | "guided";
 type SentenceDifficulty = "easy" | "medium" | "hard";
@@ -160,1096 +157,120 @@ const SENTENCE_LIBRARY: Sentence[] = [
 export default function SentencePracticeScreen() {
   const router = useRouter();
   const { t } = useLang();
-  const { isRecording, startRecording, stopRecording, audioUri } =
-    useAudioRecorder();
   const {
-    isProcessing,
-    result: transcription,
-    error: asrError,
-    processAudio,
-    reset: resetASR,
-  } = useASR();
-
-  // Practice state
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>("list");
-  const [activeSentenceIndex, setActiveSentenceIndex] = useState<number | null>(
-    null,
-  );
-  const [completedSentences, setCompletedSentences] = useState<number[]>([]);
-  const [sentenceScores, setSentenceScores] = useState<Map<number, number>>(
-    new Map(),
-  );
-  const [sessionStartTime, setSessionStartTime] = useState(Date.now());
-
-  // Modal states
-  const [showRestPeriod, setShowRestPeriod] = useState(false);
-  const [showSummary, setShowSummary] = useState(false);
-  const [guidedSessionActive, setGuidedSessionActive] = useState(false);
-
-  // Current sentence being practiced
-  const [currentRecordingForSentence, setCurrentRecordingForSentence] =
-    useState<number | null>(null);
-
-  // Audio playback states
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [playbackSound, setPlaybackSound] = useState<Audio.Sound | null>(null);
-  const [isPlayingRecording, setIsPlayingRecording] = useState(false);
-
-  const activeSentence =
-    activeSentenceIndex !== null ? SENTENCE_LIBRARY[activeSentenceIndex] : null;
-  const nextSentence =
-    activeSentenceIndex !== null &&
-    activeSentenceIndex < SENTENCE_LIBRARY.length - 1
-      ? SENTENCE_LIBRARY[activeSentenceIndex + 1]
-      : null;
-
-  // Calculate score based on transcription match
-  const calculateScore = useCallback(
-    (sentenceId: number, transcription: string): number => {
-      const sentence = SENTENCE_LIBRARY.find((s) => s.id === sentenceId);
-      if (!sentence || !transcription) return 0;
-
-      const normalizedTranscription = transcription.toLowerCase().trim();
-      const sentenceLower = sentence.text.toLowerCase();
-
-      // Exact match
-      if (normalizedTranscription === sentenceLower) {
-        return 100;
-      }
-
-      // Match with target patterns
-      for (const pattern of sentence.targetPatterns) {
-        if (normalizedTranscription === pattern.toLowerCase()) {
-          return 95;
-        }
-      }
-
-      // Contains the sentence
-      if (normalizedTranscription.includes(sentenceLower)) {
-        return 85;
-      }
-
-      // Contains key words from sentence
-      const words = sentenceLower.split(/\s+/);
-      const matchedWords = words.filter((word) =>
-        normalizedTranscription.includes(word),
-      );
-      const matchPercentage = (matchedWords.length / words.length) * 100;
-
-      if (matchPercentage >= 70) return 75;
-      if (matchPercentage >= 50) return 60;
-      if (matchPercentage >= 25) return 40;
-
-      return 20;
-    },
-    [],
-  );
-
-  // Handle ASR result
-  useEffect(() => {
-    if (transcription && currentRecordingForSentence !== null) {
-      const score = calculateScore(currentRecordingForSentence, transcription);
-      setSentenceScores((prev) =>
-        new Map(prev).set(currentRecordingForSentence, score),
-      );
-
-      // Mark as completed
-      if (!completedSentences.includes(currentRecordingForSentence)) {
-        setCompletedSentences((prev) => [...prev, currentRecordingForSentence]);
-      }
-
-      setCurrentRecordingForSentence(null);
-    }
-  }, [
-    transcription,
-    currentRecordingForSentence,
-    calculateScore,
-    completedSentences,
-  ]);
-
-  // Cleanup playback sound on unmount
-  useEffect(() => {
-    return () => {
-      if (playbackSound) {
-        playbackSound.unloadAsync();
-      }
-    };
-  }, [playbackSound]);
-
-  // Play TTS pronunciation of the sentence
-  const playPronunciation = useCallback(async () => {
-    if (!activeSentence || isSpeaking) return;
-
-    setIsSpeaking(true);
-    try {
-      await Speech.speak(activeSentence.text, {
-        language: "en-US",
-        pitch: 1.0,
-        rate: 0.75,
-        onDone: () => setIsSpeaking(false),
-        onStopped: () => setIsSpeaking(false),
-        onError: () => setIsSpeaking(false),
-      });
-    } catch (error) {
-      console.error("TTS error:", error);
-      setIsSpeaking(false);
-    }
-  }, [activeSentence, isSpeaking]);
-
-  // Play user's recording
-  const playRecording = useCallback(async () => {
-    if (!audioUri || isPlayingRecording) return;
-
-    try {
-      setIsPlayingRecording(true);
-
-      if (playbackSound) {
-        await playbackSound.unloadAsync();
-      }
-
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: audioUri },
-        { shouldPlay: true },
-      );
-
-      setPlaybackSound(sound);
-
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded && status.didJustFinish) {
-          setIsPlayingRecording(false);
-        }
-      });
-    } catch (error) {
-      console.error("Playback error:", error);
-      setIsPlayingRecording(false);
-    }
-  }, [audioUri, playbackSound, isPlayingRecording]);
-
-  // Individual practice mode
-  const startIndividualPractice = useCallback(
-    (sentenceId: number) => {
-      const index = SENTENCE_LIBRARY.findIndex((s) => s.id === sentenceId);
-      setActiveSentenceIndex(index);
-      setPracticeMode("individual");
-      resetASR();
-    },
-    [resetASR],
-  );
-
-  // Guided session mode
-  const startGuidedSession = useCallback(() => {
-    setSessionStartTime(Date.now());
-    setCompletedSentences([]);
-    setSentenceScores(new Map());
-    setActiveSentenceIndex(0);
-    setPracticeMode("guided");
-    setGuidedSessionActive(true);
-    resetASR();
-  }, [resetASR]);
-
-  // Handle recording toggle
-  const onToggleRecording = useCallback(async () => {
-    if (isRecording) {
-      await stopRecording();
-      return;
-    }
-
-    resetASR();
-    await startRecording();
-  }, [isRecording, startRecording, stopRecording, resetASR]);
-
-  // Process audio when audioUri is set after recording
-  useEffect(() => {
-    if (audioUri && activeSentenceIndex !== null && !isRecording) {
-      const sentenceId = SENTENCE_LIBRARY[activeSentenceIndex].id;
-      setCurrentRecordingForSentence(sentenceId);
-      processAudio(audioUri);
-    }
-  }, [audioUri, activeSentenceIndex, isRecording, processAudio]);
-
-  const handleExerciseComplete = useCallback(() => {
-    if (activeSentenceIndex === null) return;
-
-    if (practiceMode === "individual") {
-      setActiveSentenceIndex(null);
-      setPracticeMode("list");
-    } else if (practiceMode === "guided") {
-      if (activeSentenceIndex < SENTENCE_LIBRARY.length - 1) {
-        setActiveSentenceIndex(null);
-        setShowRestPeriod(true);
-      } else {
-        finishGuidedSession();
-      }
-    }
-  }, [activeSentenceIndex, practiceMode]);
-
-  const handleExerciseSkip = useCallback(() => {
-    if (practiceMode === "individual") {
-      setActiveSentenceIndex(null);
-      setPracticeMode("list");
-    } else if (practiceMode === "guided") {
-      if (
-        activeSentenceIndex !== null &&
-        activeSentenceIndex < SENTENCE_LIBRARY.length - 1
-      ) {
-        setActiveSentenceIndex(null);
-        setShowRestPeriod(true);
-      } else {
-        finishGuidedSession();
-      }
-    }
-  }, [practiceMode, activeSentenceIndex]);
-
-  const handleRestComplete = useCallback(() => {
-    setShowRestPeriod(false);
-    if (activeSentenceIndex !== null) {
-      setActiveSentenceIndex(activeSentenceIndex + 1);
-    }
-  }, [activeSentenceIndex]);
-
-  const finishGuidedSession = useCallback(() => {
-    setGuidedSessionActive(false);
-    setActiveSentenceIndex(null);
-    setPracticeMode("list");
-    setShowSummary(true);
-  }, []);
-
-  const handleSummaryClose = useCallback(async () => {
-    setShowSummary(false);
-    await handleSaveSession();
-  }, []);
-
-  const handleSaveSession = useCallback(async () => {
-    if (completedSentences.length === 0) return;
-
-    const duration = Math.floor((Date.now() - sessionStartTime) / 1000);
-    const avgScore =
-      Array.from(sentenceScores.values()).reduce((a, b) => a + b, 0) /
-        sentenceScores.size || 0;
-
-    await saveSession({
-      exerciseType: "sentence",
-      exerciseName: `Sentence Practice (${completedSentences.length} sentences)`,
-      date: new Date().toISOString(),
-      duration,
-      score: Math.round(avgScore),
-      transcription: completedSentences
-        .map((id) => SENTENCE_LIBRARY.find((s) => s.id === id)?.text)
-        .join(". "),
-      completed: true,
-    });
-  }, [completedSentences, sessionStartTime, sentenceScores]);
-
-  const completedSentenceObjects = useMemo(() => {
-    return completedSentences
-      .map((id) => {
-        const sentence = SENTENCE_LIBRARY.find((s) => s.id === id);
-        if (!sentence) return null;
-        return {
-          id: sentence.id.toString(),
-          title: sentence.text,
-          description: `${sentence.category} • ${sentence.wordCount} words`,
-          duration: 0,
-          icon: "chatbox" as any,
-          score: sentenceScores.get(sentence.id),
-        };
-      })
-      .filter(Boolean) as any[];
-  }, [completedSentences, sentenceScores]);
-
-  const getDifficultyColor = (difficulty: SentenceDifficulty): string => {
-    switch (difficulty) {
-      case "easy":
-        return "#10B981";
-      case "medium":
-        return "#F59E0B";
-      case "hard":
-        return "#EF4444";
-    }
-  };
-
-  const handleBack = useCallback(async () => {
-    await handleSaveSession();
-    router.push("/(app)/exercise" as any);
-  }, [handleSaveSession, router]);
+    current, currentIndex, items, isLoadingContent,
+    isRecording, isPlayingRef, isScoring, score, scoreError,
+    playReference, toggleRecording, next, prev,
+  } = usePractice("sentences");
 
   return (
     <ScreenWrapper style={styles.screen}>
-      {/* INDIVIDUAL/GUIDED PRACTICE OVERLAY */}
-      {practiceMode !== "list" && activeSentence && (
-        <View style={styles.practiceOverlay}>
-          <View style={styles.practiceContainer}>
-            {/* Header */}
-            <View style={styles.practiceHeader}>
-              <TouchableOpacity
-                onPress={() => {
-                  setActiveSentenceIndex(null);
-                  setPracticeMode("list");
-                  setGuidedSessionActive(false);
-                }}
-                style={styles.closeButton}
-              >
-                <Ionicons name="close" size={28} color={colors.text} />
-              </TouchableOpacity>
-            </View>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.push("/(app)/exercise" as any)} style={styles.headerIconButton}>
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>{t("sentence_header")}</Text>
+        <View style={styles.headerRightSpacer} />
+      </View>
 
-            {/* Sentence Display */}
-            <View style={styles.sentenceDisplay}>
-              <View style={styles.sentenceIconContainer}>
-                <Ionicons name="chatbox" size={36} color={colors.primary} />
-              </View>
-              <Text style={styles.sentenceText}>{activeSentence.text}</Text>
-              <Text style={styles.sentenceCategory}>
-                {activeSentence.category} • {activeSentence.wordCount} words
-              </Text>
-              <View style={styles.tipsCard}>
-                <Ionicons
-                  name="information-circle"
-                  size={20}
-                  color={colors.primary}
-                />
-                <Text style={styles.tipsText}>{activeSentence.tips}</Text>
-              </View>
-
-              {/* TTS Button */}
-              <TouchableOpacity
-                onPress={playPronunciation}
-                disabled={isSpeaking || isRecording}
-                style={[
-                  styles.ttsButton,
-                  (isSpeaking || isRecording) && styles.ttsButtonDisabled,
-                ]}
-              >
-                <Ionicons
-                  name={isSpeaking ? "volume-high" : "play-circle-outline"}
-                  size={20}
-                  color={
-                    isSpeaking || isRecording
-                      ? colors.textSecondary
-                      : colors.primary
-                  }
-                />
-                <Text
-                  style={[
-                    styles.ttsButtonText,
-                    (isSpeaking || isRecording) && styles.ttsButtonTextDisabled,
-                  ]}
-                >
-                  {isSpeaking
-                    ? "Playing Example..."
-                    : "Listen to Pronunciation"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Recording Section */}
-            <View style={styles.recordingSection}>
-              <RecordButton
-                isRecording={isRecording}
-                onPress={onToggleRecording}
-                style={styles.recordButton}
-              />
-              <Text style={styles.recordHint}>
-                {isRecording
-                  ? "Recording..."
-                  : "Tap to record your pronunciation"}
-              </Text>
-
-              {/* Play Recording Button */}
-              {audioUri && !isRecording && !isProcessing && (
-                <TouchableOpacity
-                  onPress={playRecording}
-                  disabled={isPlayingRecording}
-                  style={[
-                    styles.playbackButton,
-                    isPlayingRecording && styles.playbackButtonDisabled,
-                  ]}
-                >
-                  <Ionicons
-                    name={isPlayingRecording ? "volume-high" : "play"}
-                    size={18}
-                    color={
-                      isPlayingRecording ? colors.textSecondary : "#10B981"
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.playbackButtonText,
-                      isPlayingRecording && styles.playbackButtonTextDisabled,
-                    ]}
-                  >
-                    {isPlayingRecording ? "Playing..." : "Play My Recording"}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* ASR Processing/Result */}
-            {isProcessing && (
-              <View style={styles.processingCard}>
-                <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={styles.processingText}>
-                  Analyzing your pronunciation...
-                </Text>
-              </View>
-            )}
-
-            {transcription &&
-              !isProcessing &&
-              currentRecordingForSentence === null && (
-                <View style={styles.resultCard}>
-                  <Text style={styles.resultLabel}>You said:</Text>
-                  <Text style={styles.resultTranscription}>
-                    "{transcription}"
-                  </Text>
-                  {activeSentence && (
-                    <View style={styles.scoreDisplay}>
-                      <Text style={styles.scoreLabel}>Accuracy:</Text>
-                      <Text
-                        style={[
-                          styles.scoreValue,
-                          {
-                            color:
-                              (sentenceScores.get(activeSentence.id) || 0) >= 70
-                                ? "#10B981"
-                                : "#F59E0B",
-                          },
-                        ]}
-                      >
-                        {sentenceScores.get(activeSentence.id) || 0}%
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              )}
-
-            {asrError && (
-              <View style={[styles.resultCard, styles.errorCard]}>
-                <Ionicons name="alert-circle" size={32} color="#EF4444" />
-                <Text style={styles.errorText}>{asrError}</Text>
-              </View>
-            )}
-
-            {/* Action Buttons */}
-            <View style={styles.actionButtons}>
-              {transcription && !isProcessing && (
-                <Button
-                  title="Continue"
-                  onPress={handleExerciseComplete}
-                  style={styles.continueButton}
-                />
-              )}
-              <TouchableOpacity
-                onPress={handleExerciseSkip}
-                style={styles.skipTextButton}
-              >
-                <Text style={styles.skipText}>Skip Sentence</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.instructionCard}>
+          <Text style={styles.instructionTitle}>{t("sentence_instruction_title")}</Text>
+          <Text style={styles.instructionText}>{t("sentence_instruction_text")}</Text>
         </View>
-      )}
 
-      <RestPeriod
-        visible={showRestPeriod}
-        nextExerciseTitle={nextSentence ? `Sentence: ${nextSentence.text}` : ""}
-        exerciseNumber={(activeSentenceIndex || 0) + 2}
-        totalExercises={SENTENCE_LIBRARY.length}
-        onComplete={handleRestComplete}
-        onSkip={handleRestComplete}
-      />
-
-      <SessionSummary
-        visible={showSummary}
-        completedExercises={completedSentenceObjects}
-        onClose={handleSummaryClose}
-      />
-
-      {/* LIST VIEW */}
-      {practiceMode === "list" && (
-        <>
-          <View style={styles.header}>
-            <TouchableOpacity
-              onPress={handleBack}
-              style={styles.headerIconButton}
-            >
-              <Ionicons name="chevron-back" size={24} color={colors.text} />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>{t("sentence_header")}</Text>
-            <View style={styles.headerRightSpacer} />
-          </View>
-
-          <ScrollView
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Instruction Card */}
-            <View style={styles.instructionCard}>
-              <Text style={styles.instructionTitle}>
-                💬 Sentence Pronunciation Practice
-              </Text>
-              <Text style={styles.instructionText}>
-                Practice pronouncing sentences clearly. Listen to the example,
-                record yourself, and get instant feedback!
-              </Text>
+        {isLoadingContent ? (
+          <ActivityIndicator color={colors.primary} size="large" style={{ marginTop: 40 }} />
+        ) : current ? (
+          <>
+            <View style={styles.promptCard}>
+              <Text style={styles.promptText}>{current.text}</Text>
+              {current.translation && <Text style={styles.translationText}>{current.translation}</Text>}
+              <TouchableOpacity onPress={playReference} style={styles.playButton} disabled={isPlayingRef}>
+                {isPlayingRef
+                  ? <ActivityIndicator color={colors.primary} size="small" />
+                  : <Ionicons name="volume-high" size={22} color={colors.primary} />}
+              </TouchableOpacity>
             </View>
 
-            {/* Guided Session CTA */}
-            {!guidedSessionActive && (
-              <TouchableOpacity
-                style={styles.guidedSessionCard}
-                onPress={startGuidedSession}
-              >
-                <View style={styles.guidedSessionContent}>
-                  <View style={styles.guidedSessionIconBox}>
-                    <Ionicons name="star" size={28} color={colors.white} />
-                  </View>
-                  <View style={styles.guidedSessionText}>
-                    <Text style={styles.guidedSessionTitle}>
-                      Start Guided Session
-                    </Text>
-                    <Text style={styles.guidedSessionSubtitle}>
-                      Practice all {SENTENCE_LIBRARY.length} sentences with
-                      progress tracking
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={24}
-                    color={colors.white}
-                  />
-                </View>
+            <View style={styles.navRow}>
+              <TouchableOpacity onPress={prev} style={styles.navBtn}>
+                <Ionicons name="chevron-back" size={20} color={colors.primary} />
               </TouchableOpacity>
-            )}
+              <Text style={styles.navLabel}>{currentIndex + 1} / {items.length}</Text>
+              <TouchableOpacity onPress={next} style={styles.navBtn}>
+                <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
 
-            {/* Progress Card */}
-            {completedSentences.length > 0 && (
-              <View style={styles.progressCard}>
-                <Text style={styles.progressTitle}>Your Progress</Text>
-                <View style={styles.progressBarContainer}>
-                  <View
-                    style={[
-                      styles.progressBar,
-                      {
-                        width: `${(completedSentences.length / SENTENCE_LIBRARY.length) * 100}%`,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.progressText}>
-                  {completedSentences.length} of {SENTENCE_LIBRARY.length}{" "}
-                  sentences completed
-                </Text>
+            <View style={styles.micSection}>
+              <RecordButton isRecording={isRecording} onPress={toggleRecording} style={styles.recordButton} />
+              <Text style={styles.recordHint}>{isRecording ? t("practice_recording") : t("practice_tap_record")}</Text>
+            </View>
+
+            {isScoring && (
+              <View style={styles.scoringRow}>
+                <ActivityIndicator color={colors.primary} size="small" />
+                <Text style={styles.scoringText}>Analysing...</Text>
               </View>
             )}
 
-            {/* Sentence List */}
-            <Text style={styles.sectionTitle}>Select a Sentence</Text>
-            <View style={styles.sentencesList}>
-              {SENTENCE_LIBRARY.map((sentence) => {
-                const isCompleted = completedSentences.includes(sentence.id);
-                const score = sentenceScores.get(sentence.id);
+            {score && !isScoring && (
+              <View style={styles.performanceCard}>
+                <Text style={styles.performanceTitle}>{t("practice_your_performance")}</Text>
+                <Text style={[styles.performanceOverall, { color: score.pronunciation >= 70 ? "#10B981" : "#EF4444" }]}>
+                  {score.overall}
+                </Text>
+                <ScoreBar label={t("practice_pronunciation")} value={score.pronunciation} color="#3B82F6" />
+                <ScoreBar label={t("practice_fluency")} value={score.fluency} color="#8B5CF6" />
+                {score.weak_sounds?.length > 0 && (
+                  <View style={styles.weakBox}>
+                    <Text style={styles.weakTitle}>Weak sounds detected:</Text>
+                    {score.weak_sounds.map((s, i) => (
+                      <Text key={i} style={styles.weakItem}>• {s}</Text>
+                    ))}
+                  </View>
+                )}
+                <Text style={styles.transcribedText}>You said: "{score.transcription}"</Text>
+              </View>
+            )}
 
-                return (
-                  <TouchableOpacity
-                    key={sentence.id}
-                    style={[
-                      styles.sentenceCard,
-                      isCompleted && styles.sentenceCardCompleted,
-                    ]}
-                    onPress={() => startIndividualPractice(sentence.id)}
-                  >
-                    <View style={styles.sentenceCardLeft}>
-                      <View style={styles.sentenceCardIconBox}>
-                        <Ionicons
-                          name="chatbox"
-                          size={24}
-                          color={colors.primary}
-                        />
-                      </View>
-                      <View style={styles.sentenceCardContent}>
-                        <View style={styles.sentenceCardTitleRow}>
-                          <Text
-                            style={styles.sentenceCardText}
-                            numberOfLines={1}
-                          >
-                            {sentence.text}
-                          </Text>
-                          <View
-                            style={[
-                              styles.difficultyBadge,
-                              {
-                                backgroundColor:
-                                  getDifficultyColor(sentence.difficulty) +
-                                  "20",
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.difficultyText,
-                                {
-                                  color: getDifficultyColor(
-                                    sentence.difficulty,
-                                  ),
-                                },
-                              ]}
-                            >
-                              {sentence.difficulty}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={styles.sentenceCardCategory}>
-                          {sentence.category} • {sentence.wordCount} words
-                        </Text>
-                        {isCompleted && score !== undefined && (
-                          <Text style={styles.sentenceCardScore}>
-                            Score: {score}%
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-                    {isCompleted ? (
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={28}
-                        color="#10B981"
-                        style={styles.completedBadge}
-                      />
-                    ) : (
-                      <View style={styles.startButton}>
-                        <Text style={styles.startButtonText}>Practice</Text>
-                        <Ionicons
-                          name="chevron-forward"
-                          size={16}
-                          color={colors.white}
-                        />
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </ScrollView>
-        </>
-      )}
+            {scoreError && <Text style={styles.errorText}>{scoreError}</Text>}
+          </>
+        ) : null}
+      </ScrollView>
     </ScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    backgroundColor: "#EAF6FF",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-  },
-  headerIconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.white,
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-  },
-  headerRightSpacer: {
-    width: 40,
-    height: 40,
-  },
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  instructionCard: {
-    backgroundColor: "#FFF9E6",
-    borderRadius: 16,
-    padding: spacing.md,
-    borderLeftWidth: 4,
-    borderLeftColor: "#F59E0B",
-  },
-  instructionTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  instructionText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    lineHeight: 20,
-  },
-  guidedSessionCard: {
-    backgroundColor: colors.primary,
-    borderRadius: 20,
-    padding: spacing.lg,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  guidedSessionContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  guidedSessionIconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  guidedSessionText: {
-    flex: 1,
-  },
-  guidedSessionTitle: {
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.bold,
-    color: colors.white,
-    marginBottom: 4,
-  },
-  guidedSessionSubtitle: {
-    fontSize: typography.sizes.sm,
-    color: "rgba(255, 255, 255, 0.9)",
-  },
-  progressCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.lg,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  progressTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.sm,
-  },
-  progressBarContainer: {
-    height: 10,
-    backgroundColor: "#E2E8F0",
-    borderRadius: 5,
-    overflow: "hidden",
-    marginBottom: spacing.xs,
-  },
-  progressBar: {
-    height: "100%",
-    backgroundColor: "#10B981",
-    borderRadius: 5,
-  },
-  progressText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-  },
-  sectionTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.sm,
-  },
-  sentencesList: {
-    gap: spacing.md,
-  },
-  sentenceCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  sentenceCardCompleted: {
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1,
-    borderColor: "#10B981",
-  },
-  sentenceCardLeft: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  sentenceCardIconBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 12,
-    backgroundColor: "#EFF6FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: spacing.md,
-  },
-  sentenceCardContent: {
-    flex: 1,
-  },
-  sentenceCardTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    marginBottom: 4,
-  },
-  sentenceCardText: {
-    flex: 1,
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-  },
-  difficultyBadge: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  difficultyText: {
-    fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.semibold,
-    textTransform: "capitalize",
-  },
-  sentenceCardCategory: {
-    fontSize: typography.sizes.xs,
-    color: colors.textSecondary,
-  },
-  sentenceCardScore: {
-    fontSize: typography.sizes.xs,
-    color: "#10B981",
-    fontWeight: typography.weights.semibold,
-    marginTop: 4,
-  },
-  completedBadge: {
-    marginLeft: spacing.sm,
-  },
-  startButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 20,
-    gap: 4,
-    marginLeft: spacing.sm,
-  },
-  startButtonText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.white,
-  },
-
-  // Practice Overlay Styles
-  practiceOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.white,
-    zIndex: 1000,
-  },
-  practiceContainer: {
-    flex: 1,
-    paddingHorizontal: spacing.lg,
-  },
-  practiceHeader: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  closeButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#F3F4F6",
-  },
-  sentenceDisplay: {
-    alignItems: "center",
-    paddingVertical: spacing.xl,
-  },
-  sentenceIconContainer: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "#EFF6FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.md,
-  },
-  sentenceText: {
-    fontSize: 36,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
-    marginBottom: spacing.sm,
-    textAlign: "center",
-    lineHeight: 44,
-  },
-  sentenceCategory: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    marginBottom: spacing.md,
-  },
-  tipsCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#EFF6FF",
-    borderRadius: 12,
-    padding: spacing.md,
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  tipsText: {
-    flex: 1,
-    fontSize: typography.sizes.sm,
-    color: colors.text,
-    lineHeight: 20,
-  },
-  ttsButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: "#EFF6FF",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  ttsButtonDisabled: {
-    backgroundColor: "#F3F4F6",
-    borderColor: colors.textSecondary,
-  },
-  ttsButtonText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.medium,
-    color: colors.primary,
-  },
-  ttsButtonTextDisabled: {
-    color: colors.textSecondary,
-  },
-  recordingSection: {
-    alignItems: "center",
-    marginBottom: spacing.lg,
-  },
-  recordButton: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-  },
-  recordHint: {
-    marginTop: spacing.sm,
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-  },
-  playbackButton: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: "#F0FDF4",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#10B981",
-  },
-  playbackButtonDisabled: {
-    backgroundColor: "#F3F4F6",
-    borderColor: colors.textSecondary,
-  },
-  playbackButtonText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.medium,
-    color: "#10B981",
-  },
-  playbackButtonTextDisabled: {
-    color: colors.textSecondary,
-  },
-  processingCard: {
-    backgroundColor: "#EFF6FF",
-    borderRadius: 16,
-    padding: spacing.lg,
-    alignItems: "center",
-    marginBottom: spacing.md,
-  },
-  processingText: {
-    marginTop: spacing.sm,
-    fontSize: typography.sizes.sm,
-    color: colors.primary,
-  },
-  resultCard: {
-    backgroundColor: "#F0FDF4",
-    borderRadius: 16,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: "#10B981",
-  },
-  resultLabel: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
-  },
-  resultTranscription: {
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.sm,
-  },
-  scoreDisplay: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  scoreLabel: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-  },
-  scoreValue: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-  },
-  errorCard: {
-    backgroundColor: "#FEF2F2",
-    borderColor: "#EF4444",
-    alignItems: "center",
-  },
-  errorText: {
-    fontSize: typography.sizes.sm,
-    color: "#EF4444",
-    textAlign: "center",
-    marginTop: spacing.xs,
-  },
-  actionButtons: {
-    gap: spacing.sm,
-  },
-  continueButton: {
-    width: "100%",
-  },
-  skipTextButton: {
-    paddingVertical: spacing.sm,
-    alignItems: "center",
-  },
-  skipText: {
-    fontSize: typography.sizes.md,
-    color: colors.textSecondary,
-  },
+  screen: { backgroundColor: "#EAF6FF" },
+  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  headerIconButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: colors.white },
+  headerTitle: { flex: 1, textAlign: "center", fontSize: typography.sizes.lg, fontWeight: typography.weights.semibold, color: colors.text },
+  headerRightSpacer: { width: 40, height: 40 },
+  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
+  instructionCard: { backgroundColor: "#FDF2F8", borderRadius: 16, padding: spacing.md, borderLeftWidth: 4, borderLeftColor: "#EC4899" },
+  instructionTitle: { fontSize: typography.sizes.md, fontWeight: typography.weights.semibold, color: colors.text, marginBottom: spacing.xs },
+  instructionText: { fontSize: typography.sizes.sm, color: colors.textSecondary, lineHeight: 20 },
+  promptCard: { backgroundColor: colors.white, borderRadius: 16, padding: spacing.lg, alignItems: "center", elevation: 2 },
+  promptText: { fontSize: 20, fontWeight: typography.weights.semibold, color: colors.text, textAlign: "center", lineHeight: 30, marginBottom: 8 },
+  translationText: { fontSize: 13, color: "#64748B", marginBottom: 12, fontStyle: "italic", textAlign: "center" },
+  playButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#EAF2FF" },
+  navRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 20 },
+  navBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "white", alignItems: "center", justifyContent: "center", elevation: 2 },
+  navLabel: { fontSize: 14, fontWeight: "600", color: "#64748B" },
+  micSection: { alignItems: "center", paddingVertical: spacing.md },
+  recordButton: { width: 110, height: 110, borderRadius: 55 },
+  recordHint: { marginTop: spacing.sm, fontSize: typography.sizes.sm, color: colors.textSecondary },
+  scoringRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  scoringText: { fontSize: 14, color: "#64748B" },
+  performanceCard: { backgroundColor: colors.white, borderRadius: 16, padding: spacing.lg, elevation: 2 },
+  performanceTitle: { fontSize: typography.sizes.md, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: 4, textAlign: "center" },
+  performanceOverall: { fontSize: typography.sizes.xl, fontWeight: typography.weights.bold, textAlign: "center", marginBottom: 16 },
+  weakBox: { backgroundColor: "#FEF2F2", borderRadius: 10, padding: 12, marginTop: 12 },
+  weakTitle: { fontSize: 13, fontWeight: "700", color: "#EF4444", marginBottom: 4 },
+  weakItem: { fontSize: 13, color: "#EF4444" },
+  transcribedText: { fontSize: 12, color: "#94A3B8", marginTop: 10, fontStyle: "italic", textAlign: "center" },
+  errorText: { fontSize: 13, color: "#EF4444", textAlign: "center" },
 });

@@ -33,8 +33,12 @@ const translations = {
       "The transcribed message will appear here for you to check if it's correct.",
     comm_type_placeholder: "Type your message...",
     comm_correct: "Is this message correct?",
+    comm_rate_speech: "Rate your speech clarity:",
+    comm_rate_sub: "How clearly did you speak?",
+    comm_rate_done: "Done",
     comm_confirm: "Confirm",
     comm_preparing: "Preparing...",
+    comm_preparing_audio: "Preparing audio in background...",
     comm_respeak: "Re-Speak",
     comm_play: "PLAY AUDIO",
     comm_pause: "PAUSE",
@@ -52,6 +56,9 @@ const translations = {
     therapy_assigned: "Assigned Exercises",
     therapy_past: "Past Sessions",
     therapy_review: "Review",
+    therapy_no_ratings: "No speech ratings yet. Rate your speech on the Let's Talk page.",
+    therapy_sessions: "sessions",
+    therapy_no_sessions: "No practice sessions yet. Complete a practice exercise to see your progress here.",
     // Exercise
     exercise_header: "Exercise Categories",
     exercise_sub: "Select an exercise to begin your therapy session",
@@ -226,8 +233,12 @@ const translations = {
       "Ebigambo ebyawandiikibwa bijja kulagirira wano okukebera nga bituufu.",
     comm_type_placeholder: "Wandiika obubaka bwo...",
     comm_correct: "Obubaka buno butuufu?",
+    comm_rate_speech: "Thamya okwogera kwo:",
+    comm_rate_sub: "Wogera bulungi butya?",
+    comm_rate_done: "Waakiri",
     comm_confirm: "Kakasa",
     comm_preparing: "Nategeka...",
+    comm_preparing_audio: "Nategeka eddoboozi mu nnyuma...",
     comm_respeak: "Yogera Nate",
     comm_play: "KUBA EDDOBOOZI",
     comm_pause: "YIMIRIZA",
@@ -245,6 +256,9 @@ const translations = {
     therapy_assigned: "Emirimu Eyaweebwa",
     therapy_past: "Emisomo Eyayita",
     therapy_review: "Kebera",
+    therapy_no_ratings: "Tewali thamya ya kwogera. Thamya okwogera kwo ku lupapula lwa Tuyogere.",
+    therapy_sessions: "emisomo",
+    therapy_no_sessions: "Tewali misomo ya kuyiga. Maliriza omukolo gw'okuyiga okulaba enkukulana yo wano.",
     // Exercise
     exercise_header: "Emitindo gy'Emirimu",
     exercise_sub: "Londa omukolo okuddamu omusomo gwo",
@@ -409,35 +423,23 @@ const LanguageContext = createContext<LanguageContextType>({
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("EN");
 
-  // Sync with languageStore on mount and language changes
   useEffect(() => {
-    (async () => {
-      // Load persisted language first
-      try {
-        const saved = await AsyncStorage.getItem("app_language");
-        if (saved === "EN" || saved === "LG") {
-          setLangState(saved);
-          languageStore.getState().setLanguage(saved === "EN" ? "en" : "lug");
-        } else {
-          // Fall back to languageStore
-          const currentLang = languageStore.getState().language;
-          setLangState(currentLang === "lug" ? "LG" : "EN");
-        }
-      } catch {
-        // Fall back on error
-        const currentLang = languageStore.getState().language;
-        setLangState(currentLang === "lug" ? "LG" : "EN");
+    // Load persisted language first
+    AsyncStorage.getItem("app_language").then(saved => {
+      if (saved === "EN" || saved === "LG") {
+        setLangState(saved);
+        languageStore.getState().setLanguage(saved === "EN" ? "en" : "lug");
+        return;
       }
-    })();
+      // Fall back to languageStore
+      const currentLang = languageStore.getState().language;
+      setLangState(currentLang === "lug" ? "LG" : "EN");
+    });
 
-    // Subscribe to store changes
     const unsubscribe = languageStore.subscribe(
       (state) => state.language,
-      (storeLang) => {
-        setLangState(storeLang === "lug" ? "LG" : "EN");
-      },
+      (storeLang) => { setLangState(storeLang === "lug" ? "LG" : "EN"); },
     );
-
     return unsubscribe;
   }, []);
 
@@ -448,8 +450,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   };
 
   const t = (key: TranslationKey): string => translations[lang][key];
-
-  // Create context value - this ensures the Provider updates when lang changes
   const contextValue = { lang, setLang, t };
 
   return (

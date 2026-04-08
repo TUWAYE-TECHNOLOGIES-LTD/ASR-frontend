@@ -1,17 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter, useFocusEffect } from "expo-router";
-import React, { useCallback, useState } from "react";
-import {
-  Alert,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useRouter } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { Alert, Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLang } from "../../../contexts/LanguageContext";
 import { getProfile, saveProfile, UserProfile } from "../../../utils/profile";
@@ -24,20 +15,16 @@ export default function ProfileScreen() {
   const [voiceOutput, setVoiceOutput] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
-  // Load profile when screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      const loadProfile = async () => {
-        try {
-          const userProfile = await getProfile();
-          setProfile(userProfile);
-        } catch (error) {
-          console.error("Error loading profile:", error);
-        }
-      };
-      loadProfile();
-    }, []),
-  );
+  useEffect(() => {
+    getProfile().then(setProfile);
+  }, []);
+
+  const update = async (field: keyof UserProfile, value: string) => {
+    if (!profile) return;
+    const updated = { ...profile, [field]: value };
+    setProfile(updated);
+    await saveProfile(updated);
+  };
 
   const update = async (field: keyof UserProfile, value: string) => {
     if (!profile) return;
@@ -49,10 +36,7 @@ export default function ProfileScreen() {
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert(
-        "Permission Denied",
-        "We need access to your photos to change your profile picture.",
-      );
+      Alert.alert("Permission Denied", "We need access to your photos to change your profile picture.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -75,9 +59,9 @@ export default function ProfileScreen() {
 
   const avatarSource = profile?.profileImage
     ? { uri: profile.profileImage }
-    : {
-        uri: `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.name || "User")}&background=29B6F6&color=fff&size=150`,
-      };
+    : { uri: "https://ui-avatars.com/api/?name=" + encodeURIComponent(profile?.name || "User") + "&background=29B6F6&color=fff&size=150" };
+
+  if (!profile) return null;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -99,38 +83,17 @@ export default function ProfileScreen() {
               <MaterialCommunityIcons name="camera" size={14} color="white" />
             </TouchableOpacity>
           </View>
-          <Text style={styles.userName}>{profile?.name || "Your Name"}</Text>
-          <Text style={styles.patientId}>Patient ID: {profile?.patientId}</Text>
+          <Text style={styles.userName}>{profile.name || "Your Name"}</Text>
+          <Text style={styles.patientId}>Patient ID: {profile.patientId}</Text>
         </View>
 
         {/* Personal Details */}
         <SectionHeader title={t("settings_personal")} icon="account-outline" />
         <View style={styles.detailsCard}>
-          <DetailItem
-            icon="account-circle-outline"
-            label="FULL NAME"
-            value={profile?.name || "Tap to set"}
-            onPress={() => navigateToEdit("name", "Full Name")}
-          />
-          <DetailItem
-            icon="email-outline"
-            label="EMAIL ACCOUNT"
-            value={profile?.email || "Tap to set"}
-            onPress={() => navigateToEdit("email", "Email")}
-          />
-          <DetailItem
-            icon="phone-outline"
-            label="PHONE NUMBER"
-            value={profile?.phone || "Tap to set"}
-            onPress={() => navigateToEdit("phone", "Phone Number")}
-          />
-          <DetailItem
-            icon="home-outline"
-            label="HOME ADDRESS"
-            value={profile?.address || "Tap to set"}
-            isLast
-            onPress={() => navigateToEdit("address", "Home Address")}
-          />
+          <DetailItem icon="account-circle-outline" label="FULL NAME" value={profile.name || "Tap to set"} onPress={() => navigateToEdit("name", "Full Name")} />
+          <DetailItem icon="email-outline" label="EMAIL ACCOUNT" value={profile.email || "Tap to set"} onPress={() => navigateToEdit("email", "Email")} />
+          <DetailItem icon="phone-outline" label="PHONE NUMBER" value={profile.phone || "Tap to set"} onPress={() => navigateToEdit("phone", "Phone Number")} />
+          <DetailItem icon="home-outline" label="HOME ADDRESS" value={profile.address || "Tap to set"} isLast onPress={() => navigateToEdit("address", "Home Address")} />
         </View>
 
         {/* Emergency Support */}
@@ -153,58 +116,24 @@ export default function ProfileScreen() {
           </Text>
 
           <Text style={styles.emergencyLabel}>FULL NAME</Text>
-          <TouchableOpacity
-            style={styles.emergencyInputBox}
-            onPress={() => navigateToEdit("guardianName", "Guardian Name")}
-          >
-            <Text style={styles.emergencyValue}>
-              {profile?.guardianName || "Tap to set"}
-            </Text>
-            <MaterialCommunityIcons
-              name="pencil-outline"
-              size={16}
-              color="#CBD5E1"
-              style={{ position: "absolute", right: 12, top: 12 }}
-            />
+          <TouchableOpacity style={styles.emergencyInputBox} onPress={() => navigateToEdit("guardianName", "Guardian Name")}>
+            <Text style={styles.emergencyValue}>{profile.guardianName || "Tap to set"}</Text>
+            <MaterialCommunityIcons name="pencil-outline" size={16} color="#CBD5E1" style={{ position: "absolute", right: 12, top: 12 }} />
           </TouchableOpacity>
 
           <View style={styles.emergencyRow}>
             <View style={{ flex: 1, marginRight: 8 }}>
               <Text style={styles.emergencyLabel}>RELATIONSHIP</Text>
-              <TouchableOpacity
-                style={styles.emergencyInputBox}
-                onPress={() =>
-                  navigateToEdit("guardianRelationship", "Relationship")
-                }
-              >
-                <Text style={styles.emergencyValue}>
-                  {profile?.guardianRelationship || "Tap to set"}
-                </Text>
-                <MaterialCommunityIcons
-                  name="pencil-outline"
-                  size={16}
-                  color="#CBD5E1"
-                  style={{ position: "absolute", right: 12, top: 12 }}
-                />
+              <TouchableOpacity style={styles.emergencyInputBox} onPress={() => navigateToEdit("guardianRelationship", "Relationship")}>
+                <Text style={styles.emergencyValue}>{profile.guardianRelationship || "Tap to set"}</Text>
+                <MaterialCommunityIcons name="pencil-outline" size={16} color="#CBD5E1" style={{ position: "absolute", right: 12, top: 12 }} />
               </TouchableOpacity>
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={styles.emergencyLabel}>CONTACT NUMBER</Text>
-              <TouchableOpacity
-                style={styles.emergencyInputBox}
-                onPress={() =>
-                  navigateToEdit("guardianPhone", "Guardian Contact")
-                }
-              >
-                <Text style={styles.emergencyValue}>
-                  {profile?.guardianPhone || "Tap to set"}
-                </Text>
-                <MaterialCommunityIcons
-                  name="pencil-outline"
-                  size={16}
-                  color="#CBD5E1"
-                  style={{ position: "absolute", right: 12, top: 12 }}
-                />
+              <TouchableOpacity style={styles.emergencyInputBox} onPress={() => navigateToEdit("guardianPhone", "Guardian Contact")}>
+                <Text style={styles.emergencyValue}>{profile.guardianPhone || "Tap to set"}</Text>
+                <MaterialCommunityIcons name="pencil-outline" size={16} color="#CBD5E1" style={{ position: "absolute", right: 12, top: 12 }} />
               </TouchableOpacity>
             </View>
           </View>
