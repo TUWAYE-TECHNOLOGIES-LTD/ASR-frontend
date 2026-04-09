@@ -56,9 +56,11 @@ const translations = {
     therapy_assigned: "Assigned Exercises",
     therapy_past: "Past Sessions",
     therapy_review: "Review",
-    therapy_no_ratings: "No speech ratings yet. Rate your speech on the Let's Talk page.",
+    therapy_no_ratings:
+      "No speech ratings yet. Rate your speech on the Let's Talk page.",
     therapy_sessions: "sessions",
-    therapy_no_sessions: "No practice sessions yet. Complete a practice exercise to see your progress here.",
+    therapy_no_sessions:
+      "No practice sessions yet. Complete a practice exercise to see your progress here.",
     // Exercise
     exercise_header: "Exercise Categories",
     exercise_sub: "Select an exercise to begin your therapy session",
@@ -256,9 +258,11 @@ const translations = {
     therapy_assigned: "Emirimu Eyaweebwa",
     therapy_past: "Emisomo Eyayita",
     therapy_review: "Kebera",
-    therapy_no_ratings: "Tewali thamya ya kwogera. Thamya okwogera kwo ku lupapula lwa Tuyogere.",
+    therapy_no_ratings:
+      "Tewali thamya ya kwogera. Thamya okwogera kwo ku lupapula lwa Tuyogere.",
     therapy_sessions: "emisomo",
-    therapy_no_sessions: "Tewali misomo ya kuyiga. Maliriza omukolo gw'okuyiga okulaba enkukulana yo wano.",
+    therapy_no_sessions:
+      "Tewali misomo ya kuyiga. Maliriza omukolo gw'okuyiga okulaba enkukulana yo wano.",
     // Exercise
     exercise_header: "Emitindo gy'Emirimu",
     exercise_sub: "Londa omukolo okuddamu omusomo gwo",
@@ -425,7 +429,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Load persisted language first
-    AsyncStorage.getItem("app_language").then(saved => {
+    AsyncStorage.getItem("app_language").then((saved) => {
       if (saved === "EN" || saved === "LG") {
         setLangState(saved);
         languageStore.getState().setLanguage(saved === "EN" ? "en" : "lug");
@@ -438,7 +442,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
     const unsubscribe = languageStore.subscribe(
       (state) => state.language,
-      (storeLang) => { setLangState(storeLang === "lug" ? "LG" : "EN"); },
+      (storeLang) => {
+        setLangState(storeLang === "lug" ? "LG" : "EN");
+      },
     );
     return unsubscribe;
   }, []);

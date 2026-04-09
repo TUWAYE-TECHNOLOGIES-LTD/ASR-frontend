@@ -1,8 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
-import { Audio } from "expo-audio";
+import { useAudioPlayer } from "expo-audio";
 import { useRouter, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useRef, useEffect } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -40,6 +40,9 @@ export default function VoiceRecordingScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [sessionStartTime] = useState(Date.now());
+  
+  // Create a single player that we'll reuse
+  const currentPlayer = useAudioPlayer(undefined);
 
   // Load recordings from AsyncStorage on screen focus
   useFocusEffect(
@@ -66,34 +69,35 @@ export default function VoiceRecordingScreen() {
     }
   }, []);
 
+  // Monitor playback completion
+  useEffect(() => {
+    if (!currentPlayer.playing && playingId) {
+      // Playback finished
+      setPlayingId(null);
+    }
+  }, [currentPlayer.playing, playingId]);
+
   const playRecording = useCallback(
-    async (recording: VoiceRecording) => {
+    (recording: VoiceRecording) => {
       try {
         if (playingId === recording.id) {
           // Stop playback
+          currentPlayer.pause();
           setPlayingId(null);
           return;
         }
 
+        // Replace with new audio and play
+        currentPlayer.replace({ uri: recording.audioUri });
+        currentPlayer.play();
         setPlayingId(recording.id);
-        const { sound } = await Audio.Sound.createAsync(
-          { uri: recording.audioUri },
-          { shouldPlay: true },
-        );
-
-        sound.setOnPlaybackStatusUpdate(async (status) => {
-          if (status.isLoaded && status.didJustFinish) {
-            setPlayingId(null);
-            await sound.unloadAsync();
-          }
-        });
       } catch (error) {
         console.error("Error playing recording:", error);
         Alert.alert("Error", "Failed to play recording");
         setPlayingId(null);
       }
     },
-    [playingId],
+    [playingId, currentPlayer],
   );
 
   const deleteRecording = useCallback(

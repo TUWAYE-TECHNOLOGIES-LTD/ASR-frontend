@@ -1,9 +1,8 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { EncodingType } from "expo-file-system/legacy";
 import { languageStore } from "../store/language.store";
+import { TTS_BASE_URL } from "../constants/config";
 
-const TTS_URL =
-  "https://ack-7--acam-kagimu-whisper-endpoint-tts-synthesize.modal.run";
 const TIMEOUT_MS = 300_000; // 5 minutes — covers cold start + model download
 
 /**
@@ -18,7 +17,7 @@ export async function synthesizeSpeech(text: string): Promise<string> {
   try {
     // Construct GET URL with query parameters
     const encodedText = encodeURIComponent(text);
-    const url = `${TTS_URL}?text=${encodedText}&language=${language}`;
+    const url = `${TTS_BASE_URL}?text=${encodedText}&language=${language}`;
 
     const response = await fetch(url, {
       method: "GET",
@@ -90,6 +89,6 @@ export const ttsService = {
   getAudioUrl(text: string, language: "en" | "lug" = "en"): string {
     // URLSearchParams doesn't work in React Native — manually build query string
     const encodedText = encodeURIComponent(text);
-    return `${TTS_URL}?text=${encodedText}&language=${language}`;
+    return `${TTS_BASE_URL}?text=${encodedText}&language=${language}`;
   },
 };

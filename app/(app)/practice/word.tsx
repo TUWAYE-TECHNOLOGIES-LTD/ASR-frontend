@@ -1,7 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import RecordButton from "../../../components/audio/RecordButton";
 import { colors } from "../../../constants/colors";
@@ -10,14 +17,47 @@ import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
 
-function ScoreBar({ label, value, color }: { label: string; value: number; color: string }) {
+function ScoreBar({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number;
+  color: string;
+}) {
   return (
     <View style={{ width: "100%", marginBottom: 10 }}>
-      <Text style={{ fontSize: 12, color: "#64748B", marginBottom: 4 }}>{label}</Text>
-      <View style={{ height: 8, backgroundColor: "#E2E8F0", borderRadius: 4, overflow: "hidden" }}>
-        <View style={{ height: "100%", width: `${value}%` as any, backgroundColor: color, borderRadius: 4 }} />
+      <Text style={{ fontSize: 12, color: "#64748B", marginBottom: 4 }}>
+        {label}
+      </Text>
+      <View
+        style={{
+          height: 8,
+          backgroundColor: "#E2E8F0",
+          borderRadius: 4,
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={{
+            height: "100%",
+            width: `${value}%` as any,
+            backgroundColor: color,
+            borderRadius: 4,
+          }}
+        />
       </View>
-      <Text style={{ fontSize: 12, fontWeight: "700", color: "#1E293B", marginTop: 2 }}>{value}%</Text>
+      <Text
+        style={{
+          fontSize: 12,
+          fontWeight: "700",
+          color: "#1E293B",
+          marginTop: 2,
+        }}
+      >
+        {value}%
+      </Text>
     </View>
   );
 }
@@ -169,49 +209,101 @@ export default function WordPracticeScreen() {
   const router = useRouter();
   const { t } = useLang();
   const {
-    current, currentIndex, items, isLoadingContent,
-    isRecording, isPlayingRef, isScoring, score, scoreError,
-    playReference, toggleRecording, next, prev,
+    current,
+    currentIndex,
+    items,
+    isLoadingContent,
+    isRecording,
+    isPlayingRef,
+    isScoring,
+    score,
+    scoreError,
+    playReference,
+    toggleRecording,
+    next,
+    prev,
   } = usePractice("words");
 
   return (
     <ScreenWrapper style={styles.screen}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push("/(app)/exercise" as any)} style={styles.headerIconButton}>
+        <TouchableOpacity
+          onPress={() => router.push("/(app)/exercise" as any)}
+          style={styles.headerIconButton}
+        >
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t("word_header")}</Text>
         <View style={styles.headerRightSpacer} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         {isLoadingContent ? (
-          <ActivityIndicator color={colors.primary} size="large" style={{ marginTop: 40 }} />
+          <ActivityIndicator
+            color={colors.primary}
+            size="large"
+            style={{ marginTop: 40 }}
+          />
         ) : current ? (
           <>
             <View style={styles.promptCard}>
               <Text style={styles.promptText}>{current.text}</Text>
-              {current.translation && <Text style={styles.translationText}>{current.translation}</Text>}
-              <TouchableOpacity onPress={playReference} style={styles.playButton} disabled={isPlayingRef}>
-                {isPlayingRef
-                  ? <ActivityIndicator color={colors.primary} size="small" />
-                  : <Ionicons name="volume-high" size={22} color={colors.primary} />}
+              {current.translation && (
+                <Text style={styles.translationText}>
+                  {current.translation}
+                </Text>
+              )}
+              <TouchableOpacity
+                onPress={playReference}
+                style={styles.playButton}
+                disabled={isPlayingRef}
+              >
+                {isPlayingRef ? (
+                  <ActivityIndicator color={colors.primary} size="small" />
+                ) : (
+                  <Ionicons
+                    name="volume-high"
+                    size={22}
+                    color={colors.primary}
+                  />
+                )}
               </TouchableOpacity>
             </View>
 
             <View style={styles.navRow}>
               <TouchableOpacity onPress={prev} style={styles.navBtn}>
-                <Ionicons name="chevron-back" size={20} color={colors.primary} />
+                <Ionicons
+                  name="chevron-back"
+                  size={20}
+                  color={colors.primary}
+                />
               </TouchableOpacity>
-              <Text style={styles.navLabel}>{currentIndex + 1} / {items.length}</Text>
+              <Text style={styles.navLabel}>
+                {currentIndex + 1} / {items.length}
+              </Text>
               <TouchableOpacity onPress={next} style={styles.navBtn}>
-                <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+                <Ionicons
+                  name="chevron-forward"
+                  size={20}
+                  color={colors.primary}
+                />
               </TouchableOpacity>
             </View>
 
             <View style={styles.micSection}>
-              <RecordButton isRecording={isRecording} onPress={toggleRecording} style={styles.recordButton} />
-              <Text style={styles.recordHint}>{isRecording ? t("practice_recording") : t("practice_tap_record")}</Text>
+              <RecordButton
+                isRecording={isRecording}
+                onPress={toggleRecording}
+                style={styles.recordButton}
+              />
+              <Text style={styles.recordHint}>
+                {isRecording
+                  ? t("practice_recording")
+                  : t("practice_tap_record")}
+              </Text>
             </View>
 
             {isScoring && (
@@ -223,21 +315,42 @@ export default function WordPracticeScreen() {
 
             {score && !isScoring && (
               <View style={styles.performanceCard}>
-                <Text style={styles.performanceTitle}>{t("practice_your_performance")}</Text>
-                <Text style={[styles.performanceOverall, { color: score.pronunciation >= 70 ? "#10B981" : "#EF4444" }]}>
+                <Text style={styles.performanceTitle}>
+                  {t("practice_your_performance")}
+                </Text>
+                <Text
+                  style={[
+                    styles.performanceOverall,
+                    {
+                      color: score.pronunciation >= 70 ? "#10B981" : "#EF4444",
+                    },
+                  ]}
+                >
                   {score.overall}
                 </Text>
-                <ScoreBar label={t("practice_pronunciation")} value={score.pronunciation} color="#3B82F6" />
-                <ScoreBar label={t("practice_fluency")} value={score.fluency} color="#8B5CF6" />
+                <ScoreBar
+                  label={t("practice_pronunciation")}
+                  value={score.pronunciation}
+                  color="#3B82F6"
+                />
+                <ScoreBar
+                  label={t("practice_fluency")}
+                  value={score.fluency}
+                  color="#8B5CF6"
+                />
                 {score.weak_sounds?.length > 0 && (
                   <View style={styles.weakBox}>
                     <Text style={styles.weakTitle}>Weak sounds detected:</Text>
                     {score.weak_sounds.map((s, i) => (
-                      <Text key={i} style={styles.weakItem}>• {s}</Text>
+                      <Text key={i} style={styles.weakItem}>
+                        • {s}
+                      </Text>
                     ))}
                   </View>
                 )}
-                <Text style={styles.transcribedText}>You said: "{score.transcription}"</Text>
+                <Text style={styles.transcribedText}>
+                  You said: "{score.transcription}"
+                </Text>
               </View>
             )}
 
@@ -251,29 +364,129 @@ export default function WordPracticeScreen() {
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: "#EAF6FF" },
-  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  headerIconButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: colors.white },
-  headerTitle: { flex: 1, textAlign: "center", fontSize: typography.sizes.lg, fontWeight: typography.weights.semibold, color: colors.text },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  headerIconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.white,
+  },
+  headerTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: typography.sizes.lg,
+    fontWeight: typography.weights.semibold,
+    color: colors.text,
+  },
   headerRightSpacer: { width: 40, height: 40 },
-  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
-  promptCard: { backgroundColor: colors.white, borderRadius: 16, padding: spacing.lg, alignItems: "center", elevation: 2 },
-  promptText: { fontSize: 36, fontWeight: typography.weights.bold, color: colors.text, marginBottom: 6, textAlign: "center" },
-  translationText: { fontSize: 14, color: "#64748B", marginBottom: 12, fontStyle: "italic" },
-  playButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#EAF2FF" },
-  navRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 20 },
-  navBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "white", alignItems: "center", justifyContent: "center", elevation: 2 },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
+  },
+  promptCard: {
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    padding: spacing.lg,
+    alignItems: "center",
+    elevation: 2,
+  },
+  promptText: {
+    fontSize: 36,
+    fontWeight: typography.weights.bold,
+    color: colors.text,
+    marginBottom: 6,
+    textAlign: "center",
+  },
+  translationText: {
+    fontSize: 14,
+    color: "#64748B",
+    marginBottom: 12,
+    fontStyle: "italic",
+  },
+  playButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EAF2FF",
+  },
+  navRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 20,
+  },
+  navBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "white",
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 2,
+  },
   navLabel: { fontSize: 14, fontWeight: "600", color: "#64748B" },
   micSection: { alignItems: "center", paddingVertical: spacing.md },
   recordButton: { width: 110, height: 110, borderRadius: 55 },
-  recordHint: { marginTop: spacing.sm, fontSize: typography.sizes.sm, color: colors.textSecondary },
-  scoringRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  recordHint: {
+    marginTop: spacing.sm,
+    fontSize: typography.sizes.sm,
+    color: colors.textSecondary,
+  },
+  scoringRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
   scoringText: { fontSize: 14, color: "#64748B" },
-  performanceCard: { backgroundColor: colors.white, borderRadius: 16, padding: spacing.lg, elevation: 2 },
-  performanceTitle: { fontSize: typography.sizes.md, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: 4, textAlign: "center" },
-  performanceOverall: { fontSize: typography.sizes.xl, fontWeight: typography.weights.bold, textAlign: "center", marginBottom: 16 },
-  weakBox: { backgroundColor: "#FEF2F2", borderRadius: 10, padding: 12, marginTop: 12 },
-  weakTitle: { fontSize: 13, fontWeight: "700", color: "#EF4444", marginBottom: 4 },
+  performanceCard: {
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    padding: spacing.lg,
+    elevation: 2,
+  },
+  performanceTitle: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.semibold,
+    color: colors.textSecondary,
+    marginBottom: 4,
+    textAlign: "center",
+  },
+  performanceOverall: {
+    fontSize: typography.sizes.xl,
+    fontWeight: typography.weights.bold,
+    textAlign: "center",
+    marginBottom: 16,
+  },
+  weakBox: {
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 12,
+  },
+  weakTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#EF4444",
+    marginBottom: 4,
+  },
   weakItem: { fontSize: 13, color: "#EF4444" },
-  transcribedText: { fontSize: 12, color: "#94A3B8", marginTop: 10, fontStyle: "italic", textAlign: "center" },
+  transcribedText: {
+    fontSize: 12,
+    color: "#94A3B8",
+    marginTop: 10,
+    fontStyle: "italic",
+    textAlign: "center",
+  },
   errorText: { fontSize: 13, color: "#EF4444", textAlign: "center" },
 });

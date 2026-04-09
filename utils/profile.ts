@@ -31,7 +31,12 @@ export async function getProfile(): Promise<UserProfile> {
   return raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : DEFAULT_PROFILE;
 }
 
-export async function saveProfile(profile: Partial<UserProfile>): Promise<void> {
+export async function saveProfile(
+  profile: Partial<UserProfile>,
+): Promise<void> {
   const current = await getProfile();
-  await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify({ ...current, ...profile }));
+  await AsyncStorage.setItem(
+    PROFILE_KEY,
+    JSON.stringify({ ...current, ...profile }),
+  );
 }
