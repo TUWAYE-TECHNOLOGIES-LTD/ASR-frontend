@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Image,
   Platform,
@@ -13,10 +13,30 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import WelcomeRobot from "../../assets/images/welcome.png";
+import { languageStore } from "../../store/language.store";
+import { useLang } from "../../contexts/LanguageContext";
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const [language, setLanguage] = useState("EN");
+  const { lang, setLang, t } = useLang();
+  const [language, setLanguageState] = useState<"en" | "lug">("en");
+
+  useEffect(() => {
+    // Subscribe to store changes
+    const unsubscribe = languageStore.subscribe(
+      (state) => state.language,
+      (lang) => setLanguageState(lang),
+    );
+
+    // Set initial value
+    setLanguageState(languageStore.getState().language);
+
+    return unsubscribe;
+  }, []);
+
+  const handleSetLanguage = (lang: "EN" | "LG") => {
+    setLang(lang);
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -33,32 +53,26 @@ export default function WelcomeScreen() {
 
           <View style={styles.languageToggle}>
             <TouchableOpacity
-              onPress={() => setLanguage("EN")}
-              style={[
-                styles.langBtn,
-                language === "EN" && styles.langBtnActive,
-              ]}
+              onPress={() => handleSetLanguage("EN")}
+              style={[styles.langBtn, lang === "EN" && styles.langBtnActive]}
             >
               <Text
                 style={[
                   styles.langText,
-                  language === "EN" && styles.langTextActive,
+                  lang === "EN" && styles.langTextActive,
                 ]}
               >
                 ENGLISH
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => setLanguage("LG")}
-              style={[
-                styles.langBtn,
-                language === "LG" && styles.langBtnActive,
-              ]}
+              onPress={() => handleSetLanguage("LG")}
+              style={[styles.langBtn, lang === "LG" && styles.langBtnActive]}
             >
               <Text
                 style={[
                   styles.langText,
-                  language === "LG" && styles.langTextActive,
+                  lang === "LG" && styles.langTextActive,
                 ]}
               >
                 LUGANDA
@@ -77,7 +91,7 @@ export default function WelcomeScreen() {
             />
             <View style={styles.floatingBadge}>
               <MaterialCommunityIcons name="robot" size={18} color="#0EA5E9" />
-              <Text style={styles.badgeText}>Smart Assistant</Text>
+              <Text style={styles.badgeText}>{t("welcome_badge")}</Text>
             </View>
           </View>
         </View>
@@ -92,7 +106,7 @@ export default function WelcomeScreen() {
                 color="#0EA5E9"
               />
             </View>
-            <Text style={styles.featLabel}>Voice Analysis</Text>
+            <Text style={styles.featLabel}>{t("welcome_voice")}</Text>
           </View>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#F0FDF4" }]}>
@@ -102,7 +116,7 @@ export default function WelcomeScreen() {
                 color="#22C55E"
               />
             </View>
-            <Text style={styles.featLabel}>Daily Progress</Text>
+            <Text style={styles.featLabel}>{t("welcome_progress")}</Text>
           </View>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#FEF2F2" }]}>
@@ -112,34 +126,29 @@ export default function WelcomeScreen() {
                 color="#EF4444"
               />
             </View>
-            <Text style={styles.featLabel}>Safe & Private</Text>
+            <Text style={styles.featLabel}>{t("welcome_safe")}</Text>
           </View>
         </View>
 
         {/* 4. Footer CTA */}
         <View style={styles.footer}>
           <View style={styles.textWrapper}>
-            <Text style={styles.missionText}>Master Your Speech</Text>
-            <Text style={styles.subText}>
-              Start your journey to clear communication today.
-            </Text>
+            <Text style={styles.missionText}>{t("welcome_mission")}</Text>
+            <Text style={styles.subText}>{t("welcome_sub")}</Text>
           </View>
-
-          {/* CHANGED: Text updated to "Get Started" and route to "/(auth)/login" */}
           <TouchableOpacity
             style={styles.getStartedBtn}
             onPress={() => router.push("/(auth)/login")}
             activeOpacity={0.8}
           >
-            <Text style={styles.btnText}>Get Started</Text>
+            <Text style={styles.btnText}>{t("welcome_get_started")}</Text>
             <MaterialCommunityIcons
               name="chevron-right"
               size={28}
               color="white"
             />
           </TouchableOpacity>
-
-          <Text style={styles.trustMarks}>TRUSTED BY SPEECH SPECIALISTS</Text>
+          <Text style={styles.trustMarks}>{t("welcome_trust")}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -185,9 +194,7 @@ const styles = StyleSheet.create({
   langBtnActive: {
     backgroundColor: "white",
     elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.1)",
   },
   langText: {
     color: "#94A3B8",
@@ -214,6 +221,7 @@ const styles = StyleSheet.create({
         shadowRadius: 24,
       },
       android: { elevation: 10 },
+      web: { boxShadow: "0px 8px 20px rgba(0, 0, 0, 0.08)" },
     }),
   },
   heroImage: { width: "80%", height: "80%" },
@@ -276,9 +284,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     elevation: 6,
-    shadowColor: "#0EA5E9",
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
+    boxShadow: "0px 6px 20px rgba(14, 165, 233, 0.3)",
   },
   btnText: { color: "white", fontSize: 22, fontWeight: "800" },
   trustMarks: {
