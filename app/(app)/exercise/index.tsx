@@ -83,11 +83,6 @@ export default function ExerciseScreen() {
           <Text style={styles.headerTitle}>{t("exercise_header")}</Text>
           <LanguageToggle />
         </View>
-        <MaterialCommunityIcons
-          name="filter-variant"
-          size={24}
-          color="#94A3B8"
-        />
       </View>
 
       <ScrollView

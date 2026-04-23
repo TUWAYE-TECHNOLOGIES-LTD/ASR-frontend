@@ -62,7 +62,7 @@ export default function AppLayout() {
       />
 
       <Tabs.Screen
-        name="profile/index"
+        name="settings"
         options={{
           title: t("nav_settings"),
           tabBarIcon: ({ color }) => (
@@ -86,7 +86,6 @@ export default function AppLayout() {
       />
 
       {/* --- HIDE ALL OTHER AUTO-GENERATED TABS --- */}
-      <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="practice" options={{ href: null }} />
       <Tabs.Screen name="exercise" options={{ href: null }} />
       <Tabs.Screen name="exercise/index" options={{ href: null }} />
@@ -98,6 +97,7 @@ export default function AppLayout() {
       <Tabs.Screen name="practice/voice" options={{ href: null }} />
       <Tabs.Screen name="feedback/index" options={{ href: null }} />
       <Tabs.Screen name="therapy/guardian" options={{ href: null }} />
+      <Tabs.Screen name="profile/index" options={{ href: null }} />
       <Tabs.Screen name="profile/edit-details" options={{ href: null }} />
       <Tabs.Screen name="therapy/session-review" options={{ href: null }} />
       <Tabs.Screen name="community/index" options={{ href: null }} />

@@ -28,15 +28,15 @@ BEAM_SIZE = 5
 MODEL_MOUNT_DIR = Path("/models")
 MODEL_DOWNLOAD_DIR = Path("downloads")
 
-GPU = 'A10'
+GPU = 'T4'
 SCALEDOWN = 60 * 30  # 30 minutes scaledown 
 
 # Map app language codes to HuggingFace model IDs for ASR
 ASR_LANGUAGE_MODEL_MAP = {
     "en": "cdli/whisper-small_finetuned_ugandan_english_nonstandard_speech_v1.0",
     # "en": "cdli/whisper-large-v3_finetuned_ugandan_english_nonstandard_speech_v1.0",
-    "lug": "Acram-Kagimu/asr-luganda-whisper-small-v2",
-    # "lug": "Acram-Kagimu/luganda-whisper-large-s4",
+    # "lug": "Acram-Kagimu/asr-luganda-whisper-small-v2",
+    "lug": "Acram-Kagimu/luganda-whisper-large-s4",
 }
 
 # FasterWhisper's complete list of valid language codes.
