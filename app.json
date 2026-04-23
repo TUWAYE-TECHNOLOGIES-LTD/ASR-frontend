@@ -2,6 +2,7 @@
   "expo": {
     "name": "asr-frontend",
     "slug": "asr-frontend",
+    "owner": "asiima",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -59,7 +60,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "b454fd03-710c-4fff-aded-5f685190d139"
+        "projectId": "8890ecc4-63c9-477a-bba6-f2425ccafa00"
       }
     }
   }

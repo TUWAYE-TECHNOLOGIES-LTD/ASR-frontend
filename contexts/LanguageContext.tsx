@@ -105,6 +105,10 @@ const translations = {
     practice_excellent: "Excellent!",
     practice_good: "Good",
     practice_keep: "Keep practicing",
+    practice_hear_sound: "Hear Sound",
+    practice_hear_word: "Hear Word",
+    practice_hear_sentence: "Hear Sentence",
+    practice_rate_attempt: "Rate this attempt:",
     // Mouth
     mouth_header: "Mouth Exercises",
     mouth_instruction_title: "Strengthen Your Speech Muscles",
@@ -307,6 +311,10 @@ const translations = {
     practice_excellent: "Bulungi Nnyo!",
     practice_good: "Kigenze Bulungi",
     practice_keep: "Yongera Okuyiga",
+    practice_hear_sound: "Wakira Omukutu",
+    practice_hear_word: "Wakira Igambo",
+    practice_hear_sentence: "Wakira Ennyukuta",
+    practice_rate_attempt: "Thamya okukozesa kuno:",
     // Mouth
     mouth_header: "Emirimu gy'Akamwa",
     mouth_instruction_title: "Malirizya Amasinzi g'Okwogera",
