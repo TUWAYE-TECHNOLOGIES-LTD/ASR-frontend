@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -11,11 +11,14 @@ import {
 } from "react-native";
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import RecordButton from "../../../components/audio/RecordButton";
+import { LanguageToggle } from "../../../components/LanguageToggle";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
+import { synthesizeSpeech } from "../../../services/tts.service";
+import { cleanTranscription } from "../../../utils/text-cleanup";
 
 function ScoreBar({
   label,
@@ -208,6 +211,8 @@ const WORD_LIBRARY: Word[] = [
 export default function WordPracticeScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const [rating, setRating] = useState(0);
+  const [playingExample, setPlayingExample] = useState(false);
   const {
     current,
     currentIndex,
@@ -224,6 +229,17 @@ export default function WordPracticeScreen() {
     prev,
   } = usePractice("words");
 
+  const handleHearWord = async () => {
+    try {
+      setPlayingExample(true);
+      await synthesizeSpeech(current?.text || "hello");
+      setPlayingExample(false);
+    } catch (error) {
+      console.error("Error playing word:", error);
+      setPlayingExample(false);
+    }
+  };
+
   return (
     <ScreenWrapper style={styles.screen}>
       <View style={styles.header}>
@@ -234,7 +250,7 @@ export default function WordPracticeScreen() {
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t("word_header")}</Text>
-        <View style={styles.headerRightSpacer} />
+        <LanguageToggle />
       </View>
 
       <ScrollView
@@ -272,6 +288,28 @@ export default function WordPracticeScreen() {
                 )}
               </TouchableOpacity>
             </View>
+
+            {/* Hear Word Button */}
+            <TouchableOpacity
+              onPress={handleHearWord}
+              style={styles.hearSoundBtn}
+              disabled={playingExample}
+            >
+              {playingExample ? (
+                <ActivityIndicator color={colors.primary} size="small" />
+              ) : (
+                <>
+                  <Ionicons
+                    name="volume-high"
+                    size={18}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.hearSoundText}>
+                    {t("practice_hear_word") || "Hear Word"}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
 
             <View style={styles.navRow}>
               <TouchableOpacity onPress={prev} style={styles.navBtn}>
@@ -349,8 +387,30 @@ export default function WordPracticeScreen() {
                   </View>
                 )}
                 <Text style={styles.transcribedText}>
-                  You said: "{score.transcription}"
+                  You said: "{cleanTranscription(score.transcription)}"
                 </Text>
+
+                {/* Star Rating */}
+                <View style={styles.ratingContainer}>
+                  <Text style={styles.ratingLabel}>
+                    {t("practice_rate_attempt") || "Rate this attempt:"}
+                  </Text>
+                  <View style={styles.starsRow}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <TouchableOpacity
+                        key={star}
+                        onPress={() => setRating(star)}
+                        style={styles.starButton}
+                      >
+                        <Ionicons
+                          name={rating >= star ? "star" : "star-outline"}
+                          size={28}
+                          color={rating >= star ? "#FFD700" : colors.border}
+                        />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
               </View>
             )}
 
@@ -487,6 +547,42 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontStyle: "italic",
     textAlign: "center",
+  },
+  hearSoundBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E0F2FE",
+    borderRadius: 12,
+    paddingVertical: 12,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  hearSoundText: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.semibold,
+    color: colors.primary,
+  },
+  ratingContainer: {
+    marginTop: 16,
+    alignItems: "center",
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+  },
+  ratingLabel: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.semibold,
+    color: colors.text,
+    marginBottom: 8,
+  },
+  starsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  starButton: {
+    padding: 4,
   },
   errorText: { fontSize: 13, color: "#EF4444", textAlign: "center" },
 });

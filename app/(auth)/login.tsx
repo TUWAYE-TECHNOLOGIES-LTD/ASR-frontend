@@ -1,7 +1,17 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  Image,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLang } from "../../contexts/LanguageContext";
 
@@ -23,7 +33,11 @@ export default function LoginScreen() {
           <Text style={styles.brandTitle}>TUWAYE AI</Text>
 
           <View style={styles.logoBox}>
-            <MaterialCommunityIcons name="pulse" size={55} color="#1E293B" />
+            <Image
+              source={require("../../assets/images/tuwayelogo.png")}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
           </View>
 
           <Text style={styles.tagline}>{t("login_tagline")}</Text>
@@ -31,16 +45,37 @@ export default function LoginScreen() {
           <View style={styles.form}>
             <Text style={styles.label}>{t("login_email_label")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons name="email-outline" size={20} color="#94A3B8" />
-              <TextInput placeholder={t("login_email_placeholder")} style={styles.input} placeholderTextColor="#94A3B8" />
+              <MaterialCommunityIcons
+                name="email-outline"
+                size={20}
+                color="#94A3B8"
+              />
+              <TextInput
+                placeholder={t("login_email_placeholder")}
+                style={styles.input}
+                placeholderTextColor="#94A3B8"
+              />
             </View>
 
             <Text style={styles.label}>{t("login_password_label")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons name="lock-outline" size={20} color="#94A3B8" />
-              <TextInput placeholder={t("login_password_placeholder")} secureTextEntry={!showPassword} style={styles.input} placeholderTextColor="#94A3B8" />
+              <MaterialCommunityIcons
+                name="lock-outline"
+                size={20}
+                color="#94A3B8"
+              />
+              <TextInput
+                placeholder={t("login_password_placeholder")}
+                secureTextEntry={!showPassword}
+                style={styles.input}
+                placeholderTextColor="#94A3B8"
+              />
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <MaterialCommunityIcons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color="#94A3B8" />
+                <MaterialCommunityIcons
+                  name={showPassword ? "eye-outline" : "eye-off-outline"}
+                  size={20}
+                  color="#94A3B8"
+                />
               </TouchableOpacity>
             </View>
 
@@ -48,7 +83,10 @@ export default function LoginScreen() {
               <Text style={styles.forgotText}>{t("login_forgot")}</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.loginBtn} onPress={() => router.replace("/(app)/home" as any)}>
+            <TouchableOpacity
+              style={styles.loginBtn}
+              onPress={() => router.replace("/(app)/home" as any)}
+            >
               <Text style={styles.loginBtnText}>{t("login_btn")}</Text>
             </TouchableOpacity>
 
@@ -58,9 +96,16 @@ export default function LoginScreen() {
               <View style={styles.line} />
             </View>
 
-            <TouchableOpacity style={styles.signUpBtn} onPress={() => router.push("/(auth)/signup")}>
+            <TouchableOpacity
+              style={styles.signUpBtn}
+              onPress={() => router.push("/(auth)/signup")}
+            >
               <Text style={styles.signUpText}>{t("login_signup_btn")}</Text>
-              <MaterialCommunityIcons name="account-plus-outline" size={22} color="white" />
+              <MaterialCommunityIcons
+                name="account-plus-outline"
+                size={22}
+                color="white"
+              />
             </TouchableOpacity>
           </View>
 
@@ -95,6 +140,10 @@ const styles = StyleSheet.create({
     shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowRadius: 10,
+  },
+  logoImage: {
+    width: 80,
+    height: 80,
   },
   tagline: {
     textAlign: "center",

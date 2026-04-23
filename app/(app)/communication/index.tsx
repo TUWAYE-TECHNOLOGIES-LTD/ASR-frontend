@@ -26,6 +26,7 @@ import { synthesizeSpeech } from "../../../services/tts.service";
 import { useLang } from "../../../contexts/LanguageContext";
 import { LanguageToggle } from "../../../components/LanguageToggle";
 import { saveRating } from "../../../utils/ratings";
+import { cleanTranscription } from "../../../utils/text-cleanup";
 
 const { width } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.78;
@@ -266,7 +267,7 @@ export default function CommunicationScreen() {
 
   useEffect(() => {
     if (result) {
-      setDisplayText(result);
+      setDisplayText(cleanTranscription(result));
       setScreenState("review");
       setSpeechRating(0);
       setTempRating(0);
@@ -312,19 +313,19 @@ export default function CommunicationScreen() {
   const handleRatingSubmit = async () => {
     setSpeechRating(tempRating);
     setShowRatingModal(false);
-    
+
     // Now save the phrase with the rating
     const text = displayText.trim();
     if (text) {
       await savePhrase(text);
       if (tempRating > 0) await saveRating(text, tempRating);
-      
+
       // Save voice recording to AsyncStorage for Voice Practice page
       if (audioUri) {
         try {
           const existing = await AsyncStorage.getItem(VOICE_RECORDINGS_KEY);
           const recordings = existing ? JSON.parse(existing) : [];
-          
+
           const newRecording: VoiceRecording = {
             id: Date.now().toString(),
             audioUri,
@@ -333,9 +334,12 @@ export default function CommunicationScreen() {
             timestamp: Date.now(),
             date: new Date().toISOString(),
           };
-          
+
           const updated = [newRecording, ...recordings];
-          await AsyncStorage.setItem(VOICE_RECORDINGS_KEY, JSON.stringify(updated));
+          await AsyncStorage.setItem(
+            VOICE_RECORDINGS_KEY,
+            JSON.stringify(updated),
+          );
         } catch (error) {
           console.error("Error saving voice recording:", error);
         }
@@ -373,7 +377,6 @@ export default function CommunicationScreen() {
 
   const handleTypeMode = () => {
     setDisplayText("");
-    currentAudioUri.current = null;
     setScreenState("typing");
     setIsEditing(true);
   };

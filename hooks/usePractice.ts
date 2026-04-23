@@ -1,7 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { setAudioModeAsync } from "expo-audio";
 import * as Speech from "expo-speech";
-import { scoreAttempt, ScoreResult, PracticeItem } from "../services/scoring.service";
+import {
+  scoreAttempt,
+  ScoreResult,
+  PracticeItem,
+} from "../services/scoring.service";
 import { useLang } from "../contexts/LanguageContext";
 import { useAudioRecorder } from "./useAudioRecorder";
 import { saveSession } from "../utils/sessions";
@@ -28,7 +32,11 @@ const CONTENT = {
       { id: "w8", text: "strength", translation: "Power" },
     ],
     sentences: [
-      { id: "sen1", text: "How are you? I am fine, thank you.", translation: "" },
+      {
+        id: "sen1",
+        text: "How are you? I am fine, thank you.",
+        translation: "",
+      },
       { id: "sen2", text: "My name is Tuwaye.", translation: "" },
       { id: "sen3", text: "I love you very much.", translation: "" },
       { id: "sen4", text: "Please help me.", translation: "" },
@@ -56,18 +64,39 @@ const CONTENT = {
       { id: "w8", text: "amaanyi", translation: "Amaanyi" },
     ],
     sentences: [
-      { id: "sen1", text: "Oli otya? Ndi bulungi, webale.", translation: "How are you? I am fine, thank you." },
-      { id: "sen2", text: "Erinnya lyange nze Tuwaye.", translation: "My name is Tuwaye." },
-      { id: "sen3", text: "Nkwagala nnyo.", translation: "I love you very much." },
-      { id: "sen4", text: "Nsaba omukisa.", translation: "I ask for a blessing." },
-      { id: "sen5", text: "Abantu bonna balina amaanyi.", translation: "All people have strength." },
+      {
+        id: "sen1",
+        text: "Oli otya? Ndi bulungi, webale.",
+        translation: "How are you? I am fine, thank you.",
+      },
+      {
+        id: "sen2",
+        text: "Erinnya lyange nze Tuwaye.",
+        translation: "My name is Tuwaye.",
+      },
+      {
+        id: "sen3",
+        text: "Nkwagala nnyo.",
+        translation: "I love you very much.",
+      },
+      {
+        id: "sen4",
+        text: "Nsaba omukisa.",
+        translation: "I ask for a blessing.",
+      },
+      {
+        id: "sen5",
+        text: "Abantu bonna balina amaanyi.",
+        translation: "All people have strength.",
+      },
     ],
   },
 };
 
 export function usePractice(contentType: "sounds" | "words" | "sentences") {
   const { lang } = useLang();
-  const { isRecording, audioUri, startRecording, stopRecording } = useAudioRecorder();
+  const { isRecording, audioUri, startRecording, stopRecording } =
+    useAudioRecorder();
 
   const [items, setItems] = useState<PracticeItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -93,7 +122,10 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
     if (!current || isPlayingRef) return;
     try {
       setIsPlayingRef(true);
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      await setAudioModeAsync({
+        allowsRecording: false,
+        playsInSilentMode: true,
+      });
       Speech.speak(current.text, {
         language: "en",
         rate: contentType === "sentences" ? 0.8 : 0.7,
@@ -122,8 +154,8 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
     if (!audioUri || !current) return;
     setIsScoring(true);
     setScoreError(null);
-    scoreAttempt(audioUri, current.text)
-      .then(result => {
+    scoreAttempt(audioUri, current.text, lang)
+      .then((result) => {
         const scored = { ...result, weak_sounds: result.weak_sounds ?? [] };
         setScore(scored);
         // Save to sessions for therapy dashboard
@@ -137,7 +169,7 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
           weak_sounds: scored.weak_sounds,
         }).catch(() => {});
       })
-      .catch(e => {
+      .catch((e) => {
         setScoreError(e?.message ?? "Scoring failed. Please try again.");
       })
       .finally(() => setIsScoring(false));
@@ -146,13 +178,13 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
   const next = useCallback(() => {
     setScore(null);
     setScoreError(null);
-    setCurrentIndex(i => (i + 1) % Math.max(items.length, 1));
+    setCurrentIndex((i) => (i + 1) % Math.max(items.length, 1));
   }, [items.length]);
 
   const prev = useCallback(() => {
     setScore(null);
     setScoreError(null);
-    setCurrentIndex(i => (i - 1 + items.length) % Math.max(items.length, 1));
+    setCurrentIndex((i) => (i - 1 + items.length) % Math.max(items.length, 1));
   }, [items.length]);
 
   return {

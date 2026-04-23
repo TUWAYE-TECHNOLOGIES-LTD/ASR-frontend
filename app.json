@@ -1,10 +1,11 @@
 {
   "expo": {
-    "name": "asr-frontend",
+    "name": "Tuwaye AI",
     "slug": "asr-frontend",
+    "owner": "asiima",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/tuwayelogo.png",
     "scheme": "asrfrontend",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -17,9 +18,9 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "foregroundImage": "./assets/images/tuwayelogo.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "monochromeImage": "./assets/images/tuwayelogo.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -29,7 +30,7 @@
         "android.permission.INTERNET",
         "android.permission.WAKE_LOCK"
       ],
-      "package": "com.chirumatic.asrfrontend",
+      "package": "com.tuwaye.tuwayeai",
       "networkSecurityConfig": "network_security_config"
     },
     "web": {
@@ -59,7 +60,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "b454fd03-710c-4fff-aded-5f685190d139"
+        "projectId": "8890ecc4-63c9-477a-bba6-f2425ccafa00"
       }
     }
   }
