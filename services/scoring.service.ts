@@ -1,4 +1,4 @@
-const TRANSCRIBE_URL = 
+const TRANSCRIBE_URL =
   "https://ack-7--acam-kagimu-whisper-endpoint-transcriber-transcri-1ca5af.modal.run";
 const CONTENT_URL =
   "https://chirumatic--tuwaye-speech-scoring-speechscorer-content.modal.run";
@@ -30,7 +30,8 @@ export async function scoreAttempt(
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   // Map frontend language codes (EN, LG) to backend codes (en, lug)
-  const backendLanguage = language === "EN" ? "en" : language === "LG" ? "lug" : "en";
+  const backendLanguage =
+    language === "EN" ? "en" : language === "LG" ? "lug" : "en";
 
   console.log(
     "Scoring attempt:",
@@ -47,7 +48,7 @@ export async function scoreAttempt(
     const uri = audioUri.startsWith("file://")
       ? audioUri
       : `file://${audioUri}`;
-    
+
     // Read file as base64
     const FileSystem = await import("expo-file-system/legacy");
     const base64Audio = await FileSystem.readAsStringAsync(uri, {
@@ -74,22 +75,29 @@ export async function scoreAttempt(
 
     if (!transcribeResponse.ok) {
       const body = await transcribeResponse.text().catch(() => "");
-      throw new Error(`Transcription failed (${transcribeResponse.status}): ${body}`);
+      throw new Error(
+        `Transcription failed (${transcribeResponse.status}): ${body}`,
+      );
     }
 
     const transcribeData = await transcribeResponse.json();
     const transcription = transcribeData.transcription ?? "";
-    
+
     console.log("✓ Transcription successful:", transcription);
 
     // Step 2: Calculate scores locally
     console.log("Calculating scores locally...");
-    const pronunciation = calculatePronunciationScore(transcription, referenceText);
+    const pronunciation = calculatePronunciationScore(
+      transcription,
+      referenceText,
+    );
     const fluency = calculateFluencyScore(transcription, referenceText);
     const overallScore = (pronunciation + fluency) / 2;
     const overall = calculateOverallRating(overallScore);
 
-    console.log(`✓ Scores calculated: pronunciation=${pronunciation}, fluency=${fluency}`);
+    console.log(
+      `✓ Scores calculated: pronunciation=${pronunciation}, fluency=${fluency}`,
+    );
 
     return {
       transcription,
@@ -150,7 +158,10 @@ function levenshteinRatio(s1: string, s2: string): number {
 }
 
 // Local scoring functions
-function calculatePronunciationScore(transcribed: string, reference: string): number {
+function calculatePronunciationScore(
+  transcribed: string,
+  reference: string,
+): number {
   if (!transcribed || !reference) return 0;
 
   const trans_clean = transcribed.toLowerCase().trim();
@@ -160,8 +171,8 @@ function calculatePronunciationScore(transcribed: string, reference: string): nu
 
   // Multiple words (sentence): word-by-word fuzzy matching
   if (ref_clean.includes(" ")) {
-    const trans_words = trans_clean.split(/\s+/).filter(w => w);
-    const ref_words = ref_clean.split(/\s+/).filter(w => w);
+    const trans_words = trans_clean.split(/\s+/).filter((w) => w);
+    const ref_words = ref_clean.split(/\s+/).filter((w) => w);
 
     const wordScores = ref_words.map((ref_word, i) => {
       const trans_word = trans_words[i] || "";
@@ -174,14 +185,16 @@ function calculatePronunciationScore(transcribed: string, reference: string): nu
         : 0;
 
     console.log(
-      `    Sentence mode: word scores=[${wordScores.map(s => s.toFixed(1)).join(", ")}] → avg ${avgScore.toFixed(1)}%`,
+      `    Sentence mode: word scores=[${wordScores.map((s) => s.toFixed(1)).join(", ")}] → avg ${avgScore.toFixed(1)}%`,
     );
     return Math.round(avgScore);
   }
 
   // Single word or sound: fuzzy matching
   const score = levenshteinRatio(trans_clean, ref_clean);
-  console.log(`    Single word/sound mode: Levenshtein ratio = ${score.toFixed(1)}%`);
+  console.log(
+    `    Single word/sound mode: Levenshtein ratio = ${score.toFixed(1)}%`,
+  );
   return Math.round(score);
 }
 
@@ -195,18 +208,24 @@ function calculateFluencyScore(transcribed: string, reference: string): number {
     return 50;
   }
 
-  const trans_words = transcribed.split(/\s+/).filter(w => w).length;
-  const ref_words = reference.split(/\s+/).filter(w => w).length;
+  const trans_words = transcribed.split(/\s+/).filter((w) => w).length;
+  const ref_words = reference.split(/\s+/).filter((w) => w).length;
   const ratio = trans_words / Math.max(ref_words, 1);
 
-  console.log(`  Fluency: ${trans_words} words vs ${ref_words} reference = ratio ${ratio.toFixed(2)}`);
+  console.log(
+    `  Fluency: ${trans_words} words vs ${ref_words} reference = ratio ${ratio.toFixed(2)}`,
+  );
 
   let score = 50;
   if (ratio === 0) score = 0;
-  else if (ratio < 0.5) score = 40; // Too quiet
-  else if (ratio < 0.8) score = 60; // Under-spoken
-  else if (ratio <= 1.2) score = 80; // Good
-  else if (ratio <= 1.5) score = 70; // Over-spoken
+  else if (ratio < 0.5)
+    score = 40; // Too quiet
+  else if (ratio < 0.8)
+    score = 60; // Under-spoken
+  else if (ratio <= 1.2)
+    score = 80; // Good
+  else if (ratio <= 1.5)
+    score = 70; // Over-spoken
   else score = 50; // Way off
 
   console.log(`    Score: ${score}%`);
