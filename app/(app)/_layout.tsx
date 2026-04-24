@@ -97,8 +97,7 @@ export default function AppLayout() {
       <Tabs.Screen name="practice/voice" options={{ href: null }} />
       <Tabs.Screen name="feedback/index" options={{ href: null }} />
       <Tabs.Screen name="therapy/guardian" options={{ href: null }} />
-      <Tabs.Screen name="profile/index" options={{ href: null }} />
-      <Tabs.Screen name="profile/edit-details" options={{ href: null }} />
+      <Tabs.Screen name="edit-details" options={{ href: null }} />
       <Tabs.Screen name="therapy/session-review" options={{ href: null }} />
       <Tabs.Screen name="community/index" options={{ href: null }} />
     </Tabs>

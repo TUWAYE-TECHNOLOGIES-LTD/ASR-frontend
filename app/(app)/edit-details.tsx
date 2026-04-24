@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -9,10 +10,9 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { getProfile, saveProfile, UserProfile } from "../../../utils/profile";
+import { getProfile, saveProfile } from "../../utils/profile";
 
 export default function EditDetailsScreen() {
   const router = useRouter();
@@ -38,7 +38,7 @@ export default function EditDetailsScreen() {
       if (profile) {
         const updated = { ...profile, [field!]: value };
         await saveProfile(updated);
-        router.push("/(app)/profile" as any);
+        router.push("/(app)/settings" as any);
       }
     } catch (error) {
       console.error("Error saving profile:", error);
@@ -51,7 +51,7 @@ export default function EditDetailsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push("/(app)/profile" as any)}>
+        <TouchableOpacity onPress={() => router.push("/(app)/settings" as any)}>
           <MaterialCommunityIcons name="close" size={26} color="#64748B" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit {label}</Text>

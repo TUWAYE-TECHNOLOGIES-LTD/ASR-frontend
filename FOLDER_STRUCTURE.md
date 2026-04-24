@@ -1,6 +1,7 @@
 # ASR Frontend — Folder Structure
 
 ## Framework
+
 React Native + Expo (file-based routing via `expo-router`)
 
 ---
@@ -107,7 +108,7 @@ Tab Bar (app/_layout.tsx)
   ├── Home          → home.tsx
   ├── Let's Talk    → communication/index.tsx  ★ ASR mic screen
   ├── Therapy       → therapy/index.tsx
-  ├── Settings      → profile/index.tsx
+  ├── Settings      → settings.tsx
   └── Logout        → logout.tsx
 ```
 
