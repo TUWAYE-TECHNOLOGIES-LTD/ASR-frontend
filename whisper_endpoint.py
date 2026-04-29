@@ -274,6 +274,7 @@ cuda_image = (
         "ctranslate2==4.4.0",
         "faster_whisper==1.0.3",
         "scipy",
+        "sentencepiece",
         "requests",  # forces fresh image build
     )
 )
@@ -495,6 +496,96 @@ class TTS:
         buf.seek(0)
 
         return Response(content=buf.read(), media_type="audio/wav")
+
+
+# ─────────────────────────────────────────────
+# Translation endpoint (Luganda <-> English)
+# ─────────────────────────────────────────────
+
+NLLB_MODEL_ID = "facebook/nllb-200-distilled-600M"
+NLLB_LANGUAGE_CODES = {
+    "en": "eng_Latn",
+    "lug": "lug_Latn",
+}
+
+
+@app.cls(
+    image=cuda_image,
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    gpu=GPU,
+    scaledown_window=SCALEDOWN,
+    enable_memory_snapshot=False,
+    volumes={MODEL_MOUNT_DIR: volume},
+)
+@modal.concurrent(max_inputs=10)
+class Translator:
+    """Text translation between English and Luganda."""
+
+    @modal.enter()
+    def enter(self):
+        import torch
+        from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        print(f"Loading translation model: {NLLB_MODEL_ID} on {self.device}")
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            NLLB_MODEL_ID,
+            cache_dir=str(MODEL_MOUNT_DIR / MODEL_DOWNLOAD_DIR),
+        )
+        self.model = AutoModelForSeq2SeqLM.from_pretrained(
+            NLLB_MODEL_ID,
+            cache_dir=str(MODEL_MOUNT_DIR / MODEL_DOWNLOAD_DIR),
+            torch_dtype=torch.float16 if self.device == "cuda" else torch.float32,
+        ).to(self.device)
+        self.model.eval()
+        print("✓ Translation model loaded")
+
+    @modal.fastapi_endpoint(docs=True, method="POST")
+    def translate(self, request_data: dict = Body(...)):
+        import torch
+
+        text = str(request_data.get("text", "")).strip()
+        source_language = str(request_data.get("source_language", "en")).lower()
+        target_language = str(request_data.get("target_language", "lug")).lower()
+
+        if not text:
+            raise ValueError("Missing 'text' in request body")
+        if source_language not in NLLB_LANGUAGE_CODES:
+            raise ValueError("source_language must be one of: en, lug")
+        if target_language not in NLLB_LANGUAGE_CODES:
+            raise ValueError("target_language must be one of: en, lug")
+
+        if source_language == target_language:
+            return {"translation": text}
+
+        source_lang_code = NLLB_LANGUAGE_CODES[source_language]
+        target_lang_code = NLLB_LANGUAGE_CODES[target_language]
+
+        self.tokenizer.src_lang = source_lang_code
+        encoded = self.tokenizer(
+            text,
+            return_tensors="pt",
+            truncation=True,
+            max_length=512,
+        ).to(self.device)
+
+        with torch.no_grad():
+            generated_tokens = self.model.generate(
+                **encoded,
+                forced_bos_token_id=self.tokenizer.convert_tokens_to_ids(target_lang_code),
+                max_new_tokens=256,
+            )
+
+        translated_text = self.tokenizer.batch_decode(
+            generated_tokens,
+            skip_special_tokens=True,
+        )[0].strip()
+
+        return {
+            "translation": translated_text,
+            "source_language": source_language,
+            "target_language": target_language,
+        }
 
 
 # ─────────────────────────────────────────────

@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  Switch,
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
@@ -22,10 +23,13 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useASR } from "../../../hooks/useASR";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
+import { useRealtimeTranscription } from "../../../hooks/useRealtimeTranscription";
 import { synthesizeSpeech } from "../../../services/tts.service";
+import { translateText } from "../../../services/translation.service";
 import { useLang } from "../../../contexts/LanguageContext";
 import { LanguageToggle } from "../../../components/LanguageToggle";
 import { saveRating } from "../../../utils/ratings";
+import { saveSession } from "../../../utils/therapy-sessions";
 import { cleanTranscription } from "../../../utils/text-cleanup";
 
 const { width } = Dimensions.get("window");
@@ -48,14 +52,25 @@ interface VoiceRecording {
 
 export default function CommunicationScreen() {
   const router = useRouter();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const lastLangRef = useRef(lang);
   const { isRecording, audioUri, startRecording, stopRecording } =
     useAudioRecorder();
   const { isProcessing, result, error, processAudio } = useASR();
+  const realtime = useRealtimeTranscription({
+    isRecording,
+    startRecording,
+    stopRecording,
+  });
 
   const [screenState, setScreenState] = useState<ScreenState>("idle");
   const [displayText, setDisplayText] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  const [realtimeMode, setRealtimeMode] = useState(false);
+  const [translateEnabled, setTranslateEnabled] = useState(false);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [translatedText, setTranslatedText] = useState("");
+  const [translationError, setTranslationError] = useState<string | null>(null);
 
   // TTS — only triggered by user tapping Play Audio or Confirm
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -73,6 +88,8 @@ export default function CommunicationScreen() {
   const [speechRating, setSpeechRating] = useState<number>(0);
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [tempRating, setTempRating] = useState<number>(0);
+  const sessionStartRef = useRef<number | null>(null);
+  const skipNextBatchTranscriptionRef = useRef(false);
 
   const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -265,34 +282,208 @@ export default function CommunicationScreen() {
     loadPhrases();
   }, []);
 
+  // Language toggle should apply to the NEXT message. If the user switches language
+  // mid-draft, clear the current draft to avoid mixing languages unintentionally.
   useEffect(() => {
-    if (result) {
+    if (lastLangRef.current === lang) return;
+    lastLangRef.current = lang;
+
+    const resetDraft = async () => {
+      try {
+        if (realtimeMode) {
+          const isRealtimeSessionActive =
+            realtime.status === "connecting" ||
+            realtime.status === "streaming" ||
+            realtime.status === "finalizing" ||
+            realtime.status === "ended";
+
+          if (isRealtimeSessionActive) {
+            skipNextBatchTranscriptionRef.current = true;
+            await realtime.stopRealtime();
+          }
+        } else if (isRecording) {
+          await stopRecording();
+        }
+      } catch {
+        // Best-effort cleanup; draft reset below will still run.
+      } finally {
+        setDisplayText("");
+        setTranslatedText("");
+        setTranslationError(null);
+        setIsTranslating(false);
+        setTranslateEnabled(false);
+        setIsEditing(false);
+        setScreenState("idle");
+        sessionStartRef.current = null;
+      }
+    };
+
+    void resetDraft();
+  }, [
+    lang,
+    isRecording,
+    realtime.status,
+    realtimeMode,
+    stopRecording,
+    realtime,
+  ]);
+
+  useEffect(() => {
+    if (realtimeMode && realtime.finalTranscript) {
+      setDisplayText(cleanTranscription(realtime.finalTranscript));
+      setScreenState("review");
+      setSpeechRating(0);
+      setTempRating(0);
+      return;
+    }
+
+    if (!realtimeMode && result) {
       setDisplayText(cleanTranscription(result));
       setScreenState("review");
       setSpeechRating(0);
       setTempRating(0);
       // Don't show rating modal here anymore - user must confirm first
     }
-  }, [result]);
+  }, [result, realtime.finalTranscript, realtimeMode]);
 
   useEffect(() => {
+    if (realtimeMode && realtime.partialTranscript) {
+      setDisplayText(cleanTranscription(realtime.partialTranscript));
+    }
+  }, [realtime.partialTranscript, realtimeMode]);
+
+  useEffect(() => {
+    if (realtimeMode) {
+      if (realtime.status === "connecting") {
+        // Connecting shouldn't look like active recording.
+        setScreenState("idle");
+      } else if (realtime.status === "streaming") {
+        setScreenState("recording");
+      } else if (
+        realtime.status === "finalizing" ||
+        realtime.status === "ended"
+      ) {
+        setScreenState("processing");
+      } else if (realtime.status === "done") {
+        setScreenState("review");
+      } else if (realtime.status === "error") {
+        setScreenState("idle");
+      }
+      return;
+    }
+
     if (isProcessing) setScreenState("processing");
     else if (!isRecording && !result) setScreenState("idle");
-  }, [isProcessing]);
+  }, [isProcessing, realtime.status, realtimeMode]);
 
   useEffect(() => {
-    if (isRecording) setScreenState("recording");
-  }, [isRecording]);
+    if (!realtimeMode && isRecording) setScreenState("recording");
+  }, [isRecording, realtimeMode]);
 
   useEffect(() => {
-    if (audioUri) processAudio(audioUri);
-  }, [audioUri]);
+    if (!audioUri || realtimeMode) return;
+    if (skipNextBatchTranscriptionRef.current) {
+      skipNextBatchTranscriptionRef.current = false;
+      return;
+    }
+    processAudio(audioUri);
+  }, [audioUri, realtimeMode]);
+
+  const sourceLanguage = lang === "EN" ? "en" : "lug";
+  const targetLanguage = lang === "EN" ? "lug" : "en";
+  const translateLabel =
+    lang === "EN" ? "Translate to Luganda" : "Translate to English";
+  const sourceLanguageLabel = lang === "EN" ? "English" : "Luganda";
+  const targetLanguageLabel = lang === "EN" ? "Luganda" : "English";
+  const isShowingTranslation = translateEnabled && !!translatedText;
+  const displayOutputText =
+    translateEnabled && translatedText ? translatedText : displayText;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!translateEnabled) {
+      setIsTranslating(false);
+      setTranslationError(null);
+      setTranslatedText("");
+      return;
+    }
+
+    const inputText = displayText.trim();
+    if (!inputText) {
+      setIsTranslating(false);
+      setTranslationError(null);
+      setTranslatedText("");
+      return;
+    }
+
+    const runTranslation = async () => {
+      try {
+        setIsTranslating(true);
+        setTranslationError(null);
+        const translated = await translateText(
+          inputText,
+          sourceLanguage,
+          targetLanguage,
+        );
+        if (cancelled) return;
+        setTranslatedText(translated);
+      } catch (err: any) {
+        if (cancelled) return;
+        setTranslatedText("");
+        setTranslationError(
+          err?.message ??
+            "Translation is temporarily unavailable. Showing original transcript.",
+        );
+      } finally {
+        if (!cancelled) {
+          setIsTranslating(false);
+        }
+      }
+    };
+
+    void runTranslation();
+    return () => {
+      cancelled = true;
+    };
+  }, [displayText, sourceLanguage, targetLanguage, translateEnabled]);
 
   const handleMicPress = async () => {
+    if (realtimeMode) {
+      const isRealtimeSessionActive =
+        realtime.status === "connecting" ||
+        realtime.status === "streaming" ||
+        realtime.status === "finalizing" ||
+        realtime.status === "ended";
+
+      if (!isRealtimeSessionActive) {
+        setDisplayText("");
+        setTtsError(null);
+        setTranslationError(null);
+        setTranslatedText("");
+        setIsEditing(false);
+        const started = await realtime.startRealtime({
+          language: lang === "EN" ? "en" : "lug",
+        });
+        if (!started) {
+          setRealtimeMode(false);
+          await startRecording();
+          sessionStartRef.current = Date.now();
+        } else {
+          sessionStartRef.current = Date.now();
+        }
+      } else {
+        skipNextBatchTranscriptionRef.current = true;
+        await realtime.stopRealtime();
+      }
+      return;
+    }
+
     if (!isRecording) {
       setDisplayText("");
       setTtsError(null);
       await startRecording();
+      sessionStartRef.current = Date.now();
     } else {
       await stopRecording();
     }
@@ -301,7 +492,33 @@ export default function CommunicationScreen() {
   const handleReSpeak = async () => {
     setDisplayText("");
     setTtsError(null);
+    setTranslationError(null);
+    setTranslatedText("");
+    setIsEditing(false);
+    if (realtimeMode) {
+      const isRealtimeSessionActive =
+        realtime.status === "connecting" ||
+        realtime.status === "streaming" ||
+        realtime.status === "finalizing" ||
+        realtime.status === "ended";
+
+      if (isRealtimeSessionActive) {
+        await realtime.stopRealtime();
+      }
+      const started = await realtime.startRealtime({
+        language: lang === "EN" ? "en" : "lug",
+      });
+      if (!started) {
+        setRealtimeMode(false);
+        await startRecording();
+        sessionStartRef.current = Date.now();
+      } else {
+        sessionStartRef.current = Date.now();
+      }
+      return;
+    }
     await startRecording();
+    sessionStartRef.current = Date.now();
   };
 
   // Confirm = show rating modal to let user rate before saving
@@ -315,10 +532,25 @@ export default function CommunicationScreen() {
     setShowRatingModal(false);
 
     // Now save the phrase with the rating
-    const text = displayText.trim();
+    const text = (
+      translateEnabled && translatedText ? translatedText : displayText
+    ).trim();
     if (text) {
       await savePhrase(text);
       if (tempRating > 0) await saveRating(text, tempRating);
+
+      const duration = sessionStartRef.current
+        ? Math.max(1, Math.floor((Date.now() - sessionStartRef.current) / 1000))
+        : 0;
+      await saveSession({
+        exerciseType: "voice",
+        exerciseName: "Let's Talk",
+        date: new Date().toISOString(),
+        duration,
+        score: tempRating > 0 ? tempRating * 20 : 0,
+        transcription: text,
+        completed: true,
+      });
 
       // Save voice recording to AsyncStorage for Voice Practice page
       if (audioUri) {
@@ -347,19 +579,24 @@ export default function CommunicationScreen() {
     }
     setIsEditing(false);
     setDisplayText("");
+    setTranslatedText("");
+    setTranslationError(null);
     setScreenState("idle");
     setSpeechRating(0);
+    sessionStartRef.current = null;
     if (text) speakText(text);
   };
 
   // Play Audio button = play current displayText via TTS
   const handlePlayAudio = async () => {
-    if (!displayText) return;
+    const textForPlayback =
+      translateEnabled && translatedText ? translatedText : displayText;
+    if (!textForPlayback) return;
     if (isSpeaking) {
       ttsPlayer.pause();
       setIsSpeaking(false);
     } else {
-      await speakText(displayText);
+      await speakText(textForPlayback);
     }
   };
 
@@ -381,8 +618,18 @@ export default function CommunicationScreen() {
     setIsEditing(true);
   };
 
+  const activeError =
+    translationError ??
+    (realtimeMode && realtime.status === "error" ? realtime.error : error);
+  const isRealtimeSessionActive =
+    realtime.status === "streaming" ||
+    realtime.status === "finalizing" ||
+    realtime.status === "ended";
+
   const micSize = width * 0.36;
-  const isActive = screenState === "recording";
+  const isActive = realtimeMode
+    ? realtime.status === "streaming"
+    : screenState === "recording";
   const showReview = screenState === "review" || screenState === "typing";
 
   return (
@@ -414,6 +661,47 @@ export default function CommunicationScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={styles.realtimeRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.realtimeTitle}>Realtime mode</Text>
+              {/* <Text style={styles.realtimeSubtitle}>
+                Live chunked transcription over WebSocket
+              </Text> */}
+            </View>
+            <Switch
+              value={realtimeMode}
+              onValueChange={async (value) => {
+                if (!value && isRealtimeSessionActive) {
+                  skipNextBatchTranscriptionRef.current = true;
+                  await realtime.stopRealtime();
+                }
+                setRealtimeMode(value);
+                setDisplayText("");
+                setTranslatedText("");
+                setTranslationError(null);
+                setIsEditing(false);
+                setScreenState("idle");
+              }}
+              trackColor={{ false: "#E2E8F0", true: "#29B6F6" }}
+              thumbColor={realtimeMode ? "#FFFFFF" : "#F1F5F9"}
+            />
+          </View>
+
+          {realtimeMode && (
+            <View style={styles.liveCard}>
+              <Text style={styles.liveCardLabel}>Realtime status</Text>
+              <Text style={styles.liveCardStatus}>
+                {realtime.status === "connecting" && "Connecting..."}
+                {realtime.status === "streaming" && "Listening in realtime"}
+                {realtime.status === "finalizing" && "Finalizing transcript..."}
+                {realtime.status === "ended" && "Realtime recording ended"}
+                {realtime.status === "done" && "Transcript ready"}
+                {realtime.status === "error" && "Realtime error"}
+                {realtime.status === "idle" && "Ready"}
+              </Text>
+            </View>
+          )}
+
           {/* Mic */}
           <View style={styles.micArea}>
             <Animated.View
@@ -462,13 +750,53 @@ export default function CommunicationScreen() {
           <Text style={styles.stateLabel}>
             {screenState === "idle" && t("comm_tap_mic")}
             {screenState === "recording" && t("comm_listening")}
-            {screenState === "processing" && t("comm_transcribing")}
+            {screenState === "processing" &&
+              (realtimeMode
+                ? "Streaming transcription..."
+                : t("comm_transcribing"))}
             {screenState === "review" && t("comm_review")}
             {screenState === "typing" && t("comm_type")}
           </Text>
 
           {/* Text display */}
           <View style={styles.textCard}>
+            <View style={styles.translateRow}>
+              <Text style={styles.translateLabel}>{translateLabel}</Text>
+              <View style={styles.translateControls}>
+                {isTranslating && (
+                  <ActivityIndicator size="small" color="#00A8E8" />
+                )}
+                <Switch
+                  value={translateEnabled}
+                  onValueChange={(value) => {
+                    setTranslateEnabled(value);
+                    if (!value) {
+                      setIsTranslating(false);
+                      setTranslationError(null);
+                      setTranslatedText("");
+                    }
+                  }}
+                  trackColor={{ false: "#E2E8F0", true: "#29B6F6" }}
+                  thumbColor={translateEnabled ? "#FFFFFF" : "#F1F5F9"}
+                />
+              </View>
+            </View>
+            {translateEnabled && (
+              <View style={styles.translationMetaRow}>
+                <Text style={styles.translationMetaText}>
+                  {isShowingTranslation
+                    ? `Translated (${targetLanguageLabel})`
+                    : `Original (${sourceLanguageLabel})`}
+                </Text>
+                <Text style={styles.translationMetaSubtext}>
+                  {isTranslating
+                    ? "Translating..."
+                    : isShowingTranslation
+                      ? "Translation ready"
+                      : "Showing original transcript"}
+                </Text>
+              </View>
+            )}
             {isEditing ? (
               <TextInput
                 style={styles.textInput}
@@ -482,10 +810,12 @@ export default function CommunicationScreen() {
             ) : (
               <Text
                 style={
-                  displayText ? styles.outputText : styles.outputPlaceholder
+                  displayOutputText
+                    ? styles.outputText
+                    : styles.outputPlaceholder
                 }
               >
-                {displayText || t("comm_placeholder")}
+                {displayOutputText || t("comm_placeholder")}
               </Text>
             )}
             <View style={styles.textCardActions}>
@@ -516,10 +846,10 @@ export default function CommunicationScreen() {
               )}
             </View>
           </View>
-          {displayText.length > 0 && (
+          {displayOutputText.length > 0 && (
             <Text style={styles.wordCount}>
-              {displayText.trim().split(/\s+/).filter(Boolean).length} words ·{" "}
-              {displayText.length} chars
+              {displayOutputText.trim().split(/\s+/).filter(Boolean).length}{" "}
+              words · {displayOutputText.length} chars
             </Text>
           )}
 
@@ -548,8 +878,8 @@ export default function CommunicationScreen() {
             </View>
           )}
 
-          {error && !isProcessing && (
-            <Text style={styles.errorText}>{error}</Text>
+          {activeError && !isProcessing && (
+            <Text style={styles.errorText}>{activeError}</Text>
           )}
           {ttsError && <Text style={styles.errorText}>{ttsError}</Text>}
           <View style={{ height: 20 }} />
@@ -570,12 +900,12 @@ export default function CommunicationScreen() {
         <TouchableOpacity
           style={[
             styles.playAudioBtn,
-            !displayText && styles.playAudioDisabled,
+            !displayOutputText && styles.playAudioDisabled,
             isSpeaking && styles.playAudioPausing,
           ]}
           activeOpacity={0.8}
           onPress={handlePlayAudio}
-          disabled={!displayText || isLoadingAudio}
+          disabled={!displayOutputText || isLoadingAudio}
         >
           {isLoadingAudio ? (
             <ActivityIndicator color="white" size="small" />
@@ -737,6 +1067,43 @@ const styles = StyleSheet.create({
     paddingTop: 30,
     paddingBottom: 16,
   },
+  realtimeRow: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 18,
+  },
+  realtimeTitle: { fontSize: 14, fontWeight: "700", color: "#1E293B" },
+  realtimeSubtitle: { fontSize: 11, color: "#64748B", marginTop: 2 },
+  liveCard: {
+    width: "100%",
+    backgroundColor: "#EFF6FF",
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 18,
+  },
+  liveCardLabel: { fontSize: 12, fontWeight: "800", color: "#1D4ED8" },
+  liveCardText: {
+    fontSize: 15,
+    color: "#1E293B",
+    marginTop: 8,
+    lineHeight: 22,
+  },
+  liveCardStatus: {
+    fontSize: 11,
+    color: "#2563EB",
+    marginTop: 10,
+    fontWeight: "700",
+  },
   tapLabel: {
     fontSize: 10,
     fontWeight: "600",
@@ -791,6 +1158,41 @@ const styles = StyleSheet.create({
     borderColor: "#E2E8F0",
     marginBottom: 16,
     elevation: 2,
+  },
+  translateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  translateLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#475569",
+  },
+  translateControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  translationMetaRow: {
+    backgroundColor: "#F8FAFC",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  translationMetaText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#334155",
+  },
+  translationMetaSubtext: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 2,
   },
   textInput: {
     fontSize: 17,

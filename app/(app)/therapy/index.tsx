@@ -382,7 +382,9 @@ export default function TherapyDashboard() {
                   <View
                     style={[
                       styles.sessionDot,
-                      { backgroundColor: scoreColor(session.pronunciation ?? 0) },
+                      {
+                        backgroundColor: scoreColor(session.pronunciation ?? 0),
+                      },
                     ]}
                   />
                   <View style={{ flex: 1 }}>

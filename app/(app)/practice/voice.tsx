@@ -40,7 +40,7 @@ export default function VoiceRecordingScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [sessionStartTime] = useState(Date.now());
-  
+
   // Create a single player that we'll reuse
   const currentPlayer = useAudioPlayer(undefined);
 
