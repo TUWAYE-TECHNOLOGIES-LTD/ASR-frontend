@@ -8,7 +8,7 @@ const translations = {
   EN: {
     // Welcome
     welcome_get_started: "Get Started",
-    welcome_mission: "Master Your Speech",
+    welcome_mission: "Easing communication through voice technology.",
     welcome_sub: "Start your journey to clear communication today.",
     welcome_trust: "TRUSTED BY SPEECH SPECIALISTS",
     welcome_voice: "Voice Analysis",
@@ -214,7 +214,8 @@ const translations = {
   LG: {
     // Welcome
     welcome_get_started: "Tandika",
-    welcome_mission: "Noonya Okwogera Obulungi",
+    welcome_mission:
+      "Okunyanguyiza empuliziganya nga tukozesa tekinologiya w'edoboozi.",
     welcome_sub: "Tandika olugendo lwo okutuuka ku kwogera obulungi.",
     welcome_trust: "BAKIKIRIZA ABASAWO B'OKWOGERA",
     welcome_voice: "Okukebera Eddoboozi",

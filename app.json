@@ -3,7 +3,7 @@
     "name": "Tuwaye AI",
     "slug": "asr-frontend",
     "owner": "asiima",
-    "version": "1.0.0",
+    "version": "2.0.4",
     "orientation": "portrait",
     "icon": "./assets/images/tuwayelogo.png",
     "scheme": "asrfrontend",
@@ -16,6 +16,7 @@
       }
     },
     "android": {
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/tuwayelogo.png",

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useAudioPlayer } from "expo-audio";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -123,6 +124,7 @@ export default function SoundPracticeScreen() {
   const { t } = useLang();
   const [rating, setRating] = useState(0);
   const [playingExample, setPlayingExample] = useState(false);
+  const ttsPlayer = useAudioPlayer(undefined);
   const {
     current,
     currentIndex,
@@ -144,13 +146,27 @@ export default function SoundPracticeScreen() {
       setPlayingExample(true);
       const text =
         current?.display ?? current?.text ?? current?.exampleWord ?? "a";
-      await synthesizeSpeech(text);
-      setPlayingExample(false);
+      const uri = await synthesizeSpeech(text);
+      ttsPlayer.replace({ uri });
+      ttsPlayer.play();
     } catch (error) {
       console.error("Error playing sound:", error);
       setPlayingExample(false);
     }
   };
+
+  useEffect(() => {
+    if (!playingExample) return;
+
+    const interval = setInterval(() => {
+      if (!ttsPlayer.playing) {
+        setPlayingExample(false);
+        clearInterval(interval);
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [playingExample, ttsPlayer]);
 
   return (
     <ScreenWrapper style={styles.screen}>

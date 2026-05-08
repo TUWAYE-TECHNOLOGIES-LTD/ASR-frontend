@@ -49,7 +49,7 @@ export default function GuardianScreen() {
         [
           {
             text: "Go to Profile",
-            onPress: () => router.push("/(app)/profile" as any),
+            onPress: () => router.push("/(app)/settings" as any),
           },
           { text: "Cancel", style: "cancel" },
         ],
@@ -181,7 +181,7 @@ export default function GuardianScreen() {
             {/* Edit Profile Link */}
             <TouchableOpacity
               style={styles.editLink}
-              onPress={() => router.push("/(app)/profile" as any)}
+              onPress={() => router.push("/(app)/settings" as any)}
             >
               <MaterialCommunityIcons
                 name="pencil"
@@ -210,7 +210,7 @@ export default function GuardianScreen() {
 
               <TouchableOpacity
                 style={styles.setupButton}
-                onPress={() => router.push("/(app)/profile" as any)}
+                onPress={() => router.push("/(app)/settings" as any)}
               >
                 <MaterialCommunityIcons
                   name="account-edit"
