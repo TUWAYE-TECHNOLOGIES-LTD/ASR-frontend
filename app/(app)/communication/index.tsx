@@ -22,6 +22,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useASR } from "../../../hooks/useASR";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
+import { useRealtimeASR } from "../../../hooks/useRealtimeASR";
 import { synthesizeSpeech } from "../../../services/tts.service";
 import { useLang } from "../../../contexts/LanguageContext";
 import { LanguageToggle } from "../../../components/LanguageToggle";
@@ -73,6 +74,15 @@ export default function CommunicationScreen() {
   const [speechRating, setSpeechRating] = useState<number>(0);
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [tempRating, setTempRating] = useState<number>(0);
+
+  const { lang } = useLang();
+  const {
+    isStreaming,
+    partialText,
+    startStreaming,
+    stopStreaming,
+    reset: resetStream,
+  } = useRealtimeASR(lang);
 
   const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -289,19 +299,30 @@ export default function CommunicationScreen() {
   }, [audioUri]);
 
   const handleMicPress = async () => {
-    if (!isRecording) {
+    if (!isStreaming && !isRecording) {
+      // Start realtime streaming
+      resetStream();
       setDisplayText("");
       setTtsError(null);
-      await startRecording();
+      setScreenState("recording");
+      await startStreaming();
+    } else if (isStreaming) {
+      // Stop streaming — take accumulated text to review
+      setScreenState("processing");
+      const final = await stopStreaming();
+      const cleaned = cleanTranscription(final ?? "");
+      setDisplayText(cleaned);
+      setScreenState(cleaned ? "review" : "idle");
     } else {
       await stopRecording();
     }
   };
 
   const handleReSpeak = async () => {
+    resetStream();
     setDisplayText("");
     setTtsError(null);
-    await startRecording();
+    await startStreaming();
   };
 
   // Confirm = show rating modal to let user rate before saving
@@ -480,12 +501,10 @@ export default function CommunicationScreen() {
                 placeholderTextColor="#CBD5E1"
               />
             ) : (
-              <Text
-                style={
-                  displayText ? styles.outputText : styles.outputPlaceholder
-                }
-              >
-                {displayText || t("comm_placeholder")}
+              <Text style={(displayText || partialText) ? styles.outputText : styles.outputPlaceholder}>
+                {isStreaming && partialText
+                  ? partialText + " ▌"
+                  : displayText || t("comm_placeholder")}
               </Text>
             )}
             <View style={styles.textCardActions}>
