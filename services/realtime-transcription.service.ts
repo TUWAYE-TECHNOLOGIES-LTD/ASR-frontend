@@ -166,6 +166,7 @@ export class RealtimeTranscriptionSession {
             this.callbacks.onPartial?.(message.transcript);
           } else if (message.type === "final") {
             this.transcript = message.transcript;
+            this.isFinishing = false;
             this.callbacks.onFinal?.(message.transcript);
             this.callbacks.onStatus?.("done");
             socket.close();
@@ -218,13 +219,17 @@ export class RealtimeTranscriptionSession {
   }
 
   async sendAudioChunk(audioUri: string): Promise<void> {
-    if (!this.socket) {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
       throw new Error("Realtime session is not connected");
     }
 
     const audioBase64 = await readAudioAsBase64(audioUri);
-    const mimeType = getMimeType(audioUri);
+    if (audioBase64.length < 800) {
+      // Skip near-empty chunks from very short rotations
+      return;
+    }
 
+    const mimeType = getMimeType(audioUri);
     this.sequence += 1;
     this.socket.send(
       JSON.stringify({

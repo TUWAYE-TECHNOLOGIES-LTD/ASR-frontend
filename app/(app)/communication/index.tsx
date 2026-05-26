@@ -29,6 +29,7 @@ import { translateText } from "../../../services/translation.service";
 import { useLang } from "../../../contexts/LanguageContext";
 import { LanguageToggle } from "../../../components/LanguageToggle";
 import { saveRating } from "../../../utils/ratings";
+import { recordingsRepository } from "../../../services/recordings.repository";
 import { saveSession } from "../../../utils/therapy-sessions";
 import { cleanTranscription } from "../../../utils/text-cleanup";
 
@@ -78,6 +79,7 @@ export default function CommunicationScreen() {
   const [ttsError, setTtsError] = useState<string | null>(null);
   const [cachedAudioUri, setCachedAudioUri] = useState<string | null>(null);
   const [cachedText, setCachedText] = useState<string>("");
+  const [cachedLanguage, setCachedLanguage] = useState<"en" | "lug">("en");
 
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -167,20 +169,26 @@ export default function CommunicationScreen() {
 
   // TTS — called only when user explicitly requests audio
   const speakText = useCallback(
-    async (text: string) => {
+    async (text: string, language: "en" | "lug" = lang === "EN" ? "en" : "lug") => {
       if (!text.trim()) return;
       try {
         setTtsError(null);
         let uri: string;
+        const trimmed = text.trim();
 
-        // Reuse cached audio if same text
-        if (cachedText === text.trim() && cachedAudioUri) {
+        // Reuse cached audio only if same text AND same TTS language
+        if (
+          cachedText === trimmed &&
+          cachedLanguage === language &&
+          cachedAudioUri
+        ) {
           uri = cachedAudioUri;
         } else {
           setIsLoadingAudio(true);
-          uri = await synthesizeSpeech(text);
+          uri = await synthesizeSpeech(trimmed, language);
           setIsLoadingAudio(false);
-          setCachedText(text.trim());
+          setCachedText(trimmed);
+          setCachedLanguage(language);
           setCachedAudioUri(uri);
         }
 
@@ -270,13 +278,14 @@ export default function CommunicationScreen() {
     return () => rippleAnim.current?.stop();
   }, [isRecording]);
 
-  // Clear cache when displayText changes
+  // Clear TTS cache when message text or UI language changes
   useEffect(() => {
-    if (displayText.trim() !== cachedText) {
+    const ttsLang = lang === "EN" ? "en" : "lug";
+    if (displayText.trim() !== cachedText || ttsLang !== cachedLanguage) {
       setCachedAudioUri(null);
       setCachedText("");
     }
-  }, [displayText, cachedText]);
+  }, [displayText, cachedText, lang, cachedLanguage]);
 
   useEffect(() => {
     loadPhrases();
@@ -315,6 +324,8 @@ export default function CommunicationScreen() {
         setIsEditing(false);
         setScreenState("idle");
         sessionStartRef.current = null;
+        setCachedAudioUri(null);
+        setCachedText("");
       }
     };
 
@@ -552,29 +563,19 @@ export default function CommunicationScreen() {
         completed: true,
       });
 
-      // Save voice recording to AsyncStorage for Voice Practice page
       if (audioUri) {
-        try {
-          const existing = await AsyncStorage.getItem(VOICE_RECORDINGS_KEY);
-          const recordings = existing ? JSON.parse(existing) : [];
-
-          const newRecording: VoiceRecording = {
-            id: Date.now().toString(),
+        recordingsRepository
+          .save({
             audioUri,
-            transcription: text,
-            rating: tempRating,
-            timestamp: Date.now(),
-            date: new Date().toISOString(),
-          };
-
-          const updated = [newRecording, ...recordings];
-          await AsyncStorage.setItem(
-            VOICE_RECORDINGS_KEY,
-            JSON.stringify(updated),
-          );
-        } catch (error) {
-          console.error("Error saving voice recording:", error);
-        }
+            transcription: displayText.trim(),
+            source: "lets_talk",
+            language: lang === "LG" ? "lug" : "en",
+            durationSeconds: duration,
+            rating: tempRating > 0 ? tempRating : undefined,
+          })
+          .catch((error) => {
+            console.error("Error saving speech recording:", error);
+          });
       }
     }
     setIsEditing(false);
@@ -592,11 +593,12 @@ export default function CommunicationScreen() {
     const textForPlayback =
       translateEnabled && translatedText ? translatedText : displayText;
     if (!textForPlayback) return;
+    const ttsLanguage = lang === "EN" ? "en" : "lug";
     if (isSpeaking) {
       ttsPlayer.pause();
       setIsSpeaking(false);
     } else {
-      await speakText(textForPlayback);
+      await speakText(textForPlayback, ttsLanguage);
     }
   };
 

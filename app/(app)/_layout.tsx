@@ -3,6 +3,7 @@ import { Tabs } from "expo-router";
 import React from "react";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AuthGuard } from "../../components/auth/AuthGuard";
 import { useLang } from "../../contexts/LanguageContext";
 
 export default function AppLayout() {
@@ -13,6 +14,7 @@ export default function AppLayout() {
   const { t } = useLang();
 
   return (
+    <AuthGuard>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -89,6 +91,10 @@ export default function AppLayout() {
       <Tabs.Screen name="practice" options={{ href: null }} />
       <Tabs.Screen name="exercise" options={{ href: null }} />
       <Tabs.Screen name="exercise/index" options={{ href: null }} />
+      <Tabs.Screen name="profile" options={{ href: null }} />
+      <Tabs.Screen name="profile/index" options={{ href: null }} />
+      <Tabs.Screen name="profile/index-fixed" options={{ href: null }} />
+      <Tabs.Screen name="profile/edit-details" options={{ href: null }} />
       <Tabs.Screen name="practice/mouth" options={{ href: null }} />
       <Tabs.Screen name="practice/sound" options={{ href: null }} />
       <Tabs.Screen name="practice/word" options={{ href: null }} />
@@ -101,6 +107,7 @@ export default function AppLayout() {
       <Tabs.Screen name="therapy/session-review" options={{ href: null }} />
       <Tabs.Screen name="community/index" options={{ href: null }} />
     </Tabs>
+    </AuthGuard>
   );
 }
 

@@ -103,6 +103,26 @@ async function fetchWithTimeout(
   }
 }
 
+const SILENCE_HALLUCINATIONS = new Set([
+  ".",
+  "..",
+  "...",
+  ",",
+  "-",
+  "you",
+  "thank you",
+  "thanks",
+  "thanks for watching",
+]);
+
+function isMeaningfulTranscription(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (SILENCE_HALLUCINATIONS.has(trimmed.toLowerCase())) return false;
+  const letters = trimmed.replace(/[^a-zA-Z]/g, "");
+  return letters.length >= 2;
+}
+
 function getMimeType(uri: string): string {
   const ext = uri.split(".").pop()?.toLowerCase();
   switch (ext) {
@@ -250,11 +270,27 @@ export async function transcribeAudio(
 
     // --- Step 4: Parse response ---
     const data = await response.json();
-    console.log("✅ Transcription successful");
-    console.log("   Result preview:", data.transcription?.substring(0, 100));
+    const transcription = String(
+      data.transcription ?? data.text ?? data.result ?? "",
+    ).trim();
+
+    console.log("✅ Transcription response:", JSON.stringify(data));
+
+    if (!isMeaningfulTranscription(transcription)) {
+      const detail =
+        data.detail ??
+        data.message ??
+        `No clear speech detected (model returned "${transcription || "(empty)"}"). ` +
+          "Speak for at least 2 seconds, closer to the microphone, then try again.";
+      throw new Error(
+        typeof detail === "string" ? detail : JSON.stringify(detail),
+      );
+    }
+
+    console.log("   Result:", transcription.substring(0, 100));
     console.log("=== transcribeAudio SUCCESS ===\n");
 
-    return { transcription: data.transcription ?? data.result ?? "" };
+    return { transcription };
   } catch (err: any) {
     console.error("❌ transcribeAudio error on attempt", retryCount + 1);
     console.error("  Error name:", err?.name);

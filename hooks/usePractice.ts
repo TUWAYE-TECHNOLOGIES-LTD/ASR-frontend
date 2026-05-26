@@ -8,7 +8,9 @@ import {
 } from "../services/scoring.service";
 import { useLang } from "../contexts/LanguageContext";
 import { useAudioRecorder } from "./useAudioRecorder";
-import { saveSession } from "../utils/sessions";
+import { recordingsRepository } from "../services/recordings.repository";
+import { sessionsRepository } from "../services/sessions.repository";
+import type { RecordingSource } from "../types/recordings.types";
 
 const CONTENT = {
   EN: {
@@ -154,12 +156,18 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
     if (!audioUri || !current) return;
     setIsScoring(true);
     setScoreError(null);
+    const recordingSource: RecordingSource =
+      contentType === "sounds"
+        ? "practice_sound"
+        : contentType === "words"
+          ? "practice_word"
+          : "practice_sentence";
+
     scoreAttempt(audioUri, current.text, lang)
       .then((result) => {
         const scored = { ...result, weak_sounds: result.weak_sounds ?? [] };
         setScore(scored);
-        // Save to sessions for therapy dashboard
-        saveSession({
+        sessionsRepository.save({
           type: contentType,
           reference: current.text,
           transcription: scored.transcription,
@@ -168,6 +176,21 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
           overall: scored.overall,
           weak_sounds: scored.weak_sounds,
         }).catch(() => {});
+        recordingsRepository
+          .save({
+            audioUri,
+            transcription: scored.transcription,
+            referenceText: current.text,
+            source: recordingSource,
+            language: lang === "LG" ? "lug" : "en",
+            pronunciation: scored.pronunciation,
+            fluency: scored.fluency,
+            overallLabel: scored.overall,
+            weakSounds: scored.weak_sounds,
+          })
+          .catch((err) =>
+            console.warn("Failed to archive practice recording:", err),
+          );
       })
       .catch((e) => {
         setScoreError(e?.message ?? "Scoring failed. Please try again.");

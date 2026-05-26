@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -13,12 +14,35 @@ import {
   Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { DEV_AUTH_BYPASS, IS_SUPABASE_CONFIGURED } from "../../constants/config";
 import { useLang } from "../../contexts/LanguageContext";
-
+import { useAuth } from "../../hooks/useAuth";
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const { login, isLoading, error, isAuthenticated } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace("/(app)/home" as any);
+    }
+  }, [isAuthenticated, router]);
+
+  const handleLogin = async () => {
+    try {
+      await login(email, password);
+      router.replace("/(app)/home" as any);
+    } catch {
+      // error surfaced via hook
+    }
+  };
+
+  const showConfigHint = DEV_AUTH_BYPASS && !email && !password;
+  const showConfigError =
+    !IS_SUPABASE_CONFIGURED && !DEV_AUTH_BYPASS;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -42,6 +66,12 @@ export default function LoginScreen() {
 
           <Text style={styles.tagline}>{t("login_tagline")}</Text>
 
+          {showConfigHint ? (
+            <Text style={styles.devHint}>
+              Dev mode: enter any email/password, or configure Supabase in .env
+            </Text>
+          ) : null}
+
           <View style={styles.form}>
             <Text style={styles.label}>{t("login_email_label")}</Text>
             <View style={styles.inputWrapper}>
@@ -54,6 +84,11 @@ export default function LoginScreen() {
                 placeholder={t("login_email_placeholder")}
                 style={styles.input}
                 placeholderTextColor="#94A3B8"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                textContentType="emailAddress"
               />
             </View>
 
@@ -69,6 +104,9 @@ export default function LoginScreen() {
                 secureTextEntry={!showPassword}
                 style={styles.input}
                 placeholderTextColor="#94A3B8"
+                value={password}
+                onChangeText={setPassword}
+                textContentType="password"
               />
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
                 <MaterialCommunityIcons
@@ -79,15 +117,18 @@ export default function LoginScreen() {
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity>
-              <Text style={styles.forgotText}>{t("login_forgot")}</Text>
-            </TouchableOpacity>
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
             <TouchableOpacity
-              style={styles.loginBtn}
-              onPress={() => router.replace("/(app)/home" as any)}
+              style={[styles.loginBtn, isLoading && styles.btnDisabled]}
+              onPress={handleLogin}
+              disabled={isLoading}
             >
-              <Text style={styles.loginBtnText}>{t("login_btn")}</Text>
+              {isLoading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.loginBtnText}>{t("login_btn")}</Text>
+              )}
             </TouchableOpacity>
 
             <View style={styles.divider}>
@@ -152,6 +193,21 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontSize: 16,
   },
+  devHint: {
+    marginTop: 12,
+    textAlign: "center",
+    color: "#94A3B8",
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  configError: {
+    marginTop: 12,
+    textAlign: "center",
+    color: "#DC2626",
+    fontSize: 13,
+    lineHeight: 20,
+    paddingHorizontal: 8,
+  },
   form: { width: "100%", marginTop: 20 },
   label: {
     fontSize: 14,
@@ -172,6 +228,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   input: { flex: 1, color: "#1E293B", fontSize: 16 },
+  errorText: {
+    color: "#DC2626",
+    marginTop: 12,
+    fontSize: 14,
+    textAlign: "center",
+  },
   forgotText: {
     color: "#29B6F6",
     textAlign: "right",
@@ -187,6 +249,7 @@ const styles = StyleSheet.create({
     marginTop: 30,
     elevation: 2,
   },
+  btnDisabled: { opacity: 0.7 },
   loginBtnText: { color: "white", fontSize: 18, fontWeight: "bold" },
   divider: { flexDirection: "row", alignItems: "center", marginVertical: 25 },
   line: { flex: 1, height: 1.5, backgroundColor: "#E2E8F0" },
