@@ -13,7 +13,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import PaymentModal from "../../components/payment/PaymentModal";
 import { useLang } from "../../contexts/LanguageContext";
+import { usePayment } from "../../hooks/usePayment";
 import { getProfile, saveProfile, UserProfile } from "../../utils/profile";
 
 export default function SettingsScreen() {
