@@ -2,19 +2,19 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
-  Image,
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useWindowDimensions,
-  View,
+    Image,
+    Platform,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    useWindowDimensions,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import WelcomeRobot from "../../assets/images/welcome.png";
-import { languageStore } from "../../store/language.store";
 import { useLang } from "../../contexts/LanguageContext";
+import { languageStore } from "../../store/language.store";
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -22,6 +22,15 @@ export default function WelcomeScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const [language, setLanguageState] = useState<"en" | "lug">("en");
   const heroMaxHeight = Math.min(270, Math.round(windowHeight * 0.32));
+
+  const handleGetStarted = async () => {
+    const done = await AsyncStorage.getItem("onboarding_complete");
+    if (done === "true") {
+      router.push("/(auth)/login");
+    } else {
+      router.push("/(onboarding)/name" as any);
+    }
+  };
 
   useEffect(() => {
     // Subscribe to store changes
@@ -133,7 +142,7 @@ export default function WelcomeScreen() {
           </View>
           <TouchableOpacity
             style={styles.getStartedBtn}
-            onPress={() => router.push("/(auth)/login")}
+            onPress={handleGetStarted}
             activeOpacity={0.8}
           >
             <Text style={styles.btnText}>{t("welcome_get_started")}</Text>
