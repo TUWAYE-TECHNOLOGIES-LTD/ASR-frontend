@@ -3,14 +3,15 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  Alert,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Switch,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import PaymentModal from "../../components/payment/PaymentModal";
@@ -26,7 +27,7 @@ export default function SettingsScreen() {
   const [voiceOutput, setVoiceOutput] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
-  const { isPremium, premiumDetails } = usePayment();
+  const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
 
   useEffect(() => {
     getProfile().then(setProfile);
@@ -102,14 +103,18 @@ export default function SettingsScreen() {
 
         {/* Premium Section */}
         <SectionHeader title="Premium Access" icon="crown-outline" color="#F59E0B" />
-        {isPremium ? (
+        {!isHydrated ? (
+          <View style={styles.premiumCard}>
+            <ActivityIndicator color="#F59E0B" />
+          </View>
+        ) : isPremium ? (
           <View style={styles.premiumActiveCard}>
             <View style={styles.premiumActiveLeft}>
               <MaterialCommunityIcons name="crown" size={28} color="#F59E0B" />
               <View style={{ marginLeft: 14 }}>
                 <Text style={styles.premiumActiveTitle}>Premium Active</Text>
                 <Text style={styles.premiumActiveSub}>
-                  Paid via {premiumDetails?.provider === "mtn" ? "MTN Mobile Money" : "Airtel Money"}
+                  {planType === 'organisation' ? 'Organisation Plan' : 'Individual Plan'} · Paid via {premiumDetails?.provider === "mtn" ? "MTN Mobile Money" : "Airtel Money"}
                 </Text>
                 {premiumDetails?.unlockedAt && (
                   <Text style={styles.premiumActiveSub}>
@@ -148,7 +153,7 @@ export default function SettingsScreen() {
               onPress={() => setPaymentModalVisible(true)}
             >
               <MaterialCommunityIcons name="lock-open-outline" size={18} color="white" />
-              <Text style={styles.premiumBtnText}>Unlock Premium — UGX 5,000</Text>
+              <Text style={styles.premiumBtnText}>Unlock Premium</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -319,7 +324,6 @@ export default function SettingsScreen() {
       <PaymentModal
         visible={paymentModalVisible}
         onClose={() => setPaymentModalVisible(false)}
-        amount={5000}
         onSuccess={() => setPaymentModalVisible(false)}
       />
     </SafeAreaView>
