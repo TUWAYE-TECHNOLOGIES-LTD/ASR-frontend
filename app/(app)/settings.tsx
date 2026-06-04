@@ -1,19 +1,22 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Alert,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Switch,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import PaymentModal from "../../components/payment/PaymentModal";
 import { useLang } from "../../contexts/LanguageContext";
+import { usePayment } from "../../hooks/usePayment";
 import { getProfile, saveProfile, UserProfile } from "../../utils/profile";
 
 export default function SettingsScreen() {
@@ -23,6 +26,8 @@ export default function SettingsScreen() {
   const [highContrast, setHighContrast] = useState(false);
   const [voiceOutput, setVoiceOutput] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [paymentModalVisible, setPaymentModalVisible] = useState(false);
+  const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
 
   useEffect(() => {
     getProfile().then(setProfile);
@@ -65,11 +70,11 @@ export default function SettingsScreen() {
   const avatarSource = profile?.profileImage
     ? { uri: profile.profileImage }
     : {
-        uri:
-          "https://ui-avatars.com/api/?name=" +
-          encodeURIComponent(profile?.name || "User") +
-          "&background=29B6F6&color=fff&size=150",
-      };
+      uri:
+        "https://ui-avatars.com/api/?name=" +
+        encodeURIComponent(profile?.name || "User") +
+        "&background=29B6F6&color=fff&size=150",
+    };
 
   if (!profile) return null;
 
@@ -95,6 +100,63 @@ export default function SettingsScreen() {
           <Text style={styles.userName}>{profile.name || "Your Name"}</Text>
           <Text style={styles.patientId}>Patient ID: {profile.patientId}</Text>
         </View>
+
+        {/* Premium Section */}
+        <SectionHeader title="Premium Access" icon="crown-outline" color="#F59E0B" />
+        {!isHydrated ? (
+          <View style={styles.premiumCard}>
+            <ActivityIndicator color="#F59E0B" />
+          </View>
+        ) : isPremium ? (
+          <View style={styles.premiumActiveCard}>
+            <View style={styles.premiumActiveLeft}>
+              <MaterialCommunityIcons name="crown" size={28} color="#F59E0B" />
+              <View style={{ marginLeft: 14 }}>
+                <Text style={styles.premiumActiveTitle}>Premium Active</Text>
+                <Text style={styles.premiumActiveSub}>
+                  {planType === 'organisation' ? 'Organisation Plan' : 'Individual Plan'} · Paid via {premiumDetails?.provider === "mtn" ? "MTN Mobile Money" : "Airtel Money"}
+                </Text>
+                {premiumDetails?.unlockedAt && (
+                  <Text style={styles.premiumActiveSub}>
+                    Since {new Date(premiumDetails.unlockedAt).toLocaleDateString()}
+                  </Text>
+                )}
+              </View>
+            </View>
+            <View style={styles.premiumBadge}>
+              <Text style={styles.premiumBadgeText}>ACTIVE</Text>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.premiumCard}>
+            <View style={styles.premiumCardTop}>
+              <MaterialCommunityIcons name="crown-outline" size={28} color="#F59E0B" />
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Text style={styles.premiumCardTitle}>Unlock Full Access</Text>
+                <Text style={styles.premiumCardSub}>
+                  Get unlimited practice sessions, detailed feedback, and more.
+                </Text>
+              </View>
+            </View>
+            <View style={styles.premiumProvidersRow}>
+              <View style={styles.providerPill}>
+                <MaterialCommunityIcons name="cellphone" size={14} color="#FFC107" />
+                <Text style={styles.providerPillText}>MTN MoMo</Text>
+              </View>
+              <View style={styles.providerPill}>
+                <MaterialCommunityIcons name="cellphone-wireless" size={14} color="#E53935" />
+                <Text style={styles.providerPillText}>Airtel Money</Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={styles.premiumBtn}
+              onPress={() => setPaymentModalVisible(true)}
+            >
+              <MaterialCommunityIcons name="lock-open-outline" size={18} color="white" />
+              <Text style={styles.premiumBtnText}>Unlock Premium</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         <SectionHeader title={t("settings_personal")} icon="account-outline" />
         <View style={styles.detailsCard}>
@@ -258,6 +320,12 @@ export default function SettingsScreen() {
           <Text style={styles.logoutText}>{t("settings_signout")}</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <PaymentModal
+        visible={paymentModalVisible}
+        onClose={() => setPaymentModalVisible(false)}
+        onSuccess={() => setPaymentModalVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -455,4 +523,60 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   logoutText: { color: "#EF4444", fontSize: 16, fontWeight: "700" },
+
+  // ── Premium styles ──────────────────────────────────────────
+  premiumCard: {
+    backgroundColor: "white",
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: "#FEF3C7",
+    padding: 18,
+    gap: 14,
+  },
+  premiumCardTop: { flexDirection: "row", alignItems: "flex-start" },
+  premiumCardTitle: { fontSize: 16, fontWeight: "800", color: "#1E293B" },
+  premiumCardSub: { fontSize: 12, color: "#94A3B8", marginTop: 3, lineHeight: 18 },
+  premiumProvidersRow: { flexDirection: "row", gap: 10 },
+  providerPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  providerPillText: { fontSize: 12, fontWeight: "700", color: "#475569" },
+  premiumBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#F59E0B",
+    borderRadius: 14,
+    paddingVertical: 14,
+  },
+  premiumBtnText: { color: "white", fontSize: 15, fontWeight: "800" },
+  premiumActiveCard: {
+    backgroundColor: "#FFFBEB",
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: "#FDE68A",
+    padding: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  premiumActiveLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
+  premiumActiveTitle: { fontSize: 16, fontWeight: "800", color: "#92400E" },
+  premiumActiveSub: { fontSize: 12, color: "#B45309", marginTop: 2 },
+  premiumBadge: {
+    backgroundColor: "#F59E0B",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  premiumBadgeText: { fontSize: 10, fontWeight: "800", color: "white", letterSpacing: 0.5 },
 });

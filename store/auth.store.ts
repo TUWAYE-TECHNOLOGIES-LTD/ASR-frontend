@@ -1,9 +1,29 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { AuthUser } from "../types/auth.types";
 
 const AUTH_STORAGE_KEY = "tuwaye_auth_v1";
+
+// Safe storage that works on both native and web/SSR
+const safeStorage =
+  Platform.OS === "web"
+    ? {
+      getItem: async (key: string) => {
+        if (typeof window === "undefined") return null;
+        return window.localStorage.getItem(key);
+      },
+      setItem: async (key: string, value: string) => {
+        if (typeof window === "undefined") return;
+        window.localStorage.setItem(key, value);
+      },
+      removeItem: async (key: string) => {
+        if (typeof window === "undefined") return;
+        window.localStorage.removeItem(key);
+      },
+    }
+    : AsyncStorage;
 
 type AuthState = {
   user: AuthUser | null;
@@ -27,7 +47,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: AUTH_STORAGE_KEY,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => safeStorage),
       partialize: (state) => ({
         user: state.user,
         isAuthenticated: state.isAuthenticated,
