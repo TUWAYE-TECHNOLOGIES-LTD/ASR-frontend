@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import PaymentModal from "../../components/payment/PaymentModal";
 import { useLang } from "../../contexts/LanguageContext";
 import { usePayment } from "../../hooks/usePayment";
+import { usePaymentStore } from "../../store/payment.store";
 import { getProfile, saveProfile, UserProfile } from "../../utils/profile";
 
 export default function SettingsScreen() {
@@ -28,6 +29,7 @@ export default function SettingsScreen() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
+  const revokePayment = usePaymentStore((s) => s.revoke);
 
   // Reload profile every time screen comes into focus (after edit-details returns)
   useFocusEffect(
@@ -126,8 +128,18 @@ export default function SettingsScreen() {
                 )}
               </View>
             </View>
-            <View style={styles.premiumBadge}>
-              <Text style={styles.premiumBadgeText}>ACTIVE</Text>
+            <View style={{ alignItems: "flex-end", gap: 8 }}>
+              <View style={styles.premiumBadge}>
+                <Text style={styles.premiumBadgeText}>ACTIVE</Text>
+              </View>
+              <TouchableOpacity onPress={() => {
+                Alert.alert("Reset Premium", "Clear premium status for testing?", [
+                  { text: "Cancel" },
+                  { text: "Reset", style: "destructive", onPress: () => revokePayment() }
+                ]);
+              }}>
+                <Text style={{ fontSize: 11, color: "#94A3B8" }}>Reset (dev)</Text>
+              </TouchableOpacity>
             </View>
           </View>
         ) : (
