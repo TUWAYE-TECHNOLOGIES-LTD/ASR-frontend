@@ -80,7 +80,15 @@ export function useAudioRecorder() {
     return null;
   };
 
-  const stopRecording = async (): Promise<string | null> => {
+  type StopRecordingOptions = {
+    /** Keep mic session active — used when rotating realtime chunks */
+    preserveRecordingSession?: boolean;
+  };
+
+  const stopRecording = async (
+    options?: StopRecordingOptions,
+  ): Promise<string | null> => {
+    const preserveRecordingSession = options?.preserveRecordingSession ?? false;
     if (stopInProgressRef.current && stopPromiseRef.current) {
       return stopPromiseRef.current;
     }
@@ -100,11 +108,12 @@ export function useAudioRecorder() {
           audioUriRef.current = uri;
           setAudioUri(uri);
         }
-        // Reset audio mode so playback goes through speaker, not earpiece
-        await setAudioModeAsync({
-          allowsRecording: false,
-          playsInSilentMode: true,
-        });
+        if (!preserveRecordingSession) {
+          await setAudioModeAsync({
+            allowsRecording: false,
+            playsInSilentMode: true,
+          });
+        }
         return uri ?? audioUriRef.current ?? null;
       } catch (error) {
         const uri =
@@ -117,10 +126,12 @@ export function useAudioRecorder() {
 
         if (stopRace) {
           console.warn("Recorder stop raced with chunk rotation", error);
-          await setAudioModeAsync({
-            allowsRecording: false,
-            playsInSilentMode: true,
-          });
+          if (!preserveRecordingSession) {
+            await setAudioModeAsync({
+              allowsRecording: false,
+              playsInSilentMode: true,
+            });
+          }
           if (uri) setAudioUri(uri);
           return uri;
         }

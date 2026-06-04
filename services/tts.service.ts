@@ -3,21 +3,31 @@ import { EncodingType } from "expo-file-system/legacy";
 import { languageStore } from "../store/language.store";
 import { TTS_BASE_URL } from "../constants/config";
 
-const TIMEOUT_MS = 300_000; // 5 minutes — covers cold start + model download
+const TIMEOUT_MS = 600_000; // 10 minutes — SALT cold start + first-time HF downloads
 
 /**
  * Calls the Luganda TTS API and returns a local file URI for playback.
  * Writing to a temp file is required for Android — data URIs don't play reliably.
  */
-export async function synthesizeSpeech(text: string): Promise<string> {
-  const language = languageStore.getState().language;
+export async function synthesizeSpeech(
+  text: string,
+  language?: "en" | "lug",
+): Promise<string> {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed === "." || trimmed.replace(/[^a-zA-Z]/g, "").length < 2) {
+    throw new Error(
+      "Nothing to speak. Add or record a message with at least a few letters first.",
+    );
+  }
+
+  const lang = language ?? languageStore.getState().language;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    // Construct GET URL with query parameters
-    const encodedText = encodeURIComponent(text);
-    const url = `${TTS_BASE_URL}?text=${encodedText}&language=${language}`;
+    const encodedText = encodeURIComponent(trimmed);
+    const url = `${TTS_BASE_URL}?text=${encodedText}&language=${lang}`;
+    console.log(`[TTS] language=${lang} text=${trimmed.slice(0, 80)}`);
 
     const response = await fetch(url, {
       method: "GET",
@@ -77,9 +87,8 @@ export async function synthesizeSpeech(text: string): Promise<string> {
     clearTimeout(timer);
   }
 }
-// TTS service — calls the Modal MMS-TTS endpoint (bundled in whisper_endpoint.py).
-// Supports "en" (Ugandan English, facebook/mms-tts-eng)
-//         "lug" (Luganda, facebook/mms-tts-lug)
+// TTS service — calls Modal Spark-TTS-SALT (Sunbird SALT voices).
+// Supports "en" (Ugandan English) and "lug" (Luganda).
 
 export const ttsService = {
   /**

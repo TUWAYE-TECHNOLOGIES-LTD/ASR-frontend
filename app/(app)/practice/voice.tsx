@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useAudioPlayer } from "expo-audio";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -19,24 +18,15 @@ import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
+import { recordingsRepository } from "../../../services/recordings.repository";
+import type { SpeechRecording } from "../../../types/recordings.types";
 import { saveSession } from "../../../utils/therapy-sessions";
-
-const VOICE_RECORDINGS_KEY = "voice_recordings";
-
-interface VoiceRecording {
-  id: string;
-  audioUri: string;
-  transcription: string;
-  rating: number;
-  timestamp: number;
-  date: string;
-}
 
 export default function VoiceRecordingScreen() {
   const router = useRouter();
   const { t } = useLang();
 
-  const [recordings, setRecordings] = useState<VoiceRecording[]>([]);
+  const [recordings, setRecordings] = useState<SpeechRecording[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [sessionStartTime] = useState(Date.now());
@@ -54,13 +44,11 @@ export default function VoiceRecordingScreen() {
   const loadRecordings = useCallback(async () => {
     try {
       setIsLoading(true);
-      const data = await AsyncStorage.getItem(VOICE_RECORDINGS_KEY);
-      if (data) {
-        const parsed = JSON.parse(data) as VoiceRecording[];
-        setRecordings(parsed);
-      } else {
-        setRecordings([]);
-      }
+      const all = await recordingsRepository.list();
+      const voiceList = all.filter(
+        (r) => r.source === "lets_talk" || r.source === "practice_voice",
+      );
+      setRecordings(voiceList);
     } catch (error) {
       console.error("Error loading recordings:", error);
       Alert.alert("Error", "Failed to load recordings");
@@ -78,7 +66,7 @@ export default function VoiceRecordingScreen() {
   }, [currentPlayer.playing, playingId]);
 
   const playRecording = useCallback(
-    (recording: VoiceRecording) => {
+    (recording: SpeechRecording) => {
       try {
         if (playingId === recording.id) {
           // Stop playback
@@ -88,7 +76,7 @@ export default function VoiceRecordingScreen() {
         }
 
         // Replace with new audio and play
-        currentPlayer.replace({ uri: recording.audioUri });
+        currentPlayer.replace({ uri: recording.localAudioUri });
         currentPlayer.play();
         setPlayingId(recording.id);
       } catch (error) {
@@ -111,12 +99,8 @@ export default function VoiceRecordingScreen() {
             text: "Delete",
             onPress: async () => {
               try {
-                const updated = recordings.filter((r) => r.id !== id);
-                setRecordings(updated);
-                await AsyncStorage.setItem(
-                  VOICE_RECORDINGS_KEY,
-                  JSON.stringify(updated),
-                );
+                await recordingsRepository.delete(id);
+                await loadRecordings();
               } catch (error) {
                 Alert.alert("Error", "Failed to delete recording");
               }
@@ -142,7 +126,8 @@ export default function VoiceRecordingScreen() {
       };
     }
 
-    const ratings = recordings.map((r) => r.rating);
+    const rated = recordings.filter((r) => (r.rating ?? 0) > 0);
+    const ratings = rated.map((r) => r.rating as number);
     const total = ratings.length;
     const sum = ratings.reduce((a, b) => a + b, 0);
     const average = sum / total;
@@ -406,14 +391,14 @@ export default function VoiceRecordingScreen() {
                         styles.recordingIconBox,
                         {
                           backgroundColor:
-                            getRatingColor(recording.rating) + "20",
+                            getRatingColor(recording.rating ?? 0) + "20",
                         },
                       ]}
                     >
                       <Ionicons
                         name="mic"
                         size={24}
-                        color={getRatingColor(recording.rating)}
+                        color={getRatingColor(recording.rating ?? 0)}
                       />
                     </View>
 
@@ -424,7 +409,9 @@ export default function VoiceRecordingScreen() {
                       >
                         "{recording.transcription}"
                       </Text>
-                      <Text style={styles.recordingDate}>{recording.date}</Text>
+                      <Text style={styles.recordingDate}>
+                        {new Date(recording.createdAt).toLocaleString()}
+                      </Text>
 
                       {/* Rating Stars */}
                       <View style={styles.recordingRatingStars}>
@@ -432,11 +419,15 @@ export default function VoiceRecordingScreen() {
                           <Ionicons
                             key={star}
                             name={
-                              recording.rating >= star ? "star" : "star-outline"
+                              (recording.rating ?? 0) >= star
+                                ? "star"
+                                : "star-outline"
                             }
                             size={14}
                             color={
-                              recording.rating >= star ? "#F59E0B" : "#D1D5DB"
+                              (recording.rating ?? 0) >= star
+                                ? "#F59E0B"
+                                : "#D1D5DB"
                             }
                           />
                         ))}

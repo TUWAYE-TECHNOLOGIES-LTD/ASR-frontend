@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -8,20 +10,60 @@ import {
   View,
 } from "react-native";
 import { Circle, Svg } from "react-native-svg";
+import { sessionsRepository } from "../../../services/sessions.repository";
+import type { PracticeSession } from "../../../utils/sessions";
+import { cleanTranscription } from "../../../utils/text-cleanup";
+
+function feedbackMessage(overall: string, pronunciation: number): string {
+  if (pronunciation >= 80) return "Excellent! Keep up the great work.";
+  if (pronunciation >= 70) return "Good progress — a little more practice will help.";
+  if (pronunciation >= 50) return "Keep practicing — you're getting closer.";
+  return overall || "Try again when you're ready.";
+}
 
 export default function FeedbackScreen() {
   const router = useRouter();
-  const score = 85;
-  const fluencyProgress = 0.75;
+  const [session, setSession] = useState<PracticeSession | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setLoading(true);
+      sessionsRepository
+        .getLatest()
+        .then((latest) => {
+          if (active) setSession(latest);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const score = session?.pronunciation ?? 0;
+  const fluency = session?.fluency ?? 0;
+  const fluencyProgress = fluency / 100;
+  const weakSounds = session?.weak_sounds ?? [];
 
   const radius = 70;
   const strokeWidth = 12;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (score / 100) * circumference;
 
+  if (loading) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ActivityIndicator size="large" color="#00A8E8" />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.push("/(app)/practice" as any)}
@@ -34,87 +76,105 @@ export default function FeedbackScreen() {
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Pronunciation Score Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Pronunciation Score</Text>
-          <View style={styles.circleContainer}>
-            <Svg width={160} height={160}>
-              <Circle
-                cx={80}
-                cy={80}
-                r={radius}
-                stroke="#E0E0E0"
-                strokeWidth={strokeWidth}
-                fill="none"
-              />
-              <Circle
-                cx={80}
-                cy={80}
-                r={radius}
-                stroke="#00A8E8"
-                strokeWidth={strokeWidth}
-                fill="none"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                strokeLinecap="round"
-                rotation="-90"
-                origin="80, 80"
-              />
-            </Svg>
-            <View style={styles.scoreTextContainer}>
-              <Text style={styles.scoreText}>{score}%</Text>
-            </View>
+        {!session ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>No practice session yet</Text>
+            <Text style={styles.feedbackText}>
+              Complete a sound, word, or sentence exercise to see your scores
+              here.
+            </Text>
+            <TouchableOpacity
+              style={styles.linkBtn}
+              onPress={() => router.push("/(app)/exercise" as any)}
+            >
+              <Text style={styles.linkBtnText}>Go to exercises</Text>
+            </TouchableOpacity>
           </View>
-          <Text style={styles.feedbackText}>
-            Excellent! Keep up the great work.
-          </Text>
-        </View>
-
-        {/* Fluency Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Fluency</Text>
-          <View style={styles.progressBarContainer}>
-            <View
-              style={[
-                styles.progressBarFill,
-                { width: `${fluencyProgress * 100}%` },
-              ]}
-            />
-          </View>
-          <Text style={styles.fluencyText}>
-            Smooth and steady speaking rhythm.
-          </Text>
-        </View>
-
-        {/* Weak Sounds Detected Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Weak Sounds Detected</Text>
-          <View style={styles.soundsContainer}>
-            <View style={styles.soundRow}>
-              {["R", "S", "Th"].map((s) => (
-                <View key={s} style={styles.soundBadge}>
-                  <Ionicons
-                    name="volume-medium-outline"
-                    size={16}
-                    color="#666"
+        ) : (
+          <>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Pronunciation Score</Text>
+              <View style={styles.circleContainer}>
+                <Svg width={160} height={160}>
+                  <Circle
+                    cx={80}
+                    cy={80}
+                    r={radius}
+                    stroke="#E0E0E0"
+                    strokeWidth={strokeWidth}
+                    fill="none"
                   />
-                  <Text style={styles.soundText}>{s}</Text>
+                  <Circle
+                    cx={80}
+                    cy={80}
+                    r={radius}
+                    stroke="#00A8E8"
+                    strokeWidth={strokeWidth}
+                    fill="none"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={strokeDashoffset}
+                    strokeLinecap="round"
+                    rotation="-90"
+                    origin="80, 80"
+                  />
+                </Svg>
+                <View style={styles.scoreTextContainer}>
+                  <Text style={styles.scoreText}>{score}%</Text>
                 </View>
-              ))}
-            </View>
-            <View style={styles.soundRow}>
-              <View style={styles.soundBadge}>
-                <Ionicons name="volume-medium-outline" size={16} color="#666" />
-                <Text style={styles.soundText}>L</Text>
               </View>
+              <Text style={styles.feedbackText}>
+                {feedbackMessage(session.overall, score)}
+              </Text>
+              <Text style={styles.referenceText}>
+                Target: "{session.reference}"
+              </Text>
+              <Text style={styles.referenceText}>
+                You said: "{cleanTranscription(session.transcription)}"
+              </Text>
             </View>
-          </View>
-        </View>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Fluency</Text>
+              <View style={styles.progressBarContainer}>
+                <View
+                  style={[
+                    styles.progressBarFill,
+                    { width: `${fluencyProgress * 100}%` },
+                  ]}
+                />
+              </View>
+              <Text style={styles.fluencyText}>{fluency}% — {session.overall}</Text>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Weak Sounds Detected</Text>
+              {weakSounds.length === 0 ? (
+                <Text style={styles.feedbackText}>
+                  No weak sounds flagged — nice work!
+                </Text>
+              ) : (
+                <View style={styles.soundsContainer}>
+                  <View style={styles.soundRow}>
+                    {weakSounds.map((sound) => (
+                      <View key={sound} style={styles.soundBadge}>
+                        <Ionicons
+                          name="volume-medium-outline"
+                          size={16}
+                          color="#666"
+                        />
+                        <Text style={styles.soundText}>{sound}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
+          </>
+        )}
 
         <View style={{ height: 120 }} />
       </ScrollView>
 
-      {/* Finish Button */}
       <View style={styles.footer}>
         <TouchableOpacity
           style={styles.finishButton}
@@ -126,7 +186,6 @@ export default function FeedbackScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Floating Call Button */}
       <TouchableOpacity
         style={styles.floatingButton}
         onPress={() => router.push("/(app)/therapy/guardian" as any)}
@@ -142,6 +201,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#F5F9FC",
+  },
+  centered: {
+    justifyContent: "center",
+    alignItems: "center",
   },
   header: {
     flexDirection: "row",
@@ -211,6 +274,21 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 8,
   },
+  referenceText: {
+    fontSize: 13,
+    color: "#94A3B8",
+    textAlign: "center",
+    marginTop: 6,
+  },
+  linkBtn: {
+    marginTop: 16,
+    alignSelf: "center",
+    backgroundColor: "#00A8E8",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  linkBtnText: { color: "#fff", fontWeight: "700" },
   progressBarContainer: {
     height: 12,
     backgroundColor: "#E8F5E9",
@@ -232,6 +310,7 @@ const styles = StyleSheet.create({
   },
   soundRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12,
     justifyContent: "center",
   },

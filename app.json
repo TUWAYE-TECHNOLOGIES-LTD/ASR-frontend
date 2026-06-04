@@ -3,7 +3,7 @@
     "name": "Tuwaye AI",
     "slug": "asr-frontend",
     "owner": "asiima",
-    "version": "2.0.4",
+    "version": "2.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/tuwayelogo.png",
     "scheme": "asrfrontend",
@@ -16,7 +16,7 @@
       }
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/tuwayelogo.png",
@@ -35,7 +35,7 @@
       "networkSecurityConfig": "network_security_config"
     },
     "web": {
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

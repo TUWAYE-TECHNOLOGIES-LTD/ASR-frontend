@@ -83,12 +83,12 @@ Separating concerns: recording logic stays in `useAudioRecorder`, network/state 
 - Parses the JSON response and normalises both `{ text }` and `{ transcription }` shapes into `{ transcription }`
 - Throws a descriptive error if the request fails
 
-**Modal endpoint:**
+**Modal endpoint** (see `constants/config.ts` for current URLs):
 ```
-POST https://acram123-arch--custom-whisper-asr-whispertranscriber-transcribe.modal.run/
+POST {API_BASE_URL}
 Fields:
   wav       — the .wav audio file
-  language  — "en"
+  language  — "en" | "lug"
 ```
 
 **Why no `Content-Type` header?**  
@@ -137,8 +137,42 @@ No additional packages needed — `fetch` is built into React Native.
 
 ## Things to Know / Gotchas
 
-- **No `.env` file needed** for the Modal URL — it is hardcoded in `asr.service.ts` since it is a public endpoint. If the URL changes, update `MODAL_ASR_URL` in that file.
+- **Modal URLs** live in `constants/config.ts` (`API_BASE_URL`, `TTS_BASE_URL`, etc.). Redeploying `whisper_endpoint.py` may change URLs — update config after deploy.
 - **Internet required** — the Modal endpoint is a cloud service. The app must have network access to transcribe.
 - **First request may be slow** — Modal cold-starts the container if it hasn't been used recently. Subsequent requests are fast.
 - **Audio format matters** — the recorder is configured specifically for WAV. Do not change it to m4a/aac without also updating `asr.service.ts`.
 - **`getScore` in `asr.service.ts`** still points to the local backend (`api.baseURL`). This is for a future feature and is not used by the Let's Talk screen.
+
+---
+
+## ASR models (Modal)
+
+| App language | Hugging Face model | Backend |
+|---|---|---|
+| `en` | `cdli/whisper-large-v3_finetuned_ugandan_english_nonstandard_speech_v1.0` | transformers |
+| `lug` | `Acram-Kagimu/nonstandard-lug-v1` | transformers (auto-detect; Luganda fine-tune) |
+
+Requires a Hugging Face token with access to the model (`HF_TOKEN` in Modal secret `huggingface-secret`).
+
+---
+
+## Text-to-Speech (Spark-TTS-SALT)
+
+Play Audio and practice examples use **Sunbird Spark-TTS-SALT** (not Facebook MMS-TTS).
+
+| App language | SALT speaker ID | Voice |
+|---|---|---|
+| `en` | 244 | Ugandan English |
+| `lug` | 248 | Luganda (female) |
+
+**Endpoint:** `GET {TTS_BASE_URL}?text=...&language=en|lug` → WAV (16 kHz)
+
+**Files:** `services/tts.service.ts`, `constants/config.ts`, Modal class `TTS` in `whisper_endpoint.py`
+
+**Deploy:** from repo root, `modal deploy whisper_endpoint.py`
+
+**First request after deploy** can take several minutes (downloads `Sunbird/spark-tts-salt` + BiCodec weights to the Modal volume). Later requests are much faster.
+
+**Hugging Face:** Accept the license for [Sunbird/spark-tts-salt](https://huggingface.co/Sunbird/spark-tts-salt) and ensure Modal secret `huggingface-secret` includes `HF_TOKEN`.
+
+**Override English speaker:** set env `SALT_TTS_SPEAKER_EN` on the Modal `TTS` class if needed.

@@ -1,18 +1,62 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { IS_SUPABASE_CONFIGURED, DEV_AUTH_BYPASS } from "../../constants/config";
 import { useLang } from "../../contexts/LanguageContext";
+import { useAuth } from "../../hooks/useAuth";
 
 export default function SignupScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const { signUp, isLoading, error, isAuthenticated } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [guardianName, setGuardianName] = useState("");
+  const [guardianPhone, setGuardianPhone] = useState("");
+  const [guardianRelationship, setGuardianRelationship] = useState("");
+  const [password, setPassword] = useState("");
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace("/(app)/home" as any);
+    }
+  }, [isAuthenticated, router]);
+
+  const handleSignup = async () => {
+    try {
+      const user = await signUp({
+        email,
+        password,
+        fullName,
+        phone,
+        guardianName,
+        guardianPhone,
+        guardianRelationship,
+      });
+      if (user) {
+        router.replace("/(app)/home" as any);
+      }
+    } catch {
+      // error shown via hook
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header with Back Button */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()}>
           <MaterialCommunityIcons
@@ -36,71 +80,170 @@ export default function SignupScreen() {
           <Text style={styles.heroTitle}>{t("signup_title")}</Text>
           <Text style={styles.heroSub}>{t("signup_sub")}</Text>
 
+          {!IS_SUPABASE_CONFIGURED && !DEV_AUTH_BYPASS ? (
+            <Text style={styles.configError}>
+              Supabase URL is missing or invalid in .env. Copy Project URL from
+              Supabase Dashboard → Settings → API, then restart Expo with -c.
+            </Text>
+          ) : null}
+
           <View style={styles.sectionHeader}>
-            <MaterialCommunityIcons name="account-outline" size={20} color="#29B6F6" />
+            <MaterialCommunityIcons
+              name="account-outline"
+              size={20}
+              color="#29B6F6"
+            />
             <Text style={styles.sectionLabel}>{t("signup_personal")}</Text>
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>{t("signup_fullname")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons name="account-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
-              <TextInput placeholder={t("signup_fullname_placeholder")} style={styles.input} placeholderTextColor="#94A3B8" />
+              <MaterialCommunityIcons
+                name="account-outline"
+                size={20}
+                color="#94A3B8"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                placeholder={t("signup_fullname_placeholder")}
+                style={styles.input}
+                placeholderTextColor="#94A3B8"
+                value={fullName}
+                onChangeText={setFullName}
+              />
             </View>
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>{t("signup_email")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons name="email-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
-              <TextInput placeholder="john@example.com" style={styles.input} placeholderTextColor="#94A3B8" />
+              <MaterialCommunityIcons
+                name="email-outline"
+                size={20}
+                color="#94A3B8"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                placeholder="john@example.com"
+                style={styles.input}
+                placeholderTextColor="#94A3B8"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
             </View>
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>{t("signup_contact")}</Text>
             <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons name="phone-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
-              <TextInput placeholder="+256 700 000000" style={styles.input} placeholderTextColor="#94A3B8" />
+              <MaterialCommunityIcons
+                name="phone-outline"
+                size={20}
+                color="#94A3B8"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                placeholder="+256 700 000000"
+                style={styles.input}
+                placeholderTextColor="#94A3B8"
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+              />
             </View>
           </View>
 
           <View style={styles.guardianCard}>
             <View style={styles.sectionHeader}>
-              <MaterialCommunityIcons name="heart-outline" size={20} color="#64748B" />
-              <Text style={[styles.sectionLabel, { color: "#64748B" }]}>{t("signup_guardian_section")}</Text>
+              <MaterialCommunityIcons
+                name="heart-outline"
+                size={20}
+                color="#64748B"
+              />
+              <Text style={[styles.sectionLabel, { color: "#64748B" }]}>
+                {t("signup_guardian_section")}
+              </Text>
             </View>
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>{t("signup_guardian_name")}</Text>
-              <TextInput placeholder={t("signup_guardian_name_placeholder")} style={styles.cardInput} placeholderTextColor="#94A3B8" />
+              <TextInput
+                placeholder={t("signup_guardian_name_placeholder")}
+                style={styles.cardInput}
+                placeholderTextColor="#94A3B8"
+                value={guardianName}
+                onChangeText={setGuardianName}
+              />
             </View>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("signup_guardian_contact")}</Text>
-              <TextInput placeholder={t("signup_guardian_contact_placeholder")} style={styles.cardInput} placeholderTextColor="#94A3B8" />
+              <Text style={styles.inputLabel}>
+                {t("signup_guardian_contact")}
+              </Text>
+              <TextInput
+                placeholder={t("signup_guardian_contact_placeholder")}
+                style={styles.cardInput}
+                placeholderTextColor="#94A3B8"
+                value={guardianPhone}
+                onChangeText={setGuardianPhone}
+                keyboardType="phone-pad"
+              />
             </View>
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>{t("signup_relationship")}</Text>
-              <TextInput placeholder={t("signup_relationship_placeholder")} style={styles.cardInput} placeholderTextColor="#94A3B8" />
+              <TextInput
+                placeholder={t("signup_relationship_placeholder")}
+                style={styles.cardInput}
+                placeholderTextColor="#94A3B8"
+                value={guardianRelationship}
+                onChangeText={setGuardianRelationship}
+              />
             </View>
           </View>
 
           <View style={[styles.sectionHeader, { marginTop: 20 }]}>
-            <MaterialCommunityIcons name="shield-check-outline" size={20} color="#29B6F6" />
+            <MaterialCommunityIcons
+              name="shield-check-outline"
+              size={20}
+              color="#29B6F6"
+            />
             <Text style={styles.sectionLabel}>{t("signup_security")}</Text>
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>{t("signup_password")}</Text>
             <View style={styles.inputWrapper}>
-              <TextInput placeholder={t("signup_password_placeholder")} style={styles.input} secureTextEntry={!showPassword} placeholderTextColor="#94A3B8" />
+              <TextInput
+                placeholder={t("signup_password_placeholder")}
+                style={styles.input}
+                secureTextEntry={!showPassword}
+                placeholderTextColor="#94A3B8"
+                value={password}
+                onChangeText={setPassword}
+              />
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <MaterialCommunityIcons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color="#94A3B8" />
+                <MaterialCommunityIcons
+                  name={showPassword ? "eye-outline" : "eye-off-outline"}
+                  size={20}
+                  color="#94A3B8"
+                />
               </TouchableOpacity>
             </View>
           </View>
 
-          <TouchableOpacity style={styles.signupBtn} onPress={() => router.replace("/(app)/home" as any)}>
-            <Text style={styles.signupBtnText}>{t("signup_btn")}</Text>
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          <TouchableOpacity
+            style={[styles.signupBtn, isLoading && styles.btnDisabled]}
+            onPress={handleSignup}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.signupBtnText}>{t("signup_btn")}</Text>
+            )}
           </TouchableOpacity>
 
           <Text style={styles.termsText}>
@@ -112,7 +255,8 @@ export default function SignupScreen() {
 
           <TouchableOpacity onPress={() => router.push("/(auth)/login")}>
             <Text style={styles.loginLink}>
-              {t("signup_have_account")}<Text style={styles.link}>{t("signup_login_link")}</Text>
+              {t("signup_have_account")}
+              <Text style={styles.link}>{t("signup_login_link")}</Text>
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -127,32 +271,33 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 15,
-    height: 60,
-    backgroundColor: "white",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
   },
   headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
-  scrollContent: { padding: 25 },
+  scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
   heroTitle: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: "800",
     color: "#1E293B",
     marginBottom: 8,
   },
-  heroSub: { fontSize: 14, color: "#64748B", lineHeight: 20, marginBottom: 25 },
+  heroSub: { fontSize: 15, color: "#64748B", marginBottom: 24, lineHeight: 22 },
+  configError: {
+    color: "#DC2626",
+    fontSize: 13,
+    lineHeight: 20,
+    marginBottom: 16,
+    textAlign: "center",
+  },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 15,
+    marginBottom: 12,
   },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#29B6F6",
-    letterSpacing: 0.5,
-  },
-  inputGroup: { marginBottom: 15 },
+  sectionLabel: { fontSize: 16, fontWeight: "700", color: "#1E293B" },
+  inputGroup: { marginBottom: 14 },
   inputLabel: {
     fontSize: 13,
     fontWeight: "600",
@@ -163,54 +308,60 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "white",
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    height: 50,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 54,
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-  inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15, color: "#1E293B" },
+  inputIcon: { marginRight: 8 },
+  input: { flex: 1, fontSize: 16, color: "#1E293B" },
   guardianCard: {
-    backgroundColor: "#F8FAFC",
-    padding: 20,
-    borderRadius: 20,
+    backgroundColor: "white",
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 8,
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    marginTop: 10,
   },
   cardInput: {
-    backgroundColor: "white",
+    backgroundColor: "#F8FAFC",
     borderRadius: 12,
-    paddingHorizontal: 15,
-    height: 50,
+    paddingHorizontal: 14,
+    height: 48,
+    fontSize: 16,
+    color: "#1E293B",
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    fontSize: 15,
-    color: "#1E293B",
+  },
+  errorText: {
+    color: "#DC2626",
+    marginBottom: 12,
+    fontSize: 14,
+    textAlign: "center",
   },
   signupBtn: {
     backgroundColor: "#29B6F6",
-    height: 55,
-    borderRadius: 15,
+    height: 56,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 30,
-    elevation: 2,
+    marginTop: 8,
   },
-  signupBtnText: { color: "white", fontSize: 18, fontWeight: "bold" },
+  btnDisabled: { opacity: 0.7 },
+  signupBtnText: { color: "white", fontSize: 17, fontWeight: "700" },
   termsText: {
+    marginTop: 16,
+    fontSize: 12,
+    color: "#94A3B8",
     textAlign: "center",
-    fontSize: 11,
-    color: "#64748B",
-    marginTop: 20,
-    lineHeight: 16,
-  },
-  loginLink: {
-    textAlign: "center",
-    fontSize: 14,
-    color: "#64748B",
-    marginTop: 25,
+    lineHeight: 18,
   },
   link: { color: "#29B6F6", fontWeight: "700" },
+  loginLink: {
+    marginTop: 20,
+    textAlign: "center",
+    color: "#64748B",
+    fontSize: 14,
+  },
 });

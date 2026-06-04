@@ -15,27 +15,35 @@ type RealtimeStatus =
 
 type StartOptions = {
   language: RealtimeLanguage;
+  /** Milliseconds between chunk uploads (default 3s) */
   segmentMs?: number;
 };
 
 type AudioRecorderHandle = {
   isRecording: boolean;
   startRecording: () => Promise<void>;
-  stopRecording: () => Promise<string | null>;
+  stopRecording: (options?: {
+    preserveRecordingSession?: boolean;
+  }) => Promise<string | null>;
 };
+
+const DEFAULT_SEGMENT_MS = 3000;
+const FINALIZE_TIMEOUT_MS = 12000;
 
 export function useRealtimeTranscription(recorder: AudioRecorderHandle) {
   const sessionRef = useRef<RealtimeTranscriptionSession | null>(null);
   const activeRef = useRef(false);
+  const chunkBusyRef = useRef(false);
+  const finalReceivedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finalizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const partialRef = useRef("");
+  const segmentMsRef = useRef(DEFAULT_SEGMENT_MS);
 
   const [status, setStatus] = useState<RealtimeStatus>("idle");
   const [partialTranscript, setPartialTranscript] = useState("");
   const [finalTranscript, setFinalTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const FINALIZE_TIMEOUT_MS = 8000;
 
   const clearTimer = () => {
     if (timerRef.current) {
@@ -51,48 +59,30 @@ export function useRealtimeTranscription(recorder: AudioRecorderHandle) {
     }
   };
 
-  const stopActiveSession = useCallback(async () => {
-    activeRef.current = false;
-    clearTimer();
+  const completeSession = useCallback((transcript: string) => {
+    finalReceivedRef.current = true;
     clearFinalizeTimer();
+    partialRef.current = transcript;
+    setFinalTranscript(transcript);
+    setPartialTranscript(transcript);
     setError(null);
-    setStatus("finalizing");
-
-    let chunkUri: string | null = null;
-    if (recorder.isRecording) {
-      try {
-        chunkUri = await recorder.stopRecording();
-      } catch {
-        chunkUri = null;
-      }
-    }
-
-    if (chunkUri && sessionRef.current) {
-      await sessionRef.current.sendAudioChunk(chunkUri);
-    }
-
-    await sessionRef.current?.finish();
-    finalizeTimerRef.current = setTimeout(() => {
-      // Graceful fallback: keep latest partial text and unblock UI if final never arrives.
-      if (partialRef.current) {
-        setFinalTranscript((current) => current || partialRef.current);
-      }
-      sessionRef.current?.close();
-      sessionRef.current = null;
-      setError("Realtime finalization timed out. Showing latest transcript.");
-      setStatus("done");
-    }, FINALIZE_TIMEOUT_MS);
-  }, [recorder]);
+    setStatus("done");
+    activeRef.current = false;
+    sessionRef.current?.close();
+    sessionRef.current = null;
+  }, []);
 
   const cancelActiveSession = useCallback(
     async (nextStatus: RealtimeStatus = "idle") => {
       activeRef.current = false;
+      finalReceivedRef.current = false;
+      chunkBusyRef.current = false;
       clearTimer();
       clearFinalizeTimer();
 
       if (recorder.isRecording) {
         try {
-          await recorder.stopRecording();
+          await recorder.stopRecording({ preserveRecordingSession: false });
         } catch {
           // Best-effort cleanup.
         }
@@ -109,76 +99,141 @@ export function useRealtimeTranscription(recorder: AudioRecorderHandle) {
     await cancelActiveSession("error");
   }, [cancelActiveSession]);
 
-  const scheduleNextChunk = useCallback(
-    (segmentMs: number) => {
-      clearTimer();
-      timerRef.current = setTimeout(async () => {
-        if (!activeRef.current) return;
+  const scheduleNextChunk = useCallback(() => {
+    clearTimer();
+    timerRef.current = setTimeout(() => {
+      void rotateChunkRef.current();
+    }, segmentMsRef.current);
+  }, []);
 
-        try {
-          const chunkUri = await recorder.stopRecording();
-          if (!activeRef.current) return;
-          const activeSession = sessionRef.current;
-          await recorder.startRecording();
+  const rotateChunkRef = useRef<() => Promise<void>>(async () => {});
 
-          if (chunkUri && activeSession) {
-            await activeSession.sendAudioChunk(chunkUri);
-          }
+  rotateChunkRef.current = async () => {
+    if (!activeRef.current || chunkBusyRef.current) return;
 
-          scheduleNextChunk(segmentMs);
-        } catch (err) {
-          if (!activeRef.current) {
-            return;
-          }
-          setError(err instanceof Error ? err.message : "Realtime chunk upload failed");
-          await abortActiveSession();
+    chunkBusyRef.current = true;
+    try {
+      const chunkUri = await recorder.stopRecording({
+        preserveRecordingSession: true,
+      });
+      if (!activeRef.current) return;
+
+      const session = sessionRef.current;
+      if (chunkUri && session) {
+        await session.sendAudioChunk(chunkUri);
+      }
+
+      if (!activeRef.current) return;
+      await recorder.startRecording();
+      scheduleNextChunk();
+    } catch (err) {
+      if (!activeRef.current) return;
+      setError(
+        err instanceof Error ? err.message : "Realtime chunk upload failed",
+      );
+      await abortActiveSession();
+    } finally {
+      chunkBusyRef.current = false;
+    }
+  };
+
+  const stopActiveSession = useCallback(async () => {
+    activeRef.current = false;
+    clearTimer();
+    setStatus("finalizing");
+
+    let chunkUri: string | null = null;
+    if (recorder.isRecording) {
+      try {
+        chunkUri = await recorder.stopRecording({
+          preserveRecordingSession: false,
+        });
+      } catch {
+        chunkUri = null;
+      }
+    }
+
+    if (chunkUri && sessionRef.current) {
+      try {
+        await sessionRef.current.sendAudioChunk(chunkUri);
+      } catch (chunkErr) {
+        console.warn("Final chunk upload failed:", chunkErr);
+      }
+    }
+
+    await sessionRef.current?.finish();
+
+    if (!finalReceivedRef.current) {
+      finalizeTimerRef.current = setTimeout(() => {
+        if (finalReceivedRef.current) return;
+        if (partialRef.current) {
+          completeSession(partialRef.current);
+          return;
         }
-      }, segmentMs);
-    },
-    [abortActiveSession, recorder],
-  );
+        sessionRef.current?.close();
+        sessionRef.current = null;
+        setError("Realtime finalization timed out. Please try again.");
+        setStatus("error");
+      }, FINALIZE_TIMEOUT_MS);
+    }
+  }, [completeSession, recorder]);
 
   const startRealtime = useCallback(
-    async ({ language, segmentMs = 2400 }: StartOptions): Promise<boolean> => {
+    async ({
+      language,
+      segmentMs = DEFAULT_SEGMENT_MS,
+    }: StartOptions): Promise<boolean> => {
       try {
         setError(null);
         setPartialTranscript("");
         setFinalTranscript("");
         partialRef.current = "";
+        finalReceivedRef.current = false;
+        chunkBusyRef.current = false;
+        segmentMsRef.current = segmentMs;
         setStatus("connecting");
 
         sessionRef.current = new RealtimeTranscriptionSession(language, {
           onPartial: (transcript) => {
             partialRef.current = transcript;
             setPartialTranscript(transcript);
+            if (transcript) setError(null);
           },
           onFinal: (transcript) => {
-            clearFinalizeTimer();
-            partialRef.current = transcript;
-            setFinalTranscript(transcript);
-            setPartialTranscript(transcript);
+            completeSession(transcript);
           },
           onError: (err) => {
+            if (finalReceivedRef.current) return;
             setError(err.message);
             setStatus("error");
             void abortActiveSession();
           },
-          onStatus: setStatus,
+          onStatus: (next) => {
+            if (next === "finalizing") setStatus("finalizing");
+            else if (next === "streaming") setStatus("streaming");
+            else if (next === "error" && !finalReceivedRef.current) {
+              setStatus("error");
+            }
+          },
         });
 
         await sessionRef.current.connect();
         await recorder.startRecording();
         activeRef.current = true;
         setStatus("streaming");
-        scheduleNextChunk(segmentMs);
+        scheduleNextChunk();
         return true;
-      } catch (err: any) {
-        setError(err?.message ?? "Failed to start realtime transcription");
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to start realtime transcription",
+        );
         void abortActiveSession();
         return false;
       }
     },
-    [abortActiveSession, recorder, scheduleNextChunk],
+    [abortActiveSession, completeSession, recorder, scheduleNextChunk],
   );
 
   const stopRealtime = useCallback(async () => {
@@ -209,4 +264,4 @@ export function useRealtimeTranscription(recorder: AudioRecorderHandle) {
     startRealtime,
     stopRealtime,
   };
-}
+};
