@@ -88,6 +88,7 @@ export default function AppLayout() {
       />
 
       {/* --- HIDE ALL OTHER AUTO-GENERATED TABS --- */}
+      <Tabs.Screen name="subscription" options={{ href: null }} />
       <Tabs.Screen name="practice" options={{ href: null }} />
       <Tabs.Screen name="exercise" options={{ href: null }} />
       <Tabs.Screen name="exercise/index" options={{ href: null }} />
