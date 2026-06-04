@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -29,9 +29,12 @@ export default function SettingsScreen() {
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
 
-  useEffect(() => {
-    getProfile().then(setProfile);
-  }, []);
+  // Reload profile every time screen comes into focus (after edit-details returns)
+  useFocusEffect(
+    useCallback(() => {
+      getProfile().then(setProfile);
+    }, [])
+  );
 
   const update = async (field: keyof UserProfile, value: string) => {
     if (!profile) return;
@@ -293,7 +296,12 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <TouchableOpacity style={styles.saveBtn}>
+        <TouchableOpacity style={styles.saveBtn} onPress={async () => {
+          if (profile) {
+            await saveProfile(profile);
+            Alert.alert("Saved", "Your changes have been saved.");
+          }
+        }}>
           <MaterialCommunityIcons name="content-save" size={22} color="white" />
           <Text style={styles.saveBtnText}>{t("settings_save")}</Text>
         </TouchableOpacity>
