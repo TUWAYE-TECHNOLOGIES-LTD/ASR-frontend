@@ -1,9 +1,10 @@
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../constants/config";
+
 export type MobileMoneyProvider = 'mtn' | 'airtel';
 export type PlanType = 'individual' | 'organisation';
 export type PaymentStatus = 'idle' | 'initiating' | 'pending' | 'success' | 'failed' | 'error';
 
-const PAYMENT_FUNCTION_URL =
-  "https://prexabuidivzdrumcjho.supabase.co/functions/v1/pesapal-payment";
+const PAYMENT_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/pesapal-payment`;
 
 export const PLAN_PRICES: Record<PlanType, number> = {
   individual: 10000,
@@ -57,7 +58,10 @@ export async function initiatePayment(
 
   const res = await fetch(PAYMENT_FUNCTION_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+    },
     body: JSON.stringify({ action: "initiate", amount, phone, userId, plan }),
   });
 
@@ -80,7 +84,10 @@ export async function pollPaymentStatus(
     try {
       const res = await fetch(PAYMENT_FUNCTION_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+        },
         body: JSON.stringify({ action: "check", orderTrackingId: transactionId }),
       });
       if (res.ok) {

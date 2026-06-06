@@ -10,7 +10,6 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const PESAPAL_CONSUMER_KEY = Deno.env.get("PESAPAL_CONSUMER_KEY") ?? "";
 const PESAPAL_CONSUMER_SECRET = Deno.env.get("PESAPAL_CONSUMER_SECRET") ?? "";
 const PESAPAL_BASE_URL = "https://cybqa.pesapal.com/pesapalv3"; // sandbox
-// For production: https://pay.pesapal.com/v3
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
