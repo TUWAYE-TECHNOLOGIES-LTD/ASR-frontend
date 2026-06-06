@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLang } from "../../../contexts/LanguageContext";
 import { LanguageToggle } from "../../../components/LanguageToggle";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   getRatings,
   averageRating,
@@ -22,6 +23,8 @@ import {
   avgScore,
   PracticeSession,
 } from "../../../utils/sessions";
+
+const PHRASES_KEY = "quick_phrases";
 
 function scoreColor(val: number) {
   if (val >= 80) return "#10B981";
@@ -59,10 +62,15 @@ export default function TherapyDashboard() {
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [sessionLimit, setSessionLimit] = useState(8);
+  const [totalPhrases, setTotalPhrases] = useState(0);
 
   const loadData = () => {
     getRatings().then(setRatings);
     getSessions().then(setSessions);
+    AsyncStorage.getItem(PHRASES_KEY).then((raw) => {
+      const list = raw ? JSON.parse(raw) : [];
+      setTotalPhrases(list.length);
+    });
   };
 
   useEffect(() => {
@@ -144,8 +152,8 @@ export default function TherapyDashboard() {
       );
       const dayAvg = ds.length
         ? Math.round(
-            ds.reduce((sum, s) => sum + (s.pronunciation ?? 0), 0) / ds.length,
-          )
+          ds.reduce((sum, s) => sum + (s.pronunciation ?? 0), 0) / ds.length,
+        )
         : 0;
       days.push({
         label: d.toLocaleDateString("en", { weekday: "short" }),
@@ -195,7 +203,11 @@ export default function TherapyDashboard() {
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statValue}>{sessions.length}</Text>
-            <Text style={styles.statLabel}>🎯 Total</Text>
+            <Text style={styles.statLabel}>🎯 Sessions</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{totalPhrases}</Text>
+            <Text style={styles.statLabel}>💬 Phrases</Text>
           </View>
         </View>
 

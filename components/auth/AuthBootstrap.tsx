@@ -3,9 +3,15 @@ import React, { useEffect, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { restoreSession } from "../../services/auth.service";
 import { recordingsRepository } from "../../services/recordings.repository";
+import {
+  fetchActiveSubscription,
+  subscriptionToPremiumDetails,
+} from "../../services/subscription.service";
 import { useAuthStore } from "../../store/auth.store";
+import { usePaymentStore } from "../../store/payment.store";
 import { getSupabase } from "../../lib/supabase";
 import { IS_SUPABASE_CONFIGURED } from "../../constants/config";
+import { useFreemium } from "../../hooks/useFreemium";
 
 /**
  * Root auth bootstrap: restore Supabase session, sync pending recordings,
@@ -18,6 +24,9 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
   const isHydrated = useAuthStore((s) => s.isHydrated);
   const setUser = useAuthStore((s) => s.setUser);
   const logout = useAuthStore((s) => s.logout);
+  const unlockPremium = usePaymentStore((s) => s.unlock);
+  const revokePremium = usePaymentStore((s) => s.revoke);
+  const { initTrial } = useFreemium();
   const bootstrappedRef = useRef(false);
 
   useEffect(() => {
@@ -27,11 +36,26 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
     (async () => {
       if (!IS_SUPABASE_CONFIGURED) return;
 
+      // Start 7-day trial clock on first launch
+      await initTrial();
+
       try {
         const user = await restoreSession();
         if (user) {
           setUser(user);
-          await recordingsRepository.syncPending().catch(() => {});
+          await recordingsRepository.syncPending().catch(() => { });
+
+          // Sync subscription status from Supabase (survives reinstalls)
+          try {
+            const sub = await fetchActiveSubscription();
+            if (sub) {
+              unlockPremium(subscriptionToPremiumDetails(sub));
+            } else {
+              revokePremium();
+            }
+          } catch {
+            // Network unavailable — keep local cache as fallback
+          }
         } else if (isAuthenticated) {
           logout();
         }
@@ -39,7 +63,7 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
         if (isAuthenticated) logout();
       }
     })();
-  }, [isHydrated, isAuthenticated, logout, setUser]);
+  }, [isHydrated, isAuthenticated, logout, setUser, unlockPremium, revokePremium]);
 
   useEffect(() => {
     const supabase = getSupabase();

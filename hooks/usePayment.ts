@@ -1,12 +1,19 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-    initiatePayment,
-    MobileMoneyProvider,
-    PaymentStatus,
-    PlanType,
-    pollPaymentStatus,
-    PremiumDetails,
+  initiatePayment,
+  MobileMoneyProvider,
+  PaymentStatus,
+  PlanType,
+  pollPaymentStatus,
+  PremiumDetails,
 } from '../services/payment.service';
+import {
+  fetchActiveSubscription,
+  revokeSubscription,
+  saveSubscription,
+  subscriptionToPremiumDetails,
+} from '../services/subscription.service';
+import { useAuthStore } from '../store/auth.store';
 import { usePaymentStore } from '../store/payment.store';
 
 interface UsePaymentReturn {
@@ -14,6 +21,7 @@ interface UsePaymentReturn {
   planType: PlanType | null;
   premiumDetails: PremiumDetails | null;
   isHydrated: boolean;
+  isSyncing: boolean;
   status: PaymentStatus;
   error: string | null;
   initiateAndPoll: (provider: MobileMoneyProvider, phone: string, amount: number, plan: PlanType) => Promise<void>;
@@ -29,8 +37,37 @@ export function usePayment(): UsePaymentReturn {
   const unlock = usePaymentStore((s) => s.unlock);
   const revokeStore = usePaymentStore((s) => s.revoke);
 
+  const userId = useAuthStore((s) => s.user?.id);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
   const [status, setStatus] = useState<PaymentStatus>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const syncedRef = useRef(false);
+
+  // On mount (after hydration): sync subscription status from Supabase.
+  // This ensures premium state is restored even after a reinstall.
+  useEffect(() => {
+    if (!isHydrated || !isAuthenticated || syncedRef.current) return;
+    syncedRef.current = true;
+
+    (async () => {
+      setIsSyncing(true);
+      try {
+        const sub = await fetchActiveSubscription();
+        if (sub) {
+          unlock(subscriptionToPremiumDetails(sub));
+        } else if (isPremium) {
+          // Local says premium but cloud has no record — revoke locally
+          revokeStore();
+        }
+      } catch {
+        // Network unavailable — trust local cache
+      } finally {
+        setIsSyncing(false);
+      }
+    })();
+  }, [isHydrated, isAuthenticated, isPremium, unlock, revokeStore]);
 
   const initiateAndPoll = useCallback(
     async (provider: MobileMoneyProvider, phone: string, amount: number, plan: PlanType) => {
@@ -40,6 +77,7 @@ export function usePayment(): UsePaymentReturn {
         const { transactionId } = await initiatePayment(provider, phone, amount);
         setStatus('pending');
         const result = await pollPaymentStatus(transactionId);
+
         if (result === 'success') {
           const details: PremiumDetails = {
             provider,
@@ -47,8 +85,17 @@ export function usePayment(): UsePaymentReturn {
             unlockedAt: new Date().toISOString(),
             transactionId,
           };
+
+          // 1. Update local store immediately (instant UI feedback)
           unlock(details);
           setStatus('success');
+
+          // 2. Persist to Supabase in the background
+          if (userId) {
+            saveSubscription(details, userId).catch((err) =>
+              console.warn('[subscription] background save failed:', err),
+            );
+          }
         } else {
           setStatus('failed');
           setError('Payment was not confirmed. Please try again.');
@@ -58,19 +105,29 @@ export function usePayment(): UsePaymentReturn {
         setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
       }
     },
-    [unlock],
+    [unlock, userId],
   );
 
-  const revoke = useCallback(() => {
+  const revoke = useCallback(async () => {
     revokeStore();
     setStatus('idle');
     setError(null);
-  }, [revokeStore]);
+
+    // Also revoke in Supabase
+    if (userId) {
+      try {
+        const sub = await fetchActiveSubscription();
+        if (sub) await revokeSubscription(sub.id);
+      } catch {
+        console.warn('[subscription] remote revoke failed');
+      }
+    }
+  }, [revokeStore, userId]);
 
   const reset = useCallback(() => {
     setStatus('idle');
     setError(null);
   }, []);
 
-  return { isPremium, planType, premiumDetails, isHydrated, status, error, initiateAndPoll, revoke, reset };
+  return { isPremium, planType, premiumDetails, isHydrated, isSyncing, status, error, initiateAndPoll, revoke, reset };
 }
