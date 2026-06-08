@@ -32,6 +32,8 @@ import { saveRating } from "../../../utils/ratings";
 import { recordingsRepository } from "../../../services/recordings.repository";
 import { saveSession } from "../../../utils/therapy-sessions";
 import { cleanTranscription } from "../../../utils/text-cleanup";
+import { FreemiumPaywall } from "../../../components/payment/FreemiumPaywall";
+import { useFreemium, FREE_PHRASE_LIMIT } from "../../../hooks/useFreemium";
 
 const { width } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.78;
@@ -54,6 +56,7 @@ interface VoiceRecording {
 export default function CommunicationScreen() {
   const router = useRouter();
   const { t, lang } = useLang();
+  const { hasFullAccess, canSavePhrase, status, trialDaysLeft } = useFreemium();
   const lastLangRef = useRef(lang);
   const { isRecording, audioUri, startRecording, stopRecording } =
     useAudioRecorder();
@@ -141,11 +144,15 @@ export default function CommunicationScreen() {
     try {
       const raw = await AsyncStorage.getItem(PHRASES_KEY);
       setPhrases(raw ? JSON.parse(raw) : []);
-    } catch {}
+    } catch { }
   }, []);
 
   const savePhrase = useCallback(
     async (text: string) => {
+      if (!canSavePhrase(phrases.length)) {
+        // Limit reached — paywall will show below
+        return false;
+      }
       const newPhrase: QuickPhrase = {
         id: Date.now().toString(),
         text: text.trim(),
@@ -154,8 +161,9 @@ export default function CommunicationScreen() {
       const updated = [newPhrase, ...phrases].slice(0, 20);
       setPhrases(updated);
       await AsyncStorage.setItem(PHRASES_KEY, JSON.stringify(updated));
+      return true;
     },
-    [phrases],
+    [phrases, canSavePhrase],
   );
 
   const deletePhrase = useCallback(
@@ -217,10 +225,10 @@ export default function CommunicationScreen() {
 
     const updateListener = ttsPlayer.playing
       ? () => {
-          if (!ttsPlayer.playing) {
-            setIsSpeaking(false);
-          }
+        if (!ttsPlayer.playing) {
+          setIsSpeaking(false);
         }
+      }
       : null;
 
     // Properly handle playback completion
@@ -444,7 +452,7 @@ export default function CommunicationScreen() {
         setTranslatedText("");
         setTranslationError(
           err?.message ??
-            "Translation is temporarily unavailable. Showing original transcript.",
+          "Translation is temporarily unavailable. Showing original transcript.",
         );
       } finally {
         if (!cancelled) {
@@ -652,6 +660,21 @@ export default function CommunicationScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Trial / phrase limit banner */}
+      {status === 'trial' && (
+        <FreemiumPaywall
+          trialBanner
+          trialDaysLeft={trialDaysLeft}
+          message=""
+        />
+      )}
+      {!hasFullAccess && status === 'trial_expired' && phrases.length >= FREE_PHRASE_LIMIT && (
+        <FreemiumPaywall
+          title="Phrase Limit Reached"
+          message={`Free users can store up to ${FREE_PHRASE_LIMIT} phrases. Upgrade to save unlimited phrases.`}
+        />
+      )}
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
