@@ -2,32 +2,28 @@ import { useRouter } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useLang } from "../../contexts/LanguageContext";
 import { useAuth } from "../../hooks/useAuth";
+import { usePaymentStore } from "../../store/payment.store";
 
 const t_static = {
-  EN: {
-    title: "Logout",
-    subtitle: "Are you sure you want to logout?",
-    btn: "Logout",
-  },
-  LG: {
-    title: "Fuluma",
-    subtitle: "Oli mukakafu nti oyagala okufuluma?",
-    btn: "Fuluma",
-  },
+  EN: { title: "Logout", subtitle: "Are you sure you want to logout?", btn: "Logout" },
+  LG: { title: "Fuluma", subtitle: "Oli mukakafu nti oyagala okufuluma?", btn: "Fuluma" },
 };
 
 export default function LogoutScreen() {
   const router = useRouter();
   const { lang, setLang } = useLang();
   const { logout, isLoading } = useAuth();
+  const revokePayment = usePaymentStore((s) => s.revoke);
   const s = t_static[lang];
 
   const handleLogout = async () => {
     try {
       await logout();
+      revokePayment(); // clear premium state on logout
       setLang("EN");
       router.replace("/(auth)/login" as any);
     } catch {
+      revokePayment();
       router.replace("/(auth)/login" as any);
     }
   };

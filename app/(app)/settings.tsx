@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import PaymentModal from "../../components/payment/PaymentModal";
 import { useLang } from "../../contexts/LanguageContext";
 import { usePayment } from "../../hooks/usePayment";
+import { usePaymentStore } from "../../store/payment.store";
 import { getProfile, saveProfile, UserProfile } from "../../utils/profile";
 
 export default function SettingsScreen() {
@@ -28,10 +29,14 @@ export default function SettingsScreen() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
+  const revokePayment = usePaymentStore((s) => s.revoke);
 
-  useEffect(() => {
-    getProfile().then(setProfile);
-  }, []);
+  // Reload profile every time screen comes into focus (after edit-details returns)
+  useFocusEffect(
+    useCallback(() => {
+      getProfile().then(setProfile);
+    }, [])
+  );
 
   const update = async (field: keyof UserProfile, value: string) => {
     if (!profile) return;
@@ -123,8 +128,18 @@ export default function SettingsScreen() {
                 )}
               </View>
             </View>
-            <View style={styles.premiumBadge}>
-              <Text style={styles.premiumBadgeText}>ACTIVE</Text>
+            <View style={{ alignItems: "flex-end", gap: 8 }}>
+              <View style={styles.premiumBadge}>
+                <Text style={styles.premiumBadgeText}>ACTIVE</Text>
+              </View>
+              <TouchableOpacity onPress={() => {
+                Alert.alert("Reset Premium", "Clear premium status for testing?", [
+                  { text: "Cancel" },
+                  { text: "Reset", style: "destructive", onPress: () => revokePayment() }
+                ]);
+              }}>
+                <Text style={{ fontSize: 11, color: "#94A3B8" }}>Reset (dev)</Text>
+              </TouchableOpacity>
             </View>
           </View>
         ) : (
@@ -293,7 +308,12 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <TouchableOpacity style={styles.saveBtn}>
+        <TouchableOpacity style={styles.saveBtn} onPress={async () => {
+          if (profile) {
+            await saveProfile(profile);
+            Alert.alert("Saved", "Your changes have been saved.");
+          }
+        }}>
           <MaterialCommunityIcons name="content-save" size={22} color="white" />
           <Text style={styles.saveBtnText}>{t("settings_save")}</Text>
         </TouchableOpacity>
