@@ -8,6 +8,7 @@ import {
 import { recordingsRepository } from "../services/recordings.repository";
 import { useAuthStore } from "../store/auth.store";
 import type { SignUpPayload } from "../types/auth.types";
+import { clearProfileCache, refreshProfileFromServer } from "../utils/profile";
 
 export function useAuth() {
   const user = useAuthStore((s) => s.user);
@@ -43,6 +44,7 @@ export function useAuth() {
       try {
         const authUser = await authSignIn(email, password);
         setUser(authUser);
+        await refreshProfileFromServer().catch(() => {});
         recordingsRepository.syncPending().catch(() => {});
         return authUser;
       } catch (err: unknown) {
@@ -64,6 +66,7 @@ export function useAuth() {
       try {
         const { user: authUser } = await authSignUp(payload);
         setUser(authUser);
+        await refreshProfileFromServer().catch(() => {});
         recordingsRepository.syncPending().catch(() => {});
         return authUser;
       } catch (err: unknown) {
@@ -84,6 +87,7 @@ export function useAuth() {
       await authSignOut();
     } finally {
       logoutStore();
+      await clearProfileCache().catch(() => {});
       setIsLoading(false);
     }
   }, [logoutStore]);

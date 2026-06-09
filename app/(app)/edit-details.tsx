@@ -12,7 +12,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { getProfile, saveProfile } from "../../utils/profile";
+import { getSupabase } from "../../lib/supabase";
+import { saveProfile, alertSaveResult } from "../../utils/profile";
 
 export default function EditDetailsScreen() {
   const router = useRouter();
@@ -34,12 +35,59 @@ export default function EditDetailsScreen() {
 
     setIsSaving(true);
     try {
-      const profile = await getProfile();
-      if (profile) {
-        const updated = { ...profile, [field!]: value };
-        await saveProfile(updated);
-        router.push("/(app)/settings" as any);
+      const supabase = getSupabase();
+      
+      if (field === "password") {
+        if (value.length < 6) {
+          Alert.alert("Error", "Password must be at least 6 characters long");
+          setIsSaving(false);
+          return;
+        }
+        if (supabase) {
+          const { error } = await supabase.auth.updateUser({ password: value });
+          if (error) {
+            Alert.alert("Error", error.message);
+            setIsSaving(false);
+            return;
+          }
+          Alert.alert("Success", "Password updated successfully.");
+        } else {
+          Alert.alert("Error", "Supabase is not configured.");
+          setIsSaving(false);
+          return;
+        }
+      } else if (field === "email") {
+        if (supabase) {
+          const { error } = await supabase.auth.updateUser({ email: value });
+          if (error) {
+            Alert.alert("Error", error.message);
+            setIsSaving(false);
+            return;
+          }
+          const result = await saveProfile({ email: value.trim().toLowerCase() });
+          if (!result.localSaved) {
+            Alert.alert("Error", "Failed to save email locally.");
+            setIsSaving(false);
+            return;
+          }
+          Alert.alert(
+            "Verification Sent",
+            "A verification link has been sent to your new email. Please verify it to update your email.",
+          );
+        } else {
+          Alert.alert("Error", "Supabase is not configured.");
+          setIsSaving(false);
+          return;
+        }
+      } else {
+        const result = await saveProfile({ [field!]: value.trim() });
+        alertSaveResult(result, "Saved");
+        if (!result.remoteSynced) {
+          setIsSaving(false);
+          return;
+        }
       }
+      router.push("/(app)/settings" as any);
     } catch (error) {
       console.error("Error saving profile:", error);
       Alert.alert("Error", "Failed to save changes. Please try again.");

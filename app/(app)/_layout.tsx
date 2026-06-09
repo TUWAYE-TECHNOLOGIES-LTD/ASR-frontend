@@ -96,6 +96,7 @@ export default function AppLayout() {
       <Tabs.Screen name="profile/index" options={{ href: null }} />
       <Tabs.Screen name="profile/index-fixed" options={{ href: null }} />
       <Tabs.Screen name="profile/edit-details" options={{ href: null }} />
+      <Tabs.Screen name="profile/feedback" options={{ href: null }} />
       <Tabs.Screen name="practice/mouth" options={{ href: null }} />
       <Tabs.Screen name="practice/sound" options={{ href: null }} />
       <Tabs.Screen name="practice/word" options={{ href: null }} />

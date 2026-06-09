@@ -138,19 +138,22 @@ export async function signUp(payload: SignUpPayload): Promise<SignUpResult> {
     throw new AuthServiceError("Sign up failed. Please try again.");
   }
 
-  await saveProfile({
-    name: payload.fullName.trim(),
-    email,
-    phone: payload.phone ?? "",
-    guardianName: payload.guardianName ?? "",
-    guardianPhone: payload.guardianPhone ?? "",
-    guardianRelationship: payload.guardianRelationship ?? "",
-  });
-
   const user = mapUser(
     data.user.id,
     data.user.email,
     data.user.user_metadata as Record<string, unknown>,
+  );
+
+  await saveProfile(
+    {
+      name: payload.fullName.trim(),
+      email,
+      phone: payload.phone ?? "",
+      guardianName: payload.guardianName ?? "",
+      guardianPhone: payload.guardianPhone ?? "",
+      guardianRelationship: payload.guardianRelationship ?? "",
+    },
+    { userId: user.id },
   );
 
   const needsEmailConfirmation = !data.session;

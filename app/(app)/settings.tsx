@@ -17,8 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import PaymentModal from "../../components/payment/PaymentModal";
 import { useLang } from "../../contexts/LanguageContext";
 import { usePayment } from "../../hooks/usePayment";
-import { usePaymentStore } from "../../store/payment.store";
-import { getProfile, saveProfile, UserProfile } from "../../utils/profile";
+import { getProfile, saveProfile, alertSaveResult, UserProfile } from "../../utils/profile";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -29,7 +28,6 @@ export default function SettingsScreen() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
-  const revokePayment = usePaymentStore((s) => s.revoke);
 
   // Reload profile every time screen comes into focus (after edit-details returns)
   useFocusEffect(
@@ -42,7 +40,10 @@ export default function SettingsScreen() {
     if (!profile) return;
     const updated = { ...profile, [field]: value };
     setProfile(updated);
-    await saveProfile(updated);
+    const result = await saveProfile(updated);
+    if (!result.remoteSynced) {
+      alertSaveResult(result, "Saved");
+    }
   };
 
   const pickImage = async () => {
@@ -103,7 +104,6 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           </View>
           <Text style={styles.userName}>{profile.name || "Your Name"}</Text>
-          <Text style={styles.patientId}>Patient ID: {profile.patientId}</Text>
         </View>
 
         {/* Premium Section */}
@@ -114,9 +114,12 @@ export default function SettingsScreen() {
           </View>
         ) : isPremium ? (
           <View style={styles.premiumActiveCard}>
-            <View style={styles.premiumActiveLeft}>
+            <View style={styles.premiumBadge}>
+              <Text style={styles.premiumBadgeText}>ACTIVE</Text>
+            </View>
+            <View style={styles.premiumActiveRow}>
               <MaterialCommunityIcons name="crown" size={28} color="#F59E0B" />
-              <View style={{ marginLeft: 14 }}>
+              <View style={{ marginLeft: 14, flex: 1 }}>
                 <Text style={styles.premiumActiveTitle}>Premium Active</Text>
                 <Text style={styles.premiumActiveSub}>
                   {planType === 'organisation' ? 'Organisation Plan' : 'Individual Plan'} · Paid via {premiumDetails?.provider === "mtn" ? "MTN Mobile Money" : "Airtel Money"}
@@ -127,19 +130,6 @@ export default function SettingsScreen() {
                   </Text>
                 )}
               </View>
-            </View>
-            <View style={{ alignItems: "flex-end", gap: 8 }}>
-              <View style={styles.premiumBadge}>
-                <Text style={styles.premiumBadgeText}>ACTIVE</Text>
-              </View>
-              <TouchableOpacity onPress={() => {
-                Alert.alert("Reset Premium", "Clear premium status for testing?", [
-                  { text: "Cancel" },
-                  { text: "Reset", style: "destructive", onPress: () => revokePayment() }
-                ]);
-              }}>
-                <Text style={{ fontSize: 11, color: "#94A3B8" }}>Reset (dev)</Text>
-              </TouchableOpacity>
             </View>
           </View>
         ) : (
@@ -310,8 +300,8 @@ export default function SettingsScreen() {
 
         <TouchableOpacity style={styles.saveBtn} onPress={async () => {
           if (profile) {
-            await saveProfile(profile);
-            Alert.alert("Saved", "Your changes have been saved.");
+            const result = await saveProfile(profile);
+            alertSaveResult(result);
           }
         }}>
           <MaterialCommunityIcons name="content-save" size={22} color="white" />
@@ -441,7 +431,6 @@ const styles = StyleSheet.create({
     color: "#1E293B",
     marginTop: 15,
   },
-  patientId: { fontSize: 14, color: "#64748B" },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -585,14 +574,15 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#FDE68A",
     padding: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    position: "relative",
   },
-  premiumActiveLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
+  premiumActiveRow: { flexDirection: "row", alignItems: "center", marginTop: 4 },
   premiumActiveTitle: { fontSize: 16, fontWeight: "800", color: "#92400E" },
   premiumActiveSub: { fontSize: 12, color: "#B45309", marginTop: 2 },
   premiumBadge: {
+    position: "absolute",
+    top: 14,
+    right: 14,
     backgroundColor: "#F59E0B",
     paddingHorizontal: 10,
     paddingVertical: 5,

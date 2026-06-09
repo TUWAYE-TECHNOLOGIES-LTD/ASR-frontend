@@ -5,13 +5,19 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   full_name text,
   phone text,
+  address text,
   guardian_name text,
   guardian_phone text,
   guardian_relationship text,
+  avatar_url text,
   preferred_language text default 'en' check (preferred_language in ('en', 'lug')),
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+
+-- Safe to re-run on existing projects
+alter table public.profiles add column if not exists address text;
+alter table public.profiles add column if not exists avatar_url text;
 
 alter table public.profiles enable row level security;
 
@@ -21,7 +27,8 @@ create policy "Users can read own profile"
 
 create policy "Users can update own profile"
   on public.profiles for update
-  using (auth.uid() = id);
+  using (auth.uid() = id)
+  with check (auth.uid() = id);
 
 create policy "Users can insert own profile"
   on public.profiles for insert
@@ -159,3 +166,30 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- Profile avatars bucket
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'avatars',
+  'avatars',
+  true,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/gif']
+)
+on conflict (id) do nothing;
+
+create policy "Anyone can read avatars"
+  on storage.objects for select
+  using (bucket_id = 'avatars');
+
+create policy "Users manage own avatar"
+  on storage.objects for all
+  to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

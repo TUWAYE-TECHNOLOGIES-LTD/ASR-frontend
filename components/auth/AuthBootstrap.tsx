@@ -12,6 +12,7 @@ import {
 import { useAuthStore } from "../../store/auth.store";
 import { usePaymentStore } from "../../store/payment.store";
 import { useFreemium } from "../../hooks/useFreemium";
+import { clearProfileCache, refreshProfileFromServer } from "../../utils/profile";
 
 /**
  * Root auth bootstrap: restore Supabase session, sync pending recordings,
@@ -43,6 +44,7 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
         const user = await restoreSession();
         if (user) {
           setUser(user);
+          await refreshProfileFromServer().catch(() => {});
           await recordingsRepository.syncPending().catch(() => { });
 
           // Sync subscription status from Supabase (survives reinstalls)
@@ -57,10 +59,14 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
             // Network unavailable — keep local cache as fallback
           }
         } else if (isAuthenticated) {
+          await clearProfileCache().catch(() => {});
           logout();
         }
       } catch {
-        if (isAuthenticated) logout();
+        if (isAuthenticated) {
+          await clearProfileCache().catch(() => {});
+          logout();
+        }
       }
     })();
   }, [isHydrated, isAuthenticated, logout, setUser, unlockPremium, revokePremium]);
@@ -80,6 +86,7 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
               : undefined,
         });
       } else {
+        clearProfileCache().catch(() => {});
         logout();
       }
     });
