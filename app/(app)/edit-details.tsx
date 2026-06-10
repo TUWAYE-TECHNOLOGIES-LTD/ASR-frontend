@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -26,6 +26,12 @@ export default function EditDetailsScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const isPassword = field === "password";
+
+  // Sync state with routing parameters when they change (e.g. editing different fields)
+  useEffect(() => {
+    setValue(initialValue || "");
+    setShowPassword(false);
+  }, [initialValue, field]);
 
   const handleSave = useCallback(async () => {
     if (!value.trim()) {
@@ -87,7 +93,7 @@ export default function EditDetailsScreen() {
           return;
         }
       }
-      router.push("/(app)/settings" as any);
+      router.back();
     } catch (error) {
       console.error("Error saving profile:", error);
       Alert.alert("Error", "Failed to save changes. Please try again.");
@@ -99,7 +105,7 @@ export default function EditDetailsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push("/(app)/settings" as any)}>
+        <TouchableOpacity onPress={() => router.back()}>
           <MaterialCommunityIcons name="close" size={26} color="#64748B" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit {label}</Text>
