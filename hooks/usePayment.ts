@@ -6,13 +6,16 @@ import {
   PlanType,
   pollPaymentStatus,
   PremiumDetails,
+  PLAN_PRICES,
 } from '../services/payment.service';
 import {
+  expireSubscription,
   fetchActiveSubscription,
   revokeSubscription,
   saveSubscription,
   subscriptionToPremiumDetails,
 } from '../services/subscription.service';
+import { scheduleRenewalReminder, cancelRenewalReminder } from '../services/notification.service';
 import { useAuthStore } from '../store/auth.store';
 import { usePaymentStore } from '../store/payment.store';
 
@@ -44,6 +47,31 @@ export function usePayment(): UsePaymentReturn {
   const [error, setError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const syncedRef = useRef(false);
+
+  // Keep the local expiry and reminder state aligned with active premium details.
+  useEffect(() => {
+    if (!isPremium || !premiumDetails?.expiresAt) return;
+
+    const expiryDate = new Date(premiumDetails.expiresAt);
+    if (expiryDate < new Date()) {
+      (async () => {
+        try {
+          const sub = await fetchActiveSubscription();
+          if (sub) await expireSubscription(sub.id);
+        } catch {
+          // Ignore remote expiry errors; local fallback will revoke premium.
+        }
+        cancelRenewalReminder();
+        revokeStore();
+      })();
+      return;
+    }
+
+    scheduleRenewalReminder(premiumDetails.expiresAt, PLAN_PRICES[planType ?? 'individual']);
+    return () => {
+      cancelRenewalReminder();
+    };
+  }, [isPremium, premiumDetails?.expiresAt, planType, revokeStore]);
 
   // On mount (after hydration): sync subscription status from Supabase.
   // This ensures premium state is restored even after a reinstall.
@@ -79,10 +107,13 @@ export function usePayment(): UsePaymentReturn {
         const result = await pollPaymentStatus(transactionId);
 
         if (result === 'success') {
+          const unlockedAt = new Date().toISOString();
+          const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
           const details: PremiumDetails = {
             provider,
             planType: plan,
-            unlockedAt: new Date().toISOString(),
+            unlockedAt,
+            expiresAt,
             transactionId,
           };
 
@@ -110,6 +141,7 @@ export function usePayment(): UsePaymentReturn {
 
   const revoke = useCallback(async () => {
     revokeStore();
+    cancelRenewalReminder();
     setStatus('idle');
     setError(null);
 

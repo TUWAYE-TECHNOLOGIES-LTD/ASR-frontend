@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import PaymentModal from "../../components/payment/PaymentModal";
 import { useLang } from "../../contexts/LanguageContext";
 import { usePayment } from "../../hooks/usePayment";
+import { PLAN_PRICES } from "../../services/payment.service";
 import { getProfile, saveProfile, UserProfile } from "../../utils/profile";
 
 export default function SettingsScreen() {
@@ -27,7 +28,7 @@ export default function SettingsScreen() {
   const [voiceOutput, setVoiceOutput] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
-  const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
+  const { isPremium, premiumDetails, planType, isHydrated, isSyncing, revoke } = usePayment();
 
   useEffect(() => {
     getProfile().then(setProfile);
@@ -65,6 +66,24 @@ export default function SettingsScreen() {
       pathname: "/(app)/edit-details" as any,
       params: { field, initialValue: profile?.[field] ?? "", label },
     });
+  };
+
+  const handleCancelSubscription = () => {
+    Alert.alert(
+      "Cancel subscription",
+      "Are you sure you want to cancel premium access? This will revert your account to the free tier.",
+      [
+        { text: "No", style: "cancel" },
+        {
+          text: "Yes, cancel",
+          style: "destructive",
+          onPress: async () => {
+            await revoke();
+            Alert.alert("Subscription cancelled", "Your premium access has been cancelled.");
+          },
+        },
+      ],
+    );
   };
 
   const avatarSource = profile?.profileImage
@@ -111,7 +130,7 @@ export default function SettingsScreen() {
           <View style={styles.premiumActiveCard}>
             <View style={styles.premiumActiveLeft}>
               <MaterialCommunityIcons name="crown" size={28} color="#F59E0B" />
-              <View style={{ marginLeft: 14 }}>
+              <View style={{ marginLeft: 14, flex: 1 }}>
                 <Text style={styles.premiumActiveTitle}>Premium Active</Text>
                 <Text style={styles.premiumActiveSub}>
                   {planType === 'organisation' ? 'Organisation Plan' : 'Individual Plan'} · Paid via {premiumDetails?.provider === "mtn" ? "MTN Mobile Money" : "Airtel Money"}
@@ -121,11 +140,28 @@ export default function SettingsScreen() {
                     Since {new Date(premiumDetails.unlockedAt).toLocaleDateString()}
                   </Text>
                 )}
+                {premiumDetails?.expiresAt && (
+                  <Text style={styles.premiumActiveSub}>
+                    Renewal Date: {new Date(premiumDetails.expiresAt).toLocaleDateString()}
+                  </Text>
+                )}
+                {planType && (
+                  <Text style={styles.premiumActiveSub}>
+                    Amount: UGX {PLAN_PRICES[planType].toLocaleString()}
+                  </Text>
+                )}
               </View>
             </View>
             <View style={styles.premiumBadge}>
               <Text style={styles.premiumBadgeText}>ACTIVE</Text>
             </View>
+            <TouchableOpacity
+              style={styles.cancelSubscriptionBtn}
+              onPress={handleCancelSubscription}
+              disabled={isSyncing}
+            >
+              <Text style={styles.cancelSubscriptionText}>Cancel Subscription</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.premiumCard}>
@@ -565,18 +601,31 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#FDE68A",
     padding: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: "column",
+    gap: 14,
   },
   premiumActiveLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
   premiumActiveTitle: { fontSize: 16, fontWeight: "800", color: "#92400E" },
   premiumActiveSub: { fontSize: 12, color: "#B45309", marginTop: 2 },
   premiumBadge: {
+    alignSelf: "flex-start",
     backgroundColor: "#F59E0B",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 10,
   },
   premiumBadgeText: { fontSize: 10, fontWeight: "800", color: "white", letterSpacing: 0.5 },
+  cancelSubscriptionBtn: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: "#EF4444",
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  cancelSubscriptionText: {
+    color: "#EF4444",
+    fontWeight: "800",
+    fontSize: 14,
+  },
 });

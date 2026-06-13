@@ -49,7 +49,7 @@ export async function fetchActiveSubscription(): Promise<Subscription | null> {
 
     // Check expiry (for future time-limited plans)
     if (data.expires_at && new Date(data.expires_at) < new Date()) {
-        await revokeSubscription(data.id);
+        await expireSubscription(data.id);
         return null;
     }
 
@@ -74,6 +74,8 @@ export async function saveSubscription(
         .eq('user_id', userId)
         .eq('status', 'active');
 
+    const expiresAt = details.expiresAt ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
     const { data, error } = await supabase
         .from('subscriptions')
         .insert({
@@ -83,7 +85,7 @@ export async function saveSubscription(
             transaction_id: details.transactionId ?? null,
             status: 'active',
             unlocked_at: details.unlockedAt,
-            expires_at: null, // One-time purchase — no expiry
+            expires_at: expiresAt,
         })
         .select()
         .single();
@@ -94,6 +96,23 @@ export async function saveSubscription(
     }
 
     return mapRow(data);
+}
+
+/**
+ * Marks a subscription as expired.
+ */
+export async function expireSubscription(subscriptionId: string): Promise<void> {
+    const supabase = getSupabase();
+    if (!supabase) return;
+
+    const { error } = await supabase
+        .from('subscriptions')
+        .update({ status: 'expired', updated_at: new Date().toISOString() })
+        .eq('id', subscriptionId);
+
+    if (error) {
+        console.warn('[subscription] expire error:', error.message);
+    }
 }
 
 /**
@@ -121,6 +140,7 @@ export function subscriptionToPremiumDetails(sub: Subscription): PremiumDetails 
         provider: sub.provider,
         planType: sub.planType,
         unlockedAt: sub.unlockedAt,
+        expiresAt: sub.expiresAt ?? undefined,
         transactionId: sub.transactionId ?? undefined,
     };
 }

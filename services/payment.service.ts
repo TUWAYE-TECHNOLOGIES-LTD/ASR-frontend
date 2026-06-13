@@ -21,6 +21,7 @@ export interface PremiumDetails {
   provider: MobileMoneyProvider;
   planType: PlanType;
   unlockedAt: string; // ISO date string
+  expiresAt?: string; // ISO date string for next renewal
   transactionId?: string;
 }
 
