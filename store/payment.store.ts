@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { PremiumDetails } from '../services/payment.service';
+import type { PlanType, PremiumDetails } from '../services/payment.service';
 
 const PAYMENT_STORAGE_KEY = 'tuwaye_premium_v1';
 

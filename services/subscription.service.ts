@@ -1,34 +1,51 @@
 import { getSupabase } from '../lib/supabase';
-import type { MobileMoneyProvider, PlanType, PremiumDetails } from './payment.service';
+import type { PaymentProvider, PlanType, PremiumDetails } from './payment.service';
 
 export interface Subscription {
     id: string;
     userId: string;
     planType: PlanType;
-    provider: MobileMoneyProvider;
+    provider: PaymentProvider;
     transactionId: string | null;
-    status: 'active' | 'revoked' | 'expired';
+    status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired' | 'manual';
     unlockedAt: string;
     expiresAt: string | null;
 }
 
+type PlanRow = {
+    slug?: string | null;
+    name?: string | null;
+};
+
 /** Maps a Supabase row to our typed Subscription object */
 function mapRow(row: Record<string, unknown>): Subscription {
+    const plan = row.plans as PlanRow | null | undefined;
+    const planSlug = plan?.slug ?? plan?.name ?? '';
+    const planType: PlanType = planSlug.toLowerCase().includes('org')
+        ? 'organisation'
+        : 'individual';
+
     return {
         id: row.id as string,
         userId: row.user_id as string,
-        planType: row.plan_type as PlanType,
-        provider: row.provider as MobileMoneyProvider,
-        transactionId: (row.transaction_id as string | null) ?? null,
+        planType,
+        provider: ((row.provider as string | null) ?? 'flutterwave') as PaymentProvider,
+        transactionId: (row.provider_payment_id as string | null) ??
+            (row.provider_subscription_id as string | null) ??
+            null,
         status: row.status as Subscription['status'],
-        unlockedAt: row.unlocked_at as string,
-        expiresAt: (row.expires_at as string | null) ?? null,
+        unlockedAt: (row.current_period_start as string | null) ??
+            (row.created_at as string | null) ??
+            new Date().toISOString(),
+        expiresAt: (row.current_period_end as string | null) ??
+            (row.trial_ends_at as string | null) ??
+            null,
     };
 }
 
 /**
- * Fetches the active subscription for the current authenticated user.
- * Returns null if no active subscription exists or Supabase is unavailable.
+ * Fetches the active subscription/access grant for the current authenticated user.
+ * The payment webhook/Edge Function owns writes; mobile only reads the result.
  */
 export async function fetchActiveSubscription(): Promise<Subscription | null> {
     const supabase = getSupabase();
@@ -36,8 +53,21 @@ export async function fetchActiveSubscription(): Promise<Subscription | null> {
 
     const { data, error } = await supabase
         .from('subscriptions')
-        .select('*')
-        .eq('status', 'active')
+        .select(`
+            id,
+            user_id,
+            status,
+            provider,
+            provider_subscription_id,
+            current_period_start,
+            current_period_end,
+            trial_ends_at,
+            created_at,
+            plans ( slug, name )
+        `)
+        .in('status', ['trialing', 'active'])
+        .order('updated_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
 
     if (error) {
@@ -45,72 +75,46 @@ export async function fetchActiveSubscription(): Promise<Subscription | null> {
         return null;
     }
 
-    if (!data) return null;
+    if (data) {
+        const sub = mapRow(data);
+        if (sub.expiresAt && new Date(sub.expiresAt) < new Date()) {
+            return null;
+        }
+        return sub;
+    }
 
-    // Check expiry (for future time-limited plans)
-    if (data.expires_at && new Date(data.expires_at) < new Date()) {
-        await revokeSubscription(data.id);
+    const { data: grant, error: grantError } = await supabase
+        .from('access_grants')
+        .select('id, user_id, expires_at, created_at')
+        .gt('expires_at', new Date().toISOString())
+        .order('expires_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+    if (grantError) {
+        console.warn('[subscription] access grant fetch error:', grantError.message);
         return null;
     }
 
-    return mapRow(data);
+    if (!grant) return null;
+
+    return {
+        id: grant.id,
+        userId: grant.user_id,
+        planType: 'individual',
+        provider: 'manual',
+        transactionId: null,
+        status: 'manual',
+        unlockedAt: grant.created_at ?? new Date().toISOString(),
+        expiresAt: grant.expires_at,
+    };
 }
 
 /**
- * Saves a new subscription to Supabase after a successful payment.
- * Upserts so a repeated payment upgrades / refreshes the existing record.
- */
-export async function saveSubscription(
-    details: PremiumDetails,
-    userId: string,
-): Promise<Subscription | null> {
-    const supabase = getSupabase();
-    if (!supabase) return null;
-
-    // Revoke any existing active subscription first (clean slate)
-    await supabase
-        .from('subscriptions')
-        .update({ status: 'revoked', updated_at: new Date().toISOString() })
-        .eq('user_id', userId)
-        .eq('status', 'active');
-
-    const { data, error } = await supabase
-        .from('subscriptions')
-        .insert({
-            user_id: userId,
-            plan_type: details.planType,
-            provider: details.provider,
-            transaction_id: details.transactionId ?? null,
-            status: 'active',
-            unlocked_at: details.unlockedAt,
-            expires_at: null, // One-time purchase — no expiry
-        })
-        .select()
-        .single();
-
-    if (error) {
-        console.warn('[subscription] save error:', error.message);
-        return null;
-    }
-
-    return mapRow(data);
-}
-
-/**
- * Revokes a subscription by ID (marks it as revoked, not deleted).
+ * Local revoke helper. Server-side cancellation is handled by payment webhooks/admin.
  */
 export async function revokeSubscription(subscriptionId: string): Promise<void> {
-    const supabase = getSupabase();
-    if (!supabase) return;
-
-    const { error } = await supabase
-        .from('subscriptions')
-        .update({ status: 'revoked', updated_at: new Date().toISOString() })
-        .eq('id', subscriptionId);
-
-    if (error) {
-        console.warn('[subscription] revoke error:', error.message);
-    }
+    console.warn('[subscription] local revoke only; server subscription unchanged:', subscriptionId);
 }
 
 /**

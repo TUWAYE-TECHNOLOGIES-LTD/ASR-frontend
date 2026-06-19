@@ -1,10 +1,12 @@
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../constants/config";
+import { getSupabase } from "../lib/supabase";
 
 export type MobileMoneyProvider = 'mtn' | 'airtel';
+export type PaymentProvider = MobileMoneyProvider | 'flutterwave' | 'manual';
 export type PlanType = 'individual' | 'organisation';
 export type PaymentStatus = 'idle' | 'initiating' | 'pending' | 'success' | 'failed' | 'error';
 
-const PAYMENT_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/pesapal-payment`;
+const PAYMENT_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/flutterwave-payment`;
 
 export const PLAN_PRICES: Record<PlanType, number> = {
   individual: 10000,
@@ -22,10 +24,16 @@ export const PLAN_DESCRIPTIONS: Record<PlanType, string> = {
 };
 
 export interface PremiumDetails {
-  provider: MobileMoneyProvider;
+  provider: PaymentProvider;
   planType: PlanType;
   unlockedAt: string;
   transactionId?: string;
+}
+
+async function getAuthorizationHeader(): Promise<string> {
+  const supabase = getSupabase();
+  const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+  return `Bearer ${data.session?.access_token ?? SUPABASE_ANON_KEY}`;
 }
 
 export function validatePhone(phone: string, provider: MobileMoneyProvider): string | null {
@@ -50,19 +58,21 @@ export async function initiatePayment(
   provider: MobileMoneyProvider,
   phone: string,
   amount: number,
-  userId: string = "anonymous",
-  plan: string = "individual",
-): Promise<{ transactionId: string }> {
+  userId: string,
+  plan: PlanType,
+): Promise<{ transactionId: string; redirectUrl?: string }> {
   const validationError = validatePhone(phone, provider);
   if (validationError) throw new Error(validationError);
+
+  const authorization = await getAuthorizationHeader();
 
   const res = await fetch(PAYMENT_FUNCTION_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+      "Authorization": authorization,
     },
-    body: JSON.stringify({ action: "initiate", amount, phone, userId, plan }),
+    body: JSON.stringify({ action: "initiate", provider, amount, phone, userId, plan }),
   });
 
   if (!res.ok) {
@@ -71,7 +81,7 @@ export async function initiatePayment(
   }
 
   const data = await res.json();
-  return { transactionId: data.transactionId };
+  return { transactionId: data.transactionId, redirectUrl: data.redirectUrl };
 }
 
 export async function pollPaymentStatus(
@@ -82,11 +92,12 @@ export async function pollPaymentStatus(
   for (let i = 0; i < maxAttempts; i++) {
     await new Promise((r) => setTimeout(r, intervalMs));
     try {
+      const authorization = await getAuthorizationHeader();
       const res = await fetch(PAYMENT_FUNCTION_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+          "Authorization": authorization,
         },
         body: JSON.stringify({ action: "check", orderTrackingId: transactionId }),
       });

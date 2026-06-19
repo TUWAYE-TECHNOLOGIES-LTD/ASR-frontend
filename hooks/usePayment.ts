@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
 import {
   initiatePayment,
   MobileMoneyProvider,
@@ -10,7 +11,6 @@ import {
 import {
   fetchActiveSubscription,
   revokeSubscription,
-  saveSubscription,
   subscriptionToPremiumDetails,
 } from '../services/subscription.service';
 import { useAuthStore } from '../store/auth.store';
@@ -74,28 +74,31 @@ export function usePayment(): UsePaymentReturn {
       setError(null);
       setStatus('initiating');
       try {
-        const { transactionId } = await initiatePayment(provider, phone, amount);
+        if (!userId) {
+          throw new Error('Please sign in before starting a payment.');
+        }
+
+        const { transactionId, redirectUrl } = await initiatePayment(provider, phone, amount, userId, plan);
+        if (redirectUrl) {
+          await WebBrowser.openBrowserAsync(redirectUrl);
+        }
         setStatus('pending');
         const result = await pollPaymentStatus(transactionId);
 
         if (result === 'success') {
-          const details: PremiumDetails = {
-            provider,
-            planType: plan,
-            unlockedAt: new Date().toISOString(),
-            transactionId,
-          };
+          const sub = await fetchActiveSubscription();
+          const details: PremiumDetails = sub
+            ? subscriptionToPremiumDetails(sub)
+            : {
+                provider: 'flutterwave',
+                planType: plan,
+                unlockedAt: new Date().toISOString(),
+                transactionId,
+              };
 
-          // 1. Update local store immediately (instant UI feedback)
+          // The Edge Function/webhook owns DB writes; local state mirrors Supabase.
           unlock(details);
           setStatus('success');
-
-          // 2. Persist to Supabase in the background
-          if (userId) {
-            saveSubscription(details, userId).catch((err) =>
-              console.warn('[subscription] background save failed:', err),
-            );
-          }
         } else {
           setStatus('failed');
           setError('Payment was not confirmed. Please try again.');
