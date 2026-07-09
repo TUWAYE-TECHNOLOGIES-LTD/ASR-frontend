@@ -14,6 +14,11 @@ const corsHeaders = {
 };
 
 type PlanType = "individual" | "organisation";
+type FlutterwaveConfig = {
+  enabled: boolean;
+  secretKey: string;
+  redirectUrl: string;
+};
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
@@ -29,6 +34,39 @@ function normaliseUgandanPhone(phone: string): string {
   if (digits.startsWith("256")) return digits;
   if (digits.startsWith("0")) return `256${digits.slice(1)}`;
   return digits;
+}
+
+async function getFlutterwaveConfig(): Promise<FlutterwaveConfig> {
+  const fallback = {
+    enabled: true,
+    secretKey: FLUTTERWAVE_SECRET_KEY,
+    redirectUrl: APP_PAYMENT_REDIRECT_URL,
+  };
+
+  try {
+    const [{ data: settings }, { data: secret }] = await Promise.all([
+      supabase
+        .from("app_settings")
+        .select("value")
+        .eq("key", "payments_flutterwave")
+        .maybeSingle(),
+      supabase
+        .from("app_secrets")
+        .select("value")
+        .eq("name", "flutterwave_secret_key")
+        .maybeSingle(),
+    ]);
+
+    const value = (settings?.value ?? {}) as Record<string, unknown>;
+
+    return {
+      enabled: value.enabled !== false,
+      secretKey: String(secret?.value || fallback.secretKey),
+      redirectUrl: String(value.redirectUrl || fallback.redirectUrl),
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 async function getUser(req: Request) {
@@ -128,9 +166,12 @@ async function activateSubscription(params: {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (!FLUTTERWAVE_SECRET_KEY) return json({ error: "Missing FLUTTERWAVE_SECRET_KEY" }, 500);
 
   try {
+    const flutterwaveConfig = await getFlutterwaveConfig();
+    if (!flutterwaveConfig.enabled) return json({ error: "Flutterwave payments are disabled" }, 503);
+    if (!flutterwaveConfig.secretKey) return json({ error: "Missing Flutterwave secret key" }, 500);
+
     const user = await getUser(req);
     if (!user) return json({ error: "Unauthorized" }, 401);
 
@@ -152,7 +193,7 @@ serve(async (req) => {
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${FLUTTERWAVE_SECRET_KEY}`,
+            Authorization: `Bearer ${flutterwaveConfig.secretKey}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
@@ -162,7 +203,7 @@ serve(async (req) => {
             email: user.email,
             phone_number: phoneNumber,
             fullname: user.user_metadata?.full_name ?? user.email ?? "Tuwaye User",
-            redirect_url: APP_PAYMENT_REDIRECT_URL,
+            redirect_url: flutterwaveConfig.redirectUrl,
             meta: {
               user_id: user.id,
               plan_id: plan.id,
@@ -204,7 +245,7 @@ serve(async (req) => {
 
       const verifyResponse = await fetch(
         `${FLUTTERWAVE_BASE_URL}/transactions/${transactionId}/verify`,
-        { headers: { Authorization: `Bearer ${FLUTTERWAVE_SECRET_KEY}` } },
+        { headers: { Authorization: `Bearer ${flutterwaveConfig.secretKey}` } },
       );
       const verification = await verifyResponse.json();
       if (!verifyResponse.ok) return json({ status: "pending" });

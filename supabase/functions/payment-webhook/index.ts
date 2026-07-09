@@ -14,6 +14,20 @@ function json(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
+async function getPaymentWebhookSecret(): Promise<string> {
+  try {
+    const { data } = await supabase
+      .from("app_secrets")
+      .select("value")
+      .eq("name", "flutterwave_webhook_secret")
+      .maybeSingle();
+
+    return String(data?.value || PAYMENT_WEBHOOK_SECRET);
+  } catch {
+    return PAYMENT_WEBHOOK_SECRET;
+  }
+}
+
 function periodEndFor(interval: string | null): Date {
   const end = new Date();
   if (interval === "year") {
@@ -87,8 +101,9 @@ async function activateSubscription(params: {
 }
 
 serve(async (req) => {
+  const webhookSecret = await getPaymentWebhookSecret();
   const verifHash = req.headers.get("verif-hash");
-  if (!PAYMENT_WEBHOOK_SECRET || verifHash !== PAYMENT_WEBHOOK_SECRET) {
+  if (!webhookSecret || verifHash !== webhookSecret) {
     return json({ error: "Unauthorized" }, 401);
   }
 
