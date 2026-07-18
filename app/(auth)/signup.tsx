@@ -28,6 +28,8 @@ export default function SignupScreen() {
   const [guardianName, setGuardianName] = useState("");
   const [guardianPhone, setGuardianPhone] = useState("");
   const [guardianRelationship, setGuardianRelationship] = useState("");
+  const [age, setAge] = useState("");
+  const [gender, setGender] = useState<"male" | "female" | "">("");
   const [password, setPassword] = useState("");
 
   useEffect(() => {
@@ -46,7 +48,9 @@ export default function SignupScreen() {
         guardianName,
         guardianPhone,
         guardianRelationship,
-      });
+        age,
+        gender,
+      } as any);
       if (user) {
         router.replace("/(app)/home" as any);
       }
@@ -155,6 +159,83 @@ export default function SignupScreen() {
               />
             </View>
           </View>
+
+          {/* Age + Gender row */}
+          <View style={styles.rowGroup}>
+            {/* Age */}
+            <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
+              <Text style={styles.inputLabel}>Age</Text>
+              <View style={styles.inputWrapper}>
+                <MaterialCommunityIcons name="cake-variant-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
+                <TextInput
+                  value={age}
+                  onChangeText={setAge}
+                  placeholder="e.g. 12"
+                  style={styles.input}
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="number-pad"
+                  maxLength={3}
+                />
+              </View>
+            </View>
+
+            {/* Gender */}
+            <View style={[styles.inputGroup, { flex: 1.4 }]}>
+              <Text style={styles.inputLabel}>Gender</Text>
+              <View style={styles.genderRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.genderBtn,
+                    gender === "male" && styles.genderBtnActive,
+                  ]}
+                  onPress={() => setGender("male")}
+                  activeOpacity={0.8}
+                >
+                  <MaterialCommunityIcons
+                    name="gender-male"
+                    size={18}
+                    color={gender === "male" ? "white" : "#64748B"}
+                  />
+                  <Text style={[styles.genderBtnText, gender === "male" && styles.genderBtnTextActive]}>
+                    Male
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.genderBtn,
+                    gender === "female" && styles.genderBtnActiveF,
+                  ]}
+                  onPress={() => setGender("female")}
+                  activeOpacity={0.8}
+                >
+                  <MaterialCommunityIcons
+                    name="gender-female"
+                    size={18}
+                    color={gender === "female" ? "white" : "#64748B"}
+                  />
+                  <Text style={[styles.genderBtnText, gender === "female" && styles.genderBtnTextActive]}>
+                    Female
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+
+          {/* Avatar preview hint */}
+          {(age !== "" || gender !== "") && (
+            <View style={styles.avatarHint}>
+              <Text style={styles.avatarHintText}>
+                {(() => {
+                  const a = parseInt(age, 10);
+                  if (!isNaN(a) && a < 15) return "👦🏾 Kid avatar will be used for your account";
+                  if (gender === "female")  return "👩🏿 Female avatar will be used for your account";
+                  if (gender === "male")    return "👨🏾 Male avatar will be used for your account";
+                  return "Fill in age & gender to assign your avatar";
+                })()}
+              </Text>
+            </View>
+          )}
 
           <View style={styles.guardianCard}>
             <View style={styles.sectionHeader}>
@@ -316,6 +397,35 @@ const styles = StyleSheet.create({
   },
   inputIcon: { marginRight: 8 },
   input: { flex: 1, fontSize: 16, color: "#1E293B" },
+
+  rowGroup: { flexDirection: "row", alignItems: "flex-start", marginBottom: 0 },
+  genderRow: { flexDirection: "row", gap: 8, height: 50 },
+  genderBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    backgroundColor: "white",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    height: 50,
+  },
+  genderBtnActive: { backgroundColor: "#29B6F6", borderColor: "#29B6F6" },
+  genderBtnActiveF: { backgroundColor: "#EC4899", borderColor: "#EC4899" },
+  genderBtnText: { fontSize: 13, fontWeight: "600", color: "#64748B" },
+  genderBtnTextActive: { color: "white" },
+
+  avatarHint: {
+    backgroundColor: "#EFF6FF",
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+    borderLeftWidth: 3,
+    borderLeftColor: "#29B6F6",
+  },
+  avatarHintText: { fontSize: 13, color: "#1E40AF", fontWeight: "600" },
   guardianCard: {
     backgroundColor: "white",
     borderRadius: 16,

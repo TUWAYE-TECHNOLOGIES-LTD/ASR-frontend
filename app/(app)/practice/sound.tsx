@@ -149,17 +149,7 @@ export default function SoundPracticeScreen() {
     isPlayingRef,
   });
 
-  const avatarState: AvatarState = (() => {
-    if (isRecording) return "listening";
-    if (isScoring)   return "processing";
-    if (playingExample || isPlayingRef) return "talking";
-    if (score) {
-      if (score.pronunciation >= 80) return "excellent";
-      if (score.pronunciation >= 50) return "good";
-      return "tryagain";
-    }
-    return "idle";
-  })();
+
 
   return (
     <ScreenWrapper style={styles.screen}>
