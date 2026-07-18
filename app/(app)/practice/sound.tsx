@@ -131,11 +131,9 @@ export default function SoundPracticeScreen() {
     items,
     isLoadingContent,
     isRecording,
-    isPlayingRef,
     isScoring,
     score,
     scoreError,
-    playReference,
     toggleRecording,
     next,
     prev,
@@ -146,7 +144,6 @@ export default function SoundPracticeScreen() {
     isRecording,
     isScoring,
     score,
-    isPlayingRef,
   });
 
 
@@ -193,11 +190,11 @@ export default function SoundPracticeScreen() {
                 <Text style={styles.hintText}>{current.hint}</Text>
               )}
               <TouchableOpacity
-                onPress={playReference}
+                onPress={() => playAudio(current?.display ?? current?.text ?? "a")}
                 style={styles.playButton}
-                disabled={isPlayingRef}
+                disabled={isPlayingExample || isDownloading}
               >
-                {isPlayingRef ? (
+                {isPlayingExample || isDownloading ? (
                   <ActivityIndicator color={colors.primary} size="small" />
                 ) : (
                   <Ionicons

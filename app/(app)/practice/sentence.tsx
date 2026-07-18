@@ -210,11 +210,9 @@ export default function SentencePracticeScreen() {
     items,
     isLoadingContent,
     isRecording,
-    isPlayingRef,
     isScoring,
     score,
     scoreError,
-    playReference,
     toggleRecording,
     next,
     prev,
@@ -225,7 +223,6 @@ export default function SentencePracticeScreen() {
     isRecording,
     isScoring,
     score,
-    isPlayingRef,
   });
 
 
@@ -270,11 +267,11 @@ export default function SentencePracticeScreen() {
                 </Text>
               )}
               <TouchableOpacity
-                onPress={playReference}
+                onPress={() => playAudio(current?.display ?? current?.text)}
                 style={styles.playButton}
-                disabled={isPlayingRef}
+                disabled={isPlayingExample || isDownloading}
               >
-                {isPlayingRef ? (
+                {isPlayingExample || isDownloading ? (
                   <ActivityIndicator color={colors.primary} size="small" />
                 ) : (
                   <Ionicons

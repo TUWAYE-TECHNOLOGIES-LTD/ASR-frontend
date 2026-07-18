@@ -20,7 +20,8 @@ export async function synthesizeSpeech(
     );
   }
 
-  const lang = language ?? languageStore.getState().language;
+  const rawLang = language ?? languageStore.getState().language;
+  const lang = (rawLang.toLowerCase() === "lg" || rawLang.toLowerCase() === "lug") ? "lug" : "en";
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 

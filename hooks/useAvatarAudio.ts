@@ -8,7 +8,6 @@ export interface UseAvatarAudioProps {
   isRecording?: boolean;
   isScoring?: boolean;
   score?: { pronunciation: number } | null;
-  isPlayingRef?: boolean;
 }
 
 export function useAvatarAudio({
@@ -16,7 +15,6 @@ export function useAvatarAudio({
   isRecording,
   isScoring,
   score,
-  isPlayingRef,
 }: UseAvatarAudioProps) {
   const [isPlayingExample, setIsPlayingExample] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -33,8 +31,8 @@ export function useAvatarAudio({
     if (!text) return;
     try {
       setIsDownloading(true);
-      console.log("useAvatarAudio: Synthesizing speech for", text);
-      const uri = await synthesizeSpeech(text);
+      console.log("useAvatarAudio: Synthesizing speech for", text, "lang:", lang);
+      const uri = await synthesizeSpeech(text, lang as "en" | "lug");
       console.log("useAvatarAudio: Received URI:", uri);
       player.replace({ uri });
       player.play();
@@ -59,7 +57,7 @@ export function useAvatarAudio({
   const avatarState: AvatarState = (() => {
     if (isRecording) return "listening";
     if (isScoring) return "processing";
-    if (isPlayingExample || isPlayingRef) return "talking";
+    if (isPlayingExample) return "talking";
     if (score) {
       if (score.pronunciation >= 80) return "excellent";
       if (score.pronunciation >= 50) return "good";

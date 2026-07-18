@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
 import { setAudioModeAsync } from "expo-audio";
-import * as Speech from "expo-speech";
 import {
   scoreAttempt,
   ScoreResult,
@@ -104,7 +103,6 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLoadingContent, setIsLoadingContent] = useState(true);
 
-  const [isPlayingRef, setIsPlayingRef] = useState(false);
   const [isScoring, setIsScoring] = useState(false);
   const [score, setScore] = useState<ScoreResult | null>(null);
   const [scoreError, setScoreError] = useState<string | null>(null);
@@ -186,26 +184,7 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
     };
   }, [contentType, lang]);
 
-  // Play reference audio — use device Speech for all practice content (instant, no network)
-  const playReference = useCallback(async () => {
-    if (!current || isPlayingRef) return;
-    try {
-      setIsPlayingRef(true);
-      await setAudioModeAsync({
-        allowsRecording: false,
-        playsInSilentMode: true,
-      });
-      Speech.speak(current.text, {
-        language: "en",
-        rate: contentType === "sentences" ? 0.8 : 0.7,
-        onDone: () => setIsPlayingRef(false),
-        onError: () => setIsPlayingRef(false),
-      });
-    } catch (e) {
-      console.error("Reference playback error:", e);
-      setIsPlayingRef(false);
-    }
-  }, [current, isPlayingRef, contentType]);
+
 
   // Toggle recording
   const toggleRecording = useCallback(async () => {
@@ -262,11 +241,9 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
     currentIndex,
     isLoadingContent,
     isRecording,
-    isPlayingRef,
     isScoring,
     score,
     scoreError,
-    playReference,
     toggleRecording,
     next,
     prev,
