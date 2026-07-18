@@ -12,6 +12,8 @@ import {
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import RecordButton from "../../../components/audio/RecordButton";
 import { LanguageToggle } from "../../../components/LanguageToggle";
+import SpeakingAvatar, { AvatarState } from "../../../components/therapy/SpeakingAvatar";
+import { useAvatarType } from "../../../hooks/useAvatarType";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
@@ -200,6 +202,7 @@ const SENTENCE_LIBRARY: Sentence[] = [
 export default function SentencePracticeScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const avatarType = useAvatarType();
   const [rating, setRating] = useState(0);
   const [playingExample, setPlayingExample] = useState(false);
   const {
@@ -229,6 +232,18 @@ export default function SentencePracticeScreen() {
     }
   };
 
+  const avatarState: AvatarState = (() => {
+    if (isRecording) return "listening";
+    if (isScoring)   return "processing";
+    if (playingExample || isPlayingRef) return "talking";
+    if (score) {
+      if (score.pronunciation >= 80) return "excellent";
+      if (score.pronunciation >= 50) return "good";
+      return "tryagain";
+    }
+    return "idle";
+  })();
+
   return (
     <ScreenWrapper style={styles.screen}>
       <View style={styles.header}>
@@ -242,10 +257,8 @@ export default function SentencePracticeScreen() {
         <LanguageToggle />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <SpeakingAvatar state={avatarState} avatarType={avatarType} rectangular style={{ marginBottom: 8 }} />
         <View style={styles.instructionCard}>
           <Text style={styles.instructionTitle}>
             {t("sentence_instruction_title")}

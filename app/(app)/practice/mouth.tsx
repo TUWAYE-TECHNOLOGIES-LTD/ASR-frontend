@@ -14,6 +14,8 @@ import Button from "../../../components/ui/Button";
 import ExerciseTimerModal from "../../../components/practice/ExerciseTimerModal";
 import RestPeriod from "../../../components/practice/RestPeriod";
 import SessionSummary from "../../../components/practice/SessionSummary";
+import SpeakingAvatar from "../../../components/therapy/SpeakingAvatar";
+import { useAvatarType } from "../../../hooks/useAvatarType";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
@@ -33,6 +35,7 @@ interface Exercise {
 export default function MouthExercisesScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const avatarType = useAvatarType();
   const [completedExercises, setCompletedExercises] = useState<number[]>([]);
   const [sessionStartTime, setSessionStartTime] = useState(Date.now());
 
@@ -295,10 +298,8 @@ export default function MouthExercisesScreen() {
         <View style={styles.headerRightSpacer} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <SpeakingAvatar state={avatarState} avatarType={avatarType} rectangular style={{ marginBottom: 8 }} />
         {/* Instruction Card */}
         <View style={styles.instructionCard}>
           <Text style={styles.instructionTitle}>

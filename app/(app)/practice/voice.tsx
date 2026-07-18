@@ -15,6 +15,8 @@ import {
 
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import Button from "../../../components/ui/Button";
+import SpeakingAvatar from "../../../components/therapy/SpeakingAvatar";
+import { useAvatarType } from "../../../hooks/useAvatarType";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
@@ -35,6 +37,7 @@ interface VoiceRecording {
 export default function VoiceRecordingScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const avatarType = useAvatarType();
 
   const [recordings, setRecordings] = useState<VoiceRecording[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -242,10 +245,14 @@ export default function VoiceRecordingScreen() {
         <View style={styles.headerRightSpacer} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <SpeakingAvatar
+          state={playingId ? "listening" : "idle"}
+          avatarType={avatarType}
+          rectangular
+          label={playingId ? "Playing recording..." : "Review your voice"}
+          style={{ marginBottom: 8 }}
+        />
         {/* Instruction Card */}
         <View style={styles.instructionCard}>
           <Text style={styles.instructionTitle}>🎤 Your Voice Recordings</Text>

@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AvatarType } from "../components/therapy/SpeakingAvatar";
 
 const PROFILE_KEY = "user_profile";
 
@@ -12,6 +13,8 @@ export type UserProfile = {
   guardianRelationship: string;
   profileImage: string;
   patientId: string;
+  age: string;       // stored as string from TextInput
+  gender: "male" | "female" | "";
 };
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -24,6 +27,8 @@ const DEFAULT_PROFILE: UserProfile = {
   guardianRelationship: "",
   profileImage: "",
   patientId: `MV-${Math.floor(10000 + Math.random() * 90000)}`,
+  age: "",
+  gender: "",
 };
 
 export async function getProfile(): Promise<UserProfile> {
@@ -39,4 +44,19 @@ export async function saveProfile(
     PROFILE_KEY,
     JSON.stringify({ ...current, ...profile }),
   );
+}
+
+/**
+ * Derives which avatar to show based on the user's age and gender.
+ *
+ * Rules:
+ *  - Age < 15             → kid
+ *  - Age ≥ 15, female     → lady
+ *  - Age ≥ 15, male / unknown → man
+ */
+export function getAvatarType(profile: UserProfile): AvatarType {
+  const age = parseInt(profile.age, 10);
+  if (!isNaN(age) && age < 15) return "kid";
+  if (profile.gender === "female") return "lady";
+  return "man";
 }
