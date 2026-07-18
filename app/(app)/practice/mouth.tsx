@@ -14,6 +14,7 @@ import Button from "../../../components/ui/Button";
 import ExerciseTimerModal from "../../../components/practice/ExerciseTimerModal";
 import RestPeriod from "../../../components/practice/RestPeriod";
 import SessionSummary from "../../../components/practice/SessionSummary";
+
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
@@ -33,6 +34,7 @@ interface Exercise {
 export default function MouthExercisesScreen() {
   const router = useRouter();
   const { t } = useLang();
+
   const [completedExercises, setCompletedExercises] = useState<number[]>([]);
   const [sessionStartTime, setSessionStartTime] = useState(Date.now());
 
@@ -295,10 +297,8 @@ export default function MouthExercisesScreen() {
         <View style={styles.headerRightSpacer} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+
         {/* Instruction Card */}
         <View style={styles.instructionCard}>
           <Text style={styles.instructionTitle}>

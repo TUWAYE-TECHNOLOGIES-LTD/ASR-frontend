@@ -8,9 +8,9 @@ import {
 } from "../services/scoring.service";
 import { useLang } from "../contexts/LanguageContext";
 import { useAudioRecorder } from "./useAudioRecorder";
-import { recordingsRepository } from "../services/recordings.repository";
-import { sessionsRepository } from "../services/sessions.repository";
-import type { RecordingSource } from "../types/recordings.types";
+import { saveSession } from "../utils/sessions";
+import { supabase } from "../services/supabase";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const CONTENT = {
   EN: {
@@ -111,12 +111,79 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
 
   const current = items[currentIndex] ?? null;
 
-  // Load content based on current language — instant, no network
+  // Load content based on current language
   useEffect(() => {
-    setItems(CONTENT[lang][contentType]);
-    setIsLoadingContent(false);
-    setCurrentIndex(0);
-    setScore(null);
+    let isMounted = true;
+    
+    async function loadContent(silent = false) {
+      if (!silent) setIsLoadingContent(true);
+      const cacheKey = `@practice_items_${lang}_${contentType}`;
+      
+      try {
+        // 1. Try to fetch fresh data from Supabase
+        const { data, error } = await supabase
+          .from("practice_items")
+          .select("*")
+          .eq("type", contentType)
+          .eq("language", lang)
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true });
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          if (isMounted) setItems(data);
+          // Update cache
+          await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
+          return;
+        }
+      } catch (e) {
+        console.warn("Failed to fetch practice items from Supabase, falling back to cache:", e);
+      }
+
+      // 2. Fallback to AsyncStorage cache
+      try {
+        const cached = await AsyncStorage.getItem(cacheKey);
+        if (cached && isMounted) {
+          const parsed = JSON.parse(cached);
+          if (parsed && parsed.length > 0) {
+            setItems(parsed);
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("Failed to read practice items cache:", e);
+      }
+
+      // 3. Ultimate fallback to hardcoded content
+      if (isMounted) {
+        setItems(CONTENT[lang as keyof typeof CONTENT][contentType]);
+      }
+    }
+
+    loadContent().finally(() => {
+      if (isMounted) {
+        setIsLoadingContent(false);
+        setCurrentIndex(0);
+        setScore(null);
+      }
+    });
+
+    // Subscribe to realtime changes
+    const subscription = supabase
+      .channel(`practice_items_${contentType}_${lang}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "practice_items" }, () => {
+        if (isMounted) {
+          console.log("Realtime update received. Silently reloading practice items...");
+          loadContent(true);
+        }
+      })
+      .subscribe();
+
+    return () => {
+      isMounted = false;
+      supabase.removeChannel(subscription);
+    };
   }, [contentType, lang]);
 
   // Play reference audio — use device Speech for all practice content (instant, no network)
@@ -156,18 +223,12 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
     if (!audioUri || !current) return;
     setIsScoring(true);
     setScoreError(null);
-    const recordingSource: RecordingSource =
-      contentType === "sounds"
-        ? "practice_sound"
-        : contentType === "words"
-          ? "practice_word"
-          : "practice_sentence";
-
     scoreAttempt(audioUri, current.text, lang)
       .then((result) => {
         const scored = { ...result, weak_sounds: result.weak_sounds ?? [] };
         setScore(scored);
-        sessionsRepository.save({
+        // Save to sessions for therapy dashboard
+        saveSession({
           type: contentType,
           reference: current.text,
           transcription: scored.transcription,
@@ -176,21 +237,6 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
           overall: scored.overall,
           weak_sounds: scored.weak_sounds,
         }).catch(() => {});
-        recordingsRepository
-          .save({
-            audioUri,
-            transcription: scored.transcription,
-            referenceText: current.text,
-            source: recordingSource,
-            language: lang === "LG" ? "lug" : "en",
-            pronunciation: scored.pronunciation,
-            fluency: scored.fluency,
-            overallLabel: scored.overall,
-            weakSounds: scored.weak_sounds,
-          })
-          .catch((err) =>
-            console.warn("Failed to archive practice recording:", err),
-          );
       })
       .catch((e) => {
         setScoreError(e?.message ?? "Scoring failed. Please try again.");

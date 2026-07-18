@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useAudioPlayer } from "expo-audio";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -13,12 +12,14 @@ import {
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import RecordButton from "../../../components/audio/RecordButton";
 import { LanguageToggle } from "../../../components/LanguageToggle";
+import SpeakingAvatar from "../../../components/therapy/SpeakingAvatar";
+import { useAvatarType } from "../../../hooks/useAvatarType";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
-import { synthesizeSpeech } from "../../../services/tts.service";
+import { useAvatarAudio } from "../../../hooks/useAvatarAudio";
 import { cleanTranscription } from "../../../utils/text-cleanup";
 
 type PracticeMode = "list" | "individual" | "guided";
@@ -121,10 +122,9 @@ const SOUND_LIBRARY: Sound[] = [
 
 export default function SoundPracticeScreen() {
   const router = useRouter();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const avatarType = useAvatarType();
   const [rating, setRating] = useState(0);
-  const [playingExample, setPlayingExample] = useState(false);
-  const ttsPlayer = useAudioPlayer(undefined);
   const {
     current,
     currentIndex,
@@ -141,32 +141,13 @@ export default function SoundPracticeScreen() {
     prev,
   } = usePractice("sounds");
 
-  const handleHearSound = async () => {
-    try {
-      setPlayingExample(true);
-      const text =
-        current?.display ?? current?.text ?? current?.exampleWord ?? "a";
-      const uri = await synthesizeSpeech(text);
-      ttsPlayer.replace({ uri });
-      ttsPlayer.play();
-    } catch (error) {
-      console.error("Error playing sound:", error);
-      setPlayingExample(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!playingExample) return;
-
-    const interval = setInterval(() => {
-      if (!ttsPlayer.playing) {
-        setPlayingExample(false);
-        clearInterval(interval);
-      }
-    }, 100);
-
-    return () => clearInterval(interval);
-  }, [playingExample, ttsPlayer]);
+  const { avatarState, playAudio, stopAudio, isPlayingExample, isDownloading } = useAvatarAudio({
+    lang,
+    isRecording,
+    isScoring,
+    score,
+    isPlayingRef,
+  });
 
   return (
     <ScreenWrapper style={styles.screen}>
@@ -182,10 +163,8 @@ export default function SoundPracticeScreen() {
         <LanguageToggle />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <SpeakingAvatar state={avatarState} avatarType={avatarType} rectangular style={{ marginBottom: 8 }} />
         <View style={styles.instructionCard}>
           <Text style={styles.instructionTitle}>
             {t("sound_instruction_title")}
@@ -230,11 +209,11 @@ export default function SoundPracticeScreen() {
 
             {/* Hear Sound Button */}
             <TouchableOpacity
-              onPress={handleHearSound}
+              onPress={() => playAudio(current?.display ?? current?.text ?? "a")}
               style={styles.hearSoundBtn}
-              disabled={playingExample}
+              disabled={isPlayingExample || isDownloading}
             >
-              {playingExample ? (
+              {isPlayingExample || isDownloading ? (
                 <ActivityIndicator color={colors.primary} size="small" />
               ) : (
                 <>

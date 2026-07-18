@@ -12,12 +12,14 @@ import {
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import RecordButton from "../../../components/audio/RecordButton";
 import { LanguageToggle } from "../../../components/LanguageToggle";
+import SpeakingAvatar from "../../../components/therapy/SpeakingAvatar";
+import { useAvatarType } from "../../../hooks/useAvatarType";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
-import { synthesizeSpeech } from "../../../services/tts.service";
+import { useAvatarAudio } from "../../../hooks/useAvatarAudio";
 import { cleanTranscription } from "../../../utils/text-cleanup";
 
 function ScoreBar({
@@ -210,9 +212,9 @@ const WORD_LIBRARY: Word[] = [
 
 export default function WordPracticeScreen() {
   const router = useRouter();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const avatarType = useAvatarType();
   const [rating, setRating] = useState(0);
-  const [playingExample, setPlayingExample] = useState(false);
   const {
     current,
     currentIndex,
@@ -229,16 +231,13 @@ export default function WordPracticeScreen() {
     prev,
   } = usePractice("words");
 
-  const handleHearWord = async () => {
-    try {
-      setPlayingExample(true);
-      await synthesizeSpeech(current?.text || "hello");
-      setPlayingExample(false);
-    } catch (error) {
-      console.error("Error playing word:", error);
-      setPlayingExample(false);
-    }
-  };
+  const { avatarState, playAudio, stopAudio, isPlayingExample, isDownloading } = useAvatarAudio({
+    lang,
+    isRecording,
+    isScoring,
+    score,
+    isPlayingRef,
+  });
 
   return (
     <ScreenWrapper style={styles.screen}>
@@ -253,10 +252,8 @@ export default function WordPracticeScreen() {
         <LanguageToggle />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <SpeakingAvatar state={avatarState} avatarType={avatarType} rectangular style={{ marginBottom: 8 }} />
         {isLoadingContent ? (
           <ActivityIndicator
             color={colors.primary}
@@ -291,11 +288,11 @@ export default function WordPracticeScreen() {
 
             {/* Hear Word Button */}
             <TouchableOpacity
-              onPress={handleHearWord}
-              style={styles.hearSoundBtn}
-              disabled={playingExample}
+              onPress={() => playAudio(current?.display ?? current?.text)}
+              style={styles.hearWordBtn}
+              disabled={isPlayingExample || isDownloading}
             >
-              {playingExample ? (
+              {isPlayingExample || isDownloading ? (
                 <ActivityIndicator color={colors.primary} size="small" />
               ) : (
                 <>
