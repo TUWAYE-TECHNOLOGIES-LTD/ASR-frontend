@@ -104,6 +104,14 @@ export default function SpeakingAvatar({
     }
   }, [isTalking, player]);
 
+  useEffect(() => {
+    try {
+      player.replace(AVATAR_VIDEOS[avatarType]);
+      if (!isTalking) player.pause();
+    } catch (_) {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [avatarType]);
+
   // ── Animations ────────────────────────────────────────────────────────────
   const bobAnim    = useRef(new Animated.Value(0)).current;
   const scaleAnim  = useRef(new Animated.Value(1)).current;

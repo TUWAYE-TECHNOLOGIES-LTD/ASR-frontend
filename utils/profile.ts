@@ -3,6 +3,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { Alert } from "react-native";
 import { getSupabase } from "../lib/supabase";
 import { useAuthStore } from "../store/auth.store";
+import { AvatarType } from "../components/therapy/SpeakingAvatar";
 
 const PROFILE_KEY = "user_profile";
 
@@ -16,6 +17,8 @@ export type UserProfile = {
   guardianRelationship: string;
   profileImage: string;
   userId: string;
+  age: string;
+  gender: "male" | "female" | "";
 };
 
 export type SaveProfileOptions = {
@@ -40,6 +43,8 @@ const DEFAULT_PROFILE: UserProfile = {
   guardianRelationship: "",
   profileImage: "",
   userId: `MV-${Math.floor(10000 + Math.random() * 90000)}`,
+  age: "",
+  gender: "",
 };
 
 const PROFILE_COLUMNS =
@@ -467,4 +472,19 @@ export function alertSaveResult(
   }
 
   Alert.alert(successTitle, "Your changes have been saved to the server.");
+}
+
+/**
+ * Derives which avatar to show based on the user's age and gender.
+ *
+ * Rules:
+ *  - Age < 15             → kid
+ *  - Age ≥ 15, female     → lady
+ *  - Age ≥ 15, male / unknown → man
+ */
+export function getAvatarType(profile: UserProfile): AvatarType {
+  const age = parseInt(profile.age, 10);
+  if (!isNaN(age) && age < 15) return "kid";
+  if (profile.gender === "female") return "lady";
+  return "man";
 }

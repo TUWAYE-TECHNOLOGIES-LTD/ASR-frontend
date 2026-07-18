@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,10 +13,29 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLang } from "../../../contexts/LanguageContext";
 import { LanguageToggle } from "../../../components/LanguageToggle";
+import AvatarIntro from "../../../components/therapy/AvatarIntro";
+
+type ExerciseType = "sound" | "word" | "sentence" | "mouth" | "breathing" | "voice";
 
 export default function ExerciseScreen() {
   const router = useRouter();
   const { t } = useLang();
+
+  // Which exercise intro is showing
+  const [introType, setIntroType]   = useState<ExerciseType | null>(null);
+  const [introRoute, setIntroRoute] = useState<string>("");
+
+  const showIntro = (type: ExerciseType, route: string) => {
+    setIntroType(type);
+    setIntroRoute(route);
+  };
+
+  const handleIntroDone = () => {
+    const route = introRoute;
+    setIntroType(null);
+    setIntroRoute("");
+    router.push(route as any);
+  };
 
   const CATEGORIES = [
     {
@@ -23,6 +43,7 @@ export default function ExerciseScreen() {
       label: t("exercise_mouth"),
       description: t("exercise_mouth_desc"),
       route: "/(app)/practice/mouth",
+      type: "mouth" as ExerciseType,
       color: "#3B82F6",
       bgColor: "#EFF6FF",
     },
@@ -31,6 +52,7 @@ export default function ExerciseScreen() {
       label: t("exercise_sound"),
       description: t("exercise_sound_desc"),
       route: "/(app)/practice/sound",
+      type: "sound" as ExerciseType,
       color: "#8B5CF6",
       bgColor: "#F5F3FF",
     },
@@ -39,6 +61,7 @@ export default function ExerciseScreen() {
       label: t("exercise_word"),
       description: t("exercise_word_desc"),
       route: "/(app)/practice/word",
+      type: "word" as ExerciseType,
       color: "#EC4899",
       bgColor: "#FDF2F8",
     },
@@ -47,6 +70,7 @@ export default function ExerciseScreen() {
       label: t("exercise_sentence"),
       description: t("exercise_sentence_desc"),
       route: "/(app)/practice/sentence",
+      type: "sentence" as ExerciseType,
       color: "#F59E0B",
       bgColor: "#FFFBEB",
     },
@@ -55,6 +79,7 @@ export default function ExerciseScreen() {
       label: t("exercise_breathing"),
       description: t("exercise_breathing_desc"),
       route: "/(app)/practice/breathing",
+      type: "breathing" as ExerciseType,
       color: "#10B981",
       bgColor: "#F0FDF4",
     },
@@ -63,6 +88,7 @@ export default function ExerciseScreen() {
       label: t("exercise_voice"),
       description: t("exercise_voice_desc"),
       route: "/(app)/practice/voice",
+      type: "voice" as ExerciseType,
       color: "#06B6D4",
       bgColor: "#ECFEFF",
     },
@@ -70,6 +96,21 @@ export default function ExerciseScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+
+      {/* ── Avatar Intro Modal ── */}
+      <Modal
+        visible={introType !== null}
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setIntroType(null)}
+      >
+        {introType !== null && (
+          <AvatarIntro
+            exerciseType={introType}
+            onDone={handleIntroDone}
+          />
+        )}
+      </Modal>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.push("/(app)/therapy" as any)}>
@@ -97,7 +138,7 @@ export default function ExerciseScreen() {
               key={item.label}
               style={styles.card}
               activeOpacity={0.7}
-              onPress={() => router.push(item.route as any)}
+              onPress={() => showIntro(item.type, item.route)}
             >
               <View style={[styles.iconBox, { backgroundColor: item.bgColor }]}>
                 <MaterialCommunityIcons

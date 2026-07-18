@@ -12,7 +12,7 @@ import {
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
 import RecordButton from "../../../components/audio/RecordButton";
 import { LanguageToggle } from "../../../components/LanguageToggle";
-import SpeakingAvatar from "../../../components/therapy/SpeakingAvatar";
+import SpeakingAvatar, { AvatarState } from "../../../components/therapy/SpeakingAvatar";
 import { useAvatarType } from "../../../hooks/useAvatarType";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
@@ -227,6 +227,18 @@ export default function SentencePracticeScreen() {
     score,
     isPlayingRef,
   });
+
+  const avatarState: AvatarState = (() => {
+    if (isRecording) return "listening";
+    if (isScoring)   return "processing";
+    if (playingExample || isPlayingRef) return "talking";
+    if (score) {
+      if (score.pronunciation >= 80) return "excellent";
+      if (score.pronunciation >= 50) return "good";
+      return "tryagain";
+    }
+    return "idle";
+  })();
 
   return (
     <ScreenWrapper style={styles.screen}>

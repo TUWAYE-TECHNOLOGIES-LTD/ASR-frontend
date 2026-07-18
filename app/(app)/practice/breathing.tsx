@@ -3,7 +3,8 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ScreenWrapper from "../../../components/layout/ScreenWrapper";
-
+import SpeakingAvatar, { AvatarState } from "../../../components/therapy/SpeakingAvatar";
+import { useAvatarType } from "../../../hooks/useAvatarType";
 import { colors } from "../../../constants/colors";
 import { spacing } from "../../../constants/spacing";
 import { typography } from "../../../constants/typography";
@@ -23,6 +24,7 @@ interface BreathingTechnique {
 export default function BreathingExerciseScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const avatarType = useAvatarType();
 
 
   // Exercise state
@@ -83,7 +85,11 @@ export default function BreathingExerciseScreen() {
     if (!isActive) { setPhase("inhale"); setCountdown(4); }
   };
 
-
+  const avatarState: AvatarState = completed ? "success"
+    : !isActive   ? "idle"
+    : phase === "inhale" ? "listening"
+    : phase === "hold"   ? "idle"
+    : "talking";
 
   return (
     <ScreenWrapper style={styles.screen}>
@@ -96,7 +102,7 @@ export default function BreathingExerciseScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-
+        <SpeakingAvatar state={avatarState} avatarType={avatarType} rectangular style={{ marginBottom: 8 }} />
         <View style={styles.instructionCard}>
           <Text style={styles.instructionTitle}>{t("breathing_instruction_title")}</Text>
           <Text style={styles.instructionText}>{t("breathing_instruction_text")}</Text>
