@@ -1,11 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import * as ImagePicker from "expo-image-picker";
+
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
-    Image,
+
     ScrollView,
     StyleSheet,
     Switch,
@@ -29,6 +29,40 @@ export default function SettingsScreen() {
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
 
+  // Load preferences on mount
+  useEffect(() => {
+    import("@react-native-async-storage/async-storage").then(({ default: AsyncStorage }) => {
+      AsyncStorage.getItem("app_prefs").then(stored => {
+        if (stored) {
+          try {
+            const p = JSON.parse(stored);
+            if (typeof p.largeText === 'boolean') setLargeText(p.largeText);
+            if (typeof p.highContrast === 'boolean') setHighContrast(p.highContrast);
+            if (typeof p.voiceOutput === 'boolean') setVoiceOutput(p.voiceOutput);
+          } catch (e) {
+            console.error("Failed to parse prefs", e);
+          }
+        }
+      });
+    });
+  }, []);
+
+  const updatePref = async (key: string, value: boolean) => {
+    if (key === "largeText") setLargeText(value);
+    if (key === "highContrast") setHighContrast(value);
+    if (key === "voiceOutput") setVoiceOutput(value);
+
+    try {
+      const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
+      const stored = await AsyncStorage.getItem("app_prefs");
+      const p = stored ? JSON.parse(stored) : {};
+      p[key] = value;
+      await AsyncStorage.setItem("app_prefs", JSON.stringify(p));
+    } catch (e) {
+      console.error("Failed to save prefs", e);
+    }
+  };
+
   // Reload profile every time screen comes into focus (after edit-details returns)
   useFocusEffect(
     useCallback(() => {
@@ -36,35 +70,7 @@ export default function SettingsScreen() {
     }, [])
   );
 
-  const update = async (field: keyof UserProfile, value: string) => {
-    if (!profile) return;
-    const updated = { ...profile, [field]: value };
-    setProfile(updated);
-    const result = await saveProfile(updated);
-    if (!result.remoteSynced) {
-      alertSaveResult(result, "Saved");
-    }
-  };
 
-  const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert(
-        "Permission Denied",
-        "We need access to your photos to change your profile picture.",
-      );
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (!result.canceled) {
-      await update("profileImage", result.assets[0].uri);
-    }
-  };
 
   const navigateToEdit = (field: keyof UserProfile, label: string) => {
     router.push({
@@ -73,14 +79,7 @@ export default function SettingsScreen() {
     });
   };
 
-  const avatarSource = profile?.profileImage
-    ? { uri: profile.profileImage }
-    : {
-      uri:
-        "https://ui-avatars.com/api/?name=" +
-        encodeURIComponent(profile?.name || "User") +
-        "&background=29B6F6&color=fff&size=150",
-    };
+
 
   if (!profile) return null;
 
@@ -97,12 +96,7 @@ export default function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.profileSection}>
-          <View style={styles.avatarContainer}>
-            <Image source={avatarSource} style={styles.avatar} />
-            <TouchableOpacity style={styles.editAvatarBtn} onPress={pickImage}>
-              <MaterialCommunityIcons name="camera" size={14} color="white" />
-            </TouchableOpacity>
-          </View>
+
           <Text style={styles.userName}>{profile.name || "Your Name"}</Text>
         </View>
 
@@ -279,21 +273,21 @@ export default function SettingsScreen() {
             title={t("settings_large_text")}
             subtitle={t("settings_large_text_sub")}
             value={largeText}
-            onValueChange={setLargeText}
+            onValueChange={(v: boolean) => updatePref("largeText", v)}
           />
           <PreferenceItem
             icon="contrast-circle"
             title={t("settings_contrast")}
             subtitle={t("settings_contrast_sub")}
             value={highContrast}
-            onValueChange={setHighContrast}
+            onValueChange={(v: boolean) => updatePref("highContrast", v)}
           />
           <PreferenceItem
             icon="volume-high"
             title={t("settings_voice")}
             subtitle={t("settings_voice_sub")}
             value={voiceOutput}
-            onValueChange={setVoiceOutput}
+            onValueChange={(v: boolean) => updatePref("voiceOutput", v)}
             isLast
           />
         </View>
@@ -318,7 +312,7 @@ export default function SettingsScreen() {
             label="PASSWORD"
             value="••••••••••••"
             isLast
-            onPress={() => navigateToEdit("password", "Password")}
+            onPress={() => navigateToEdit("password" as any, "Password")}
           />
         </View>
 
@@ -403,28 +397,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
   scrollContent: { padding: 20 },
   profileSection: { alignItems: "center", marginBottom: 25 },
-  avatarContainer: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: "white",
-    elevation: 5,
-    padding: 3,
-  },
-  avatar: { width: "100%", height: "100%", borderRadius: 45 },
-  editAvatarBtn: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    backgroundColor: "#29B6F6",
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: "white",
-  },
+
   userName: {
     fontSize: 22,
     fontWeight: "800",

@@ -222,20 +222,7 @@ export default function SignupScreen() {
             </View>
           </View>
 
-          {/* Avatar preview hint */}
-          {(age !== "" || gender !== "") && (
-            <View style={styles.avatarHint}>
-              <Text style={styles.avatarHintText}>
-                {(() => {
-                  const a = parseInt(age, 10);
-                  if (!isNaN(a) && a < 15) return "👦🏾 Kid avatar will be used for your account";
-                  if (gender === "female")  return "👩🏿 Female avatar will be used for your account";
-                  if (gender === "male")    return "👨🏾 Male avatar will be used for your account";
-                  return "Fill in age & gender to assign your avatar";
-                })()}
-              </Text>
-            </View>
-          )}
+
 
           <View style={styles.guardianCard}>
             <View style={styles.sectionHeader}>
@@ -417,15 +404,7 @@ const styles = StyleSheet.create({
   genderBtnText: { fontSize: 13, fontWeight: "600", color: "#64748B" },
   genderBtnTextActive: { color: "white" },
 
-  avatarHint: {
-    backgroundColor: "#EFF6FF",
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-    borderLeftWidth: 3,
-    borderLeftColor: "#29B6F6",
-  },
-  avatarHintText: { fontSize: 13, color: "#1E40AF", fontWeight: "600" },
+
   guardianCard: {
     backgroundColor: "white",
     borderRadius: 16,

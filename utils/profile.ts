@@ -3,7 +3,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { Alert } from "react-native";
 import { getSupabase } from "../lib/supabase";
 import { useAuthStore } from "../store/auth.store";
-import { AvatarType } from "../components/therapy/SpeakingAvatar";
+
 
 const PROFILE_KEY = "user_profile";
 
@@ -15,7 +15,7 @@ export type UserProfile = {
   guardianName: string;
   guardianPhone: string;
   guardianRelationship: string;
-  profileImage: string;
+
   userId: string;
   age: string;
   gender: "male" | "female" | "";
@@ -41,7 +41,7 @@ const DEFAULT_PROFILE: UserProfile = {
   guardianName: "",
   guardianPhone: "",
   guardianRelationship: "",
-  profileImage: "",
+
   userId: `MV-${Math.floor(10000 + Math.random() * 90000)}`,
   age: "",
   gender: "",
@@ -58,7 +58,7 @@ function mapRowToProfile(data: Record<string, unknown>): Partial<UserProfile> {
     guardianName: (data.guardian_name as string) ?? "",
     guardianPhone: (data.guardian_phone as string) ?? "",
     guardianRelationship: (data.guardian_relationship as string) ?? "",
-    profileImage: (data.avatar_url as string) ?? "",
+
   };
 }
 
@@ -195,41 +195,7 @@ export async function clearProfileCache(): Promise<void> {
   await AsyncStorage.removeItem(PROFILE_KEY);
 }
 
-async function uploadAvatar(
-  localUri: string,
-  userId: string,
-): Promise<string | null> {
-  const supabase = getSupabase();
-  if (!supabase) return null;
 
-  try {
-    const ext = localUri.split(".").pop() ?? "jpg";
-    const remotePath = `${userId}/avatar.${ext}`;
-
-    const base64 = await FileSystem.readAsStringAsync(localUri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    const binary = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-
-    const { error: uploadError } = await supabase.storage
-      .from("avatars")
-      .upload(remotePath, binary, {
-        contentType: `image/${ext === "png" ? "png" : "jpeg"}`,
-        upsert: true,
-      });
-
-    if (uploadError) {
-      console.error("[Profile] Upload error:", uploadError.message);
-      return null;
-    }
-
-    const { data } = supabase.storage.from("avatars").getPublicUrl(remotePath);
-    return data.publicUrl;
-  } catch (e) {
-    console.error("[Profile] uploadAvatar exception:", e);
-    return null;
-  }
-}
 
 function buildProfileRowPayload(updated: UserProfile): Record<string, string> {
   const payload: Record<string, string> = {
@@ -243,9 +209,7 @@ function buildProfileRowPayload(updated: UserProfile): Record<string, string> {
   if (updated.address) {
     payload.address = updated.address;
   }
-  if (updated.profileImage && !updated.profileImage.startsWith("file://")) {
-    payload.avatar_url = updated.profileImage;
-  }
+
 
   return payload;
 }
@@ -382,37 +346,7 @@ export async function saveProfile(
 
   const { userId, error: authError } = await resolveAuthenticatedUserId(options);
 
-  let profileImage = profile.profileImage;
-  const isUpdatingImage =
-    !!profile.profileImage && profile.profileImage !== current.profileImage;
-
-  if (
-    isUpdatingImage &&
-    profileImage &&
-    userId &&
-    (profileImage.startsWith("file://") ||
-      profileImage.startsWith("content://") ||
-      profileImage.startsWith("ph://"))
-  ) {
-    try {
-      const remoteUrl = await uploadAvatar(profileImage, userId);
-      if (remoteUrl) {
-        profileImage = remoteUrl;
-      } else {
-        Alert.alert(
-          "Sync Warning",
-          "We couldn't upload your profile photo. Other profile changes will still be saved.",
-        );
-      }
-    } catch (err) {
-      console.error("[Profile] Failed to upload avatar to storage:", err);
-    }
-  }
-
   const updated: UserProfile = { ...current, ...profile };
-  if (profileImage) {
-    updated.profileImage = profileImage;
-  }
 
   await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(updated));
 
@@ -474,17 +408,4 @@ export function alertSaveResult(
   Alert.alert(successTitle, "Your changes have been saved to the server.");
 }
 
-/**
- * Derives which avatar to show based on the user's age and gender.
- *
- * Rules:
- *  - Age < 15             → kid
- *  - Age ≥ 15, female     → lady
- *  - Age ≥ 15, male / unknown → man
- */
-export function getAvatarType(profile: UserProfile): AvatarType {
-  const age = parseInt(profile.age, 10);
-  if (!isNaN(age) && age < 15) return "kid";
-  if (profile.gender === "female") return "lady";
-  return "man";
-}
+

@@ -137,7 +137,7 @@ export default function TherapyDashboard() {
     return {
       label: "Sentence Practice",
       route: "/(app)/practice/sentence",
-      icon: "format-text",
+      icon: "document-text",
     };
   }, [topWeakSounds]);
 
@@ -168,7 +168,7 @@ export default function TherapyDashboard() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => router.push("/(app)/home" as any)}>
           <MaterialCommunityIcons name="chevron-left" size={28} color="#333" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t("therapy_header")}</Text>

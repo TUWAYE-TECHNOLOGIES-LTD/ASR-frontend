@@ -6,6 +6,7 @@ export type RecordingSource =
   | "practice_sentence"
   | "practice_voice"
   | "practice_mouth"
+  | "practice_music"
   | "other";
 
 export type SpeechRecording = {

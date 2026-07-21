@@ -13,27 +13,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLang } from "../../../contexts/LanguageContext";
 import { LanguageToggle } from "../../../components/LanguageToggle";
-import AvatarIntro from "../../../components/therapy/AvatarIntro";
 
-type ExerciseType = "sound" | "word" | "sentence" | "mouth" | "breathing" | "voice";
+type ExerciseType = "sound" | "word" | "sentence" | "mouth" | "breathing" | "voice" | "music";
 
 export default function ExerciseScreen() {
   const router = useRouter();
   const { t } = useLang();
 
-  // Which exercise intro is showing
-  const [introType, setIntroType]   = useState<ExerciseType | null>(null);
-  const [introRoute, setIntroRoute] = useState<string>("");
-
   const showIntro = (type: ExerciseType, route: string) => {
-    setIntroType(type);
-    setIntroRoute(route);
-  };
-
-  const handleIntroDone = () => {
-    const route = introRoute;
-    setIntroType(null);
-    setIntroRoute("");
     router.push(route as any);
   };
 
@@ -92,25 +79,21 @@ export default function ExerciseScreen() {
       color: "#06B6D4",
       bgColor: "#ECFEFF",
     },
+    {
+      icon: "music-note-outline",
+      label: t("exercise_music"),
+      description: t("exercise_music_desc"),
+      route: "/(app)/practice/music",
+      type: "music" as ExerciseType,
+      color: "#9333EA",
+      bgColor: "#F3E8FF",
+    },
   ];
 
   return (
     <SafeAreaView style={styles.container}>
 
-      {/* ── Avatar Intro Modal ── */}
-      <Modal
-        visible={introType !== null}
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setIntroType(null)}
-      >
-        {introType !== null && (
-          <AvatarIntro
-            exerciseType={introType}
-            onDone={handleIntroDone}
-          />
-        )}
-      </Modal>
+
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.push("/(app)/therapy" as any)}>

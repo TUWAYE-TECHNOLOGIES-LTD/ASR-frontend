@@ -93,7 +93,7 @@ export default function EditDetailsScreen() {
           return;
         }
       }
-      router.back();
+      router.push("/(app)/settings" as any);
     } catch (error) {
       console.error("Error saving profile:", error);
       Alert.alert("Error", "Failed to save changes. Please try again.");
@@ -105,7 +105,7 @@ export default function EditDetailsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => router.push("/(app)/settings" as any)}>
           <MaterialCommunityIcons name="close" size={26} color="#64748B" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit {label}</Text>

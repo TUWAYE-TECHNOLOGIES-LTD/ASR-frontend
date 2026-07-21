@@ -9,10 +9,21 @@ const TIMEOUT_MS = 600_000; // 10 minutes — SALT cold start + first-time HF do
  * Calls the Luganda TTS API and returns a local file URI for playback.
  * Writing to a temp file is required for Android — data URIs don't play reliably.
  */
+export interface Viseme {
+  start: number;
+  end: number;
+  value: string;
+}
+
+export interface TTSResult {
+  uri: string;
+  visemes: Viseme[];
+}
+
 export async function synthesizeSpeech(
   text: string,
   language?: "en" | "lug",
-): Promise<string> {
+): Promise<TTSResult> {
   const trimmed = text.trim();
   if (!trimmed || trimmed === "." || trimmed.replace(/[^a-zA-Z]/g, "").length < 2) {
     throw new Error(
@@ -42,6 +53,7 @@ export async function synthesizeSpeech(
 
     const contentType = response.headers.get("content-type") ?? "";
     let base64: string;
+    let visemes: Viseme[] = [];
 
     if (contentType.includes("audio/")) {
       // Raw audio bytes from GET endpoint
@@ -54,13 +66,16 @@ export async function synthesizeSpeech(
       base64 = btoa(binary);
     } else {
       const data = await response.json();
+      if (data.visemes) {
+        visemes = data.visemes;
+      }
       if (data.audio_base64) {
         base64 = data.audio_base64;
       } else if (data.audio) {
         base64 = data.audio;
       } else if (data.audio_url || data.url) {
         // Already a URL — return directly
-        return data.audio_url ?? data.url;
+        return { uri: data.audio_url ?? data.url, visemes };
       } else {
         throw new Error("TTS response did not contain audio data");
       }
@@ -78,7 +93,7 @@ export async function synthesizeSpeech(
       throw new Error("Audio file write failed or is empty.");
     }
 
-    return fileUri;
+    return { uri: fileUri, visemes };
   } catch (err: any) {
     if (err.name === "AbortError") {
       throw new Error("TTS timed out. Please try again.");
