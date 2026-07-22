@@ -25,16 +25,19 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      router.replace("/(app)/home" as any);
-    }
-  }, [isAuthenticated, router]);
+
 
   const handleLogin = async () => {
     try {
       await login(email, password);
-      router.replace("/(app)/home" as any);
+      // Let's get the profile to check the role
+      const { getProfile } = require("../../utils/profile");
+      const profile = await getProfile();
+      if (profile.role === "therapist") {
+        router.replace("/(therapist)/dashboard" as any);
+      } else {
+        router.replace("/(app)/home" as any);
+      }
     } catch {
       // error surfaced via hook
     }

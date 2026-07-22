@@ -31,6 +31,7 @@ export default function SignupScreen() {
   const [age, setAge] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "">("");
   const [password, setPassword] = useState("");
+  const [therapistCode, setTherapistCode] = useState("");
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -50,6 +51,7 @@ export default function SignupScreen() {
         guardianRelationship,
         age,
         gender,
+        therapistCode,
       } as any);
       if (user) {
         router.replace("/(app)/home" as any);
@@ -266,6 +268,30 @@ export default function SignupScreen() {
                 placeholderTextColor="#94A3B8"
                 value={guardianRelationship}
                 onChangeText={setGuardianRelationship}
+              />
+            </View>
+          </View>
+
+          <View style={styles.guardianCard}>
+            <View style={styles.sectionHeader}>
+              <MaterialCommunityIcons
+                name="doctor"
+                size={20}
+                color="#64748B"
+              />
+              <Text style={[styles.sectionLabel, { color: "#64748B" }]}>
+                Therapist Info
+              </Text>
+            </View>
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Therapist Code (Optional)</Text>
+              <TextInput
+                placeholder="e.g. DRJANE24"
+                style={styles.cardInput}
+                placeholderTextColor="#94A3B8"
+                value={therapistCode}
+                onChangeText={setTherapistCode}
+                autoCapitalize="characters"
               />
             </View>
           </View>

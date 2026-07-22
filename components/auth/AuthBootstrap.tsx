@@ -106,7 +106,17 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
     if (inOnboarding) return;
 
     if (isAuthenticated && inAuthGroup && onLoginOrSignup) {
-      router.replace("/(app)/home" as any);
+      import("../../utils/profile").then(({ getProfile }) => {
+        getProfile().then((profile) => {
+          if (profile.role === "therapist") {
+            router.replace("/(therapist)/dashboard" as any);
+          } else {
+            router.replace("/(app)/home" as any);
+          }
+        }).catch(() => {
+          router.replace("/(app)/home" as any);
+        });
+      });
     }
   }, [isAuthenticated, isHydrated, router, segments]);
 

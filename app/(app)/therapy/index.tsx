@@ -23,6 +23,7 @@ import {
   avgScore,
   PracticeSession,
 } from "../../../utils/sessions";
+import { getPatientTasks, AssignedTask, markTaskCompleted } from "../../../utils/therapist";
 
 const PHRASES_KEY = "quick_phrases";
 
@@ -63,6 +64,7 @@ export default function TherapyDashboard() {
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [sessionLimit, setSessionLimit] = useState(8);
   const [totalPhrases, setTotalPhrases] = useState(0);
+  const [assignedTasks, setAssignedTasks] = useState<AssignedTask[]>([]);
 
   const loadData = () => {
     getRatings().then(setRatings);
@@ -71,11 +73,19 @@ export default function TherapyDashboard() {
       const list = raw ? JSON.parse(raw) : [];
       setTotalPhrases(list.length);
     });
+    getPatientTasks().then(setAssignedTasks);
   };
 
   useEffect(() => {
     loadData();
   }, []);
+
+  const handleCompleteTask = async (taskId: string) => {
+    const success = await markTaskCompleted(taskId);
+    if (success) {
+      setAssignedTasks(prev => prev.filter(t => t.id !== taskId));
+    }
+  };
 
   const avg = averageRating(ratings);
   const scores = avgScore(sessions);
@@ -190,6 +200,43 @@ export default function TherapyDashboard() {
           />
           <Text style={styles.startBtnText}>{t("therapy_start")}</Text>
         </TouchableOpacity>
+
+        {assignedTasks.length > 0 && (
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.iconBox, { backgroundColor: "#FFF3E0" }]}>
+                <MaterialCommunityIcons
+                  name="clipboard-list-outline"
+                  size={24}
+                  color="#FF9800"
+                />
+              </View>
+              <Text style={styles.cardLabel}>Therapist Tasks</Text>
+            </View>
+            <Text style={styles.weakSubtitle}>
+              Tasks assigned by {assignedTasks[0].therapist?.full_name || "your therapist"}:
+            </Text>
+            {assignedTasks.map((task) => (
+              <View key={task.id} style={styles.taskItem}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.taskType}>
+                    {task.task_type.charAt(0).toUpperCase() + task.task_type.slice(1)} Practice
+                  </Text>
+                  <Text style={styles.taskRef}>{task.content_reference}</Text>
+                  {task.notes ? (
+                    <Text style={styles.taskNotes}>{task.notes}</Text>
+                  ) : null}
+                </View>
+                <TouchableOpacity
+                  style={styles.taskCompleteBtn}
+                  onPress={() => handleCompleteTask(task.id)}
+                >
+                  <MaterialCommunityIcons name="check" size={20} color="white" />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* Stats row */}
         <View style={styles.statsRow}>
@@ -640,5 +687,38 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     elevation: 8,
+  },
+  taskItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+    gap: 12,
+  },
+  taskType: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#FF9800",
+    marginBottom: 4,
+  },
+  taskRef: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#1E293B",
+  },
+  taskNotes: {
+    fontSize: 13,
+    color: "#64748B",
+    fontStyle: "italic",
+    marginTop: 4,
+  },
+  taskCompleteBtn: {
+    backgroundColor: "#4CAF50",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });

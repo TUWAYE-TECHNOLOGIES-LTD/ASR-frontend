@@ -102,6 +102,9 @@ export async function signUp(payload: SignUpPayload): Promise<SignUpResult> {
         guardianName: payload.guardianName ?? "",
         guardianPhone: payload.guardianPhone ?? "",
         guardianRelationship: payload.guardianRelationship ?? "",
+        therapistCode: payload.therapistCode ?? "",
+        role: payload.role ?? "patient",
+        momoName: payload.momoName ?? "",
       });
       return {
         user: { id: "dev-local-user", email, fullName: payload.fullName.trim() },
@@ -124,6 +127,9 @@ export async function signUp(payload: SignUpPayload): Promise<SignUpResult> {
         guardian_name: payload.guardianName ?? "",
         guardian_phone: payload.guardianPhone ?? "",
         guardian_relationship: payload.guardianRelationship ?? "",
+        role: payload.role ?? "patient",
+        therapist_code: null,
+        momo_name: payload.momoName ?? "",
       },
     },
   });
@@ -152,6 +158,9 @@ export async function signUp(payload: SignUpPayload): Promise<SignUpResult> {
       guardianName: payload.guardianName ?? "",
       guardianPhone: payload.guardianPhone ?? "",
       guardianRelationship: payload.guardianRelationship ?? "",
+      therapistCode: payload.therapistCode ?? "",
+      role: payload.role ?? "patient",
+      momoName: payload.momoName ?? "",
     },
     { userId: user.id },
   );

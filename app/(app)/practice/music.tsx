@@ -14,6 +14,7 @@ type Track = {
   title: string;
   category: string;
   audio_url: string;
+  lyrics?: string;
 };
 
 type Category = "all" | "rhythmic" | "pitch" | "sing-along" | "ambient";
@@ -50,6 +51,13 @@ export default function MusicTherapyScreen() {
   const [playbackRecordingSound, setPlaybackRecordingSound] = useState<Audio.Sound | null>(null);
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Lyrics states
+  type ParsedLyric = { time: number; text: string };
+  const [parsedLyrics, setParsedLyrics] = useState<ParsedLyric[]>([]);
+  const lyricsScrollRef = useRef<ScrollView>(null);
+  const mainScrollRef = useRef<ScrollView>(null);
+  const lineLayouts = useRef<{y: number, height: number}[]>([]);
 
   // Reanimated values for pulse effect
   const pulseScale = useSharedValue(1);
@@ -88,6 +96,36 @@ export default function MusicTherapyScreen() {
       sound.setRateAsync(playbackRate, true, Audio.PitchCorrectionQuality.High);
     }
   }, [playbackRate, sound]);
+
+  // Find active line index for auto-scrolling
+  const activeLineIndex = useMemo(() => {
+    if (parsedLyrics.length === 0) return -1;
+    for (let i = 0; i < parsedLyrics.length; i++) {
+      const line = parsedLyrics[i];
+      const nextTime = i < parsedLyrics.length - 1 ? parsedLyrics[i+1].time : durationMillis;
+      if (positionMillis >= line.time && (positionMillis < nextTime || nextTime === 0) && line.time >= 0) {
+        return i;
+      }
+    }
+    return -1;
+  }, [positionMillis, parsedLyrics, durationMillis]);
+
+  useEffect(() => {
+    if (activeLineIndex >= 0 && lyricsScrollRef.current) {
+      const layout = lineLayouts.current[activeLineIndex];
+      if (layout) {
+        const containerHeight = 220; // Updated to match new immersive stage height
+        
+        // Calculate exact center using the real rendered height and Y position of the text
+        const scrollY = layout.y - (containerHeight / 2) + (layout.height / 2);
+        
+        lyricsScrollRef.current.scrollTo({
+          y: Math.max(0, scrollY), 
+          animated: true
+        });
+      }
+    }
+  }, [activeLineIndex, positionMillis]);
 
   const fetchTracks = async () => {
     setLoading(true);
@@ -158,6 +196,9 @@ export default function MusicTherapyScreen() {
       return;
     }
 
+    // Scroll to top to show the player
+    mainScrollRef.current?.scrollTo({ y: 0, animated: true });
+
     Alert.alert(
       "Record Practice?",
       "Would you like to record your voice while practicing so you can review it later?",
@@ -187,6 +228,12 @@ export default function MusicTherapyScreen() {
     try {
       setActiveTrack(track);
       setRecordMode(shouldRecord);
+      
+      if (track.lyrics) {
+        setParsedLyrics(parseLRC(track.lyrics));
+      } else {
+        setParsedLyrics([]);
+      }
 
       if (shouldRecord) {
         await Audio.setAudioModeAsync({
@@ -238,6 +285,18 @@ export default function MusicTherapyScreen() {
     }
   };
 
+  const seekBackward = async () => {
+    if (!sound) return;
+    const newPosition = Math.max(0, positionMillis - 10000);
+    await sound.setPositionAsync(newPosition);
+  };
+
+  const seekForward = async () => {
+    if (!sound) return;
+    const newPosition = Math.min(durationMillis, positionMillis + 10000);
+    await sound.setPositionAsync(newPosition);
+  };
+
   const handlePracticeComplete = async () => {
     if (sound) {
       await sound.pauseAsync();
@@ -272,6 +331,31 @@ export default function MusicTherapyScreen() {
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
     return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+  };
+
+  const parseLRC = (lrc: string) => {
+    if (!lrc) return [];
+    const lines = lrc.split('\n');
+    const parsed: ParsedLyric[] = [];
+    // Matches [00:15.50] or [00:15.500]
+    const timeRegEx = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/;
+    
+    for (const line of lines) {
+      const match = timeRegEx.exec(line);
+      if (match) {
+        const min = parseInt(match[1]);
+        const sec = parseInt(match[2]);
+        const msStr = match[3];
+        const ms = parseInt(msStr) * (msStr.length === 2 ? 10 : 1);
+        const timeInMillis = (min * 60 * 1000) + (sec * 1000) + ms;
+        const text = line.replace(timeRegEx, '').trim();
+        parsed.push({ time: timeInMillis, text });
+      } else if (line.trim().length > 0) {
+        // Plain text fallback
+        parsed.push({ time: 0, text: line.trim() });
+      }
+    }
+    return parsed;
   };
 
   const getInstructionForCategory = (cat: string) => {
@@ -331,6 +415,7 @@ export default function MusicTherapyScreen() {
       </View>
 
       <ScrollView 
+        ref={mainScrollRef}
         contentContainerStyle={styles.scrollContent} 
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00A8E8" />}
@@ -338,28 +423,75 @@ export default function MusicTherapyScreen() {
         
         {/* Active Player Area */}
         <View style={styles.playerContainer}>
-          <View style={styles.visualizerArea}>
-            <Animated.View style={[styles.pulseRing, animatedPulseStyle]} />
-            <View style={styles.centerDisc}>
-              <MaterialCommunityIcons 
-                name={activeTrack ? (activeTrack.category === 'rhythmic' ? 'metronome' : 'music-note') : 'headphones'} 
-                size={48} 
-                color="white" 
-              />
-            </View>
-          </View>
-          
           <Text style={styles.nowPlayingTitle}>
             {activeTrack ? activeTrack.title : "Select a track below"}
           </Text>
 
-          {/* Recording Badge */}
           {activeTrack && recordMode && (
              <View style={styles.recordingBadge}>
                 <MaterialCommunityIcons name="microphone" size={16} color="#EF4444" />
                 <Text style={styles.recordingBadgeText}>Record My Voice: ON</Text>
              </View>
           )}
+
+          {/* Immersive Stage for Lyrics and Logo */}
+          <View style={styles.immersiveStage}>
+            <View style={styles.visualizerAreaAbsolute}>
+              <View style={[styles.centerDisc, { width: 120, height: 120, borderRadius: 60, opacity: 0.15 }]}>
+                <MaterialCommunityIcons 
+                  name={activeTrack ? (activeTrack.category === 'rhythmic' ? 'metronome' : 'music-note') : 'headphones'} 
+                  size={64} 
+                  color="#00A8E8" 
+                />
+              </View>
+            </View>
+
+            {/* Karaoke Lyrics Area Overlay */}
+            {parsedLyrics.length > 0 ? (
+              <View style={styles.lyricsContainerImmersive}>
+                <ScrollView 
+                  ref={lyricsScrollRef}
+                  style={styles.lyricsScroll}
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ paddingVertical: 80 }} 
+                >
+                  {parsedLyrics.map((line, idx) => {
+                     const nextTime = idx < parsedLyrics.length - 1 ? parsedLyrics[idx+1].time : durationMillis;
+                     const isPast = positionMillis >= line.time && line.time >= 0;
+                     const isActive = positionMillis >= line.time && (positionMillis < nextTime || nextTime === 0) && line.time >= 0;
+                     
+                     return (
+                       <Text 
+                         key={idx} 
+                         onLayout={(e) => {
+                           lineLayouts.current[idx] = {
+                             y: e.nativeEvent.layout.y,
+                             height: e.nativeEvent.layout.height
+                           };
+                         }}
+                         style={[
+                           styles.lyricLine, 
+                           isActive ? styles.lyricLineActive : null,
+                           isPast && !isActive ? styles.lyricLinePast : null,
+                           { textShadowColor: 'rgba(255,255,255,0.8)', textShadowOffset: {width: 0, height: 1}, textShadowRadius: 4 }
+                         ]}
+                       >
+                         {line.text}
+                       </Text>
+                     )
+                  })}
+                </ScrollView>
+              </View>
+            ) : (
+              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                <MaterialCommunityIcons 
+                  name={activeTrack ? (activeTrack.category === 'rhythmic' ? 'metronome' : 'music-note') : 'headphones'} 
+                  size={80} 
+                  color="#E2E8F0" 
+                />
+              </View>
+            )}
+          </View>
 
           {activeTrack && (
             <>
@@ -376,24 +508,30 @@ export default function MusicTherapyScreen() {
               <View style={styles.controlsRow}>
                 {/* Loop Toggle */}
                 <TouchableOpacity 
-                  style={[styles.controlBtn, isLooping && styles.controlBtnActive]} 
+                  style={[styles.controlBtn, isLooping && styles.controlBtnActive, { minWidth: 50, padding: 8 }]} 
                   onPress={() => setIsLooping(!isLooping)}
                 >
-                  <MaterialCommunityIcons name="repeat" size={24} color={isLooping ? "#00A8E8" : "#64748B"} />
-                  <Text style={[styles.controlBtnText, isLooping && styles.controlBtnTextActive]}>
-                    {isLooping ? (t("music_loop_on") || "Loop: ON") : (t("music_loop_off") || "Loop: OFF")}
-                  </Text>
+                  <MaterialCommunityIcons name="repeat" size={26} color={isLooping ? "#00A8E8" : "#64748B"} />
+                </TouchableOpacity>
+
+                {/* Rewind */}
+                <TouchableOpacity style={styles.controlBtn} onPress={seekBackward}>
+                  <MaterialCommunityIcons name="rewind-10" size={32} color="#475569" />
                 </TouchableOpacity>
 
                 {/* Main Play/Pause */}
                 <TouchableOpacity style={styles.playPauseBtn} onPress={togglePlayback}>
-                  <MaterialCommunityIcons name={isPlaying ? "pause" : "play"} size={40} color="white" />
+                  <MaterialCommunityIcons name={isPlaying ? "pause" : "play"} size={44} color="white" />
+                </TouchableOpacity>
+
+                {/* Forward */}
+                <TouchableOpacity style={styles.controlBtn} onPress={seekForward}>
+                  <MaterialCommunityIcons name="fast-forward-10" size={32} color="#475569" />
                 </TouchableOpacity>
 
                 {/* Speed Toggle */}
-                <TouchableOpacity style={styles.controlBtn} onPress={cycleSpeed}>
-                  <MaterialCommunityIcons name="speedometer" size={24} color="#64748B" />
-                  <Text style={styles.controlBtnText}>{playbackRate}x {t("music_speed") || "Speed"}</Text>
+                <TouchableOpacity style={[styles.controlBtn, { minWidth: 50, padding: 8 }]} onPress={cycleSpeed}>
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: '#64748B' }}>{playbackRate}x</Text>
                 </TouchableOpacity>
               </View>
 
@@ -654,6 +792,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 20,
   },
+  visualizerAreaAbsolute: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 1,
+  },
+  immersiveStage: {
+    width: "100%",
+    height: 220,
+    position: 'relative',
+    marginVertical: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 24,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  lyricsContainerImmersive: {
+    width: "100%",
+    height: "100%",
+    zIndex: 10,
+  },
   centerDisc: {
     width: 100,
     height: 100,
@@ -772,6 +938,35 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 16,
     fontWeight: '700'
+  },
+
+  lyricsContainer: {
+    width: "100%",
+    height: 150,
+    marginTop: 10,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    overflow: "hidden"
+  },
+  lyricsScroll: {
+    paddingHorizontal: 16,
+  },
+  lyricLine: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#64748B",
+    textAlign: "center",
+    marginVertical: 6,
+  },
+  lyricLineActive: {
+    color: "#00A8E8",
+    fontSize: 22,
+    fontWeight: "800",
+  },
+  lyricLinePast: {
+    color: "#94A3B8",
   },
 
   sectionTitle: {

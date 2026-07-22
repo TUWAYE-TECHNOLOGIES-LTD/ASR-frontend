@@ -6,11 +6,14 @@ export type AuthUser = {
 };
 
 export type SignUpPayload = {
-  email: string;
-  password: string;
   fullName: string;
+  email: string;
+  password?: string;
   phone?: string;
   guardianName?: string;
   guardianPhone?: string;
   guardianRelationship?: string;
+  therapistCode?: string; // used during signup
+  role?: string; // used for therapist signup
+  momoName?: string; // Mobile money registered name for payouts
 };

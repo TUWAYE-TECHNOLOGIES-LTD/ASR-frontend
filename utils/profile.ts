@@ -15,6 +15,9 @@ export type UserProfile = {
   guardianName: string;
   guardianPhone: string;
   guardianRelationship: string;
+  therapistCode?: string; // used during signup
+  role?: string;
+  momoName?: string; // Mobile money registered name for payouts
 
   userId: string;
   age: string;
@@ -41,6 +44,8 @@ const DEFAULT_PROFILE: UserProfile = {
   guardianName: "",
   guardianPhone: "",
   guardianRelationship: "",
+  role: "patient",
+  momoName: "",
 
   userId: `MV-${Math.floor(10000 + Math.random() * 90000)}`,
   age: "",
@@ -48,7 +53,7 @@ const DEFAULT_PROFILE: UserProfile = {
 };
 
 const PROFILE_COLUMNS =
-  "full_name, phone, address, guardian_name, guardian_phone, guardian_relationship, avatar_url";
+  "full_name, phone, address, guardian_name, guardian_phone, guardian_relationship, avatar_url, assigned_therapist_id, therapist_code, role, momo_name";
 
 function mapRowToProfile(data: Record<string, unknown>): Partial<UserProfile> {
   return {
@@ -58,7 +63,9 @@ function mapRowToProfile(data: Record<string, unknown>): Partial<UserProfile> {
     guardianName: (data.guardian_name as string) ?? "",
     guardianPhone: (data.guardian_phone as string) ?? "",
     guardianRelationship: (data.guardian_relationship as string) ?? "",
-
+    role: (data.role as string) ?? "patient",
+    momoName: (data.momo_name as string) ?? "",
+    therapistCode: (data.therapist_code as string) ?? "",
   };
 }
 
@@ -195,21 +202,37 @@ export async function clearProfileCache(): Promise<void> {
   await AsyncStorage.removeItem(PROFILE_KEY);
 }
 
-
-
-function buildProfileRowPayload(updated: UserProfile): Record<string, string> {
-  const payload: Record<string, string> = {
+async function buildProfileRowPayload(updated: UserProfile): Promise<Record<string, any>> {
+  const payload: Record<string, any> = {
     full_name: updated.name,
     phone: updated.phone ?? "",
     guardian_name: updated.guardianName ?? "",
     guardian_phone: updated.guardianPhone ?? "",
     guardian_relationship: updated.guardianRelationship ?? "",
+    role: updated.role ?? "patient",
   };
+
+  if (updated.role === "therapist" && updated.therapistCode) {
+    payload.therapist_code = updated.therapistCode;
+  }
+  
+  if (updated.momoName) {
+    payload.momo_name = updated.momoName;
+  }
 
   if (updated.address) {
     payload.address = updated.address;
   }
-
+  
+  if (updated.therapistCode) {
+    const supabase = getSupabase();
+    if (supabase) {
+      const { data } = await supabase.from('profiles').select('id').eq('therapist_code', updated.therapistCode.trim()).single();
+      if (data?.id) {
+        payload.assigned_therapist_id = data.id;
+      }
+    }
+  }
 
   return payload;
 }
@@ -221,8 +244,8 @@ async function persistProfileRow(
   const supabase = getSupabase();
   if (!supabase) return { error: "Supabase is not configured." };
 
-  const payload = buildProfileRowPayload(updated);
-  const optionalColumns = ["avatar_url", "address"] as const;
+  const payload = await buildProfileRowPayload(updated);
+  const optionalColumns = ["avatar_url", "address", "assigned_therapist_id"] as const;
 
   for (let attempt = 0; attempt <= optionalColumns.length; attempt++) {
     const { data: existing, error: readError } = await supabase

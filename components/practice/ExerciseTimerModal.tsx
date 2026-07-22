@@ -14,7 +14,7 @@ import { spacing } from "../../constants/spacing";
 import { typography } from "../../constants/typography";
 
 interface Exercise {
-  id: number;
+  id: string;
   title: string;
   description: string;
   duration: string;
