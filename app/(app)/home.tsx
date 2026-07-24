@@ -13,6 +13,14 @@ import {
   ViewStyle,
 } from "react-native";
 import { useLang } from "../../contexts/LanguageContext";
+import { getSupabase } from "../../lib/supabase";
+
+const FALLBACK_TIPS = [
+  "Practice just 5 minutes today for big results!",
+  "Consistency is key to improving your speech.",
+  "Take deep breaths before each practice session.",
+  "Don't rush - focus on clear pronunciation.",
+];
 
 function AnimatedCard({
   style,
@@ -58,17 +66,45 @@ function AnimatedCard({
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const [tips, setTips] = useState<string[]>(FALLBACK_TIPS);
   const [currentTipIndex, setCurrentTipIndex] = useState(0);
 
-  const tips = [
-    "Practice just 5 minutes today for big results!",
-    "Consistency is key to improving your speech.",
-    "Take deep breaths before each practice session.",
-    "Don't rush - focus on clear pronunciation.",
-  ];
+  useEffect(() => {
+    async function fetchTips() {
+      try {
+        const supabase = getSupabase();
+        if (!supabase) return;
+
+        const activeLang = lang || "EN";
+
+        const { data, error } = await supabase
+          .from("app_tips")
+          .select("content")
+          .eq("is_active", true)
+          .in("language", [activeLang, "ALL"])
+          .order("sort_order", { ascending: true });
+
+        if (error) {
+          console.warn("Could not fetch app_tips from Supabase:", error.message);
+          return;
+        }
+
+        if (data && data.length > 0) {
+          const fetchedTips = data.map((item) => item.content);
+          setTips(fetchedTips);
+          setCurrentTipIndex(0);
+        }
+      } catch (err) {
+        console.warn("Failed to fetch tips dynamically:", err);
+      }
+    }
+
+    fetchTips();
+  }, [lang]);
 
   useEffect(() => {
+    if (tips.length === 0) return;
     const interval = setInterval(() => {
       setCurrentTipIndex((prev) => (prev + 1) % tips.length);
     }, 4000);
