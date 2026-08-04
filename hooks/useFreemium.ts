@@ -12,6 +12,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { usePayment } from './usePayment';
+import { fetchDetailedSubscriptionInfo, DetailedSubscriptionInfo } from '../services/subscription.service';
 
 const TRIAL_START_KEY = 'tuwaye_trial_start_v1';
 const FREE_EXERCISE_KEY = 'tuwaye_free_exercise_v1'; // which exercise type the free user picked this session
@@ -24,10 +25,20 @@ export type FreemiumStatus =
     | 'trial_expired' // trial ended, no subscription
     | 'loading';      // still resolving
 
+export type FreemiumReason =
+    | 'premium_active'
+    | 'trial_active'
+    | 'freemium_active'
+    | 'phrase_limit_reached'
+    | 'individual_expired'
+    | 'org_expired';
+
 export type ExerciseType = 'sound' | 'word' | 'sentence' | 'breathing' | 'voice' | 'mouth';
 
 export interface FreemiumState {
     status: FreemiumStatus;
+    reason: FreemiumReason;
+    orgName?: string;
     isPremium: boolean;
     isTrialActive: boolean;
     trialDaysLeft: number;
@@ -53,24 +64,30 @@ export function useFreemium(): FreemiumState {
 
     const [trialStart, setTrialStart] = useState<string | null>(null);
     const [freeExerciseType, setFreeExerciseType] = useState<ExerciseType | null>(null);
+    const [detailedInfo, setDetailedInfo] = useState<DetailedSubscriptionInfo>({
+        isPremium: false,
+        reason: 'freemium',
+    });
     const [loaded, setLoaded] = useState(false);
 
-    // Load persisted values
+    // Load persisted values and remote subscription details
     useEffect(() => {
         (async () => {
-            const [ts, fe] = await Promise.all([
+            const [ts, fe, info] = await Promise.all([
                 AsyncStorage.getItem(TRIAL_START_KEY),
                 AsyncStorage.getItem(FREE_EXERCISE_KEY),
+                fetchDetailedSubscriptionInfo(),
             ]);
             setTrialStart(ts);
             setFreeExerciseType((fe as ExerciseType | null));
+            setDetailedInfo(info);
             setLoaded(true);
         })();
-    }, []);
+    }, [isPremium]);
 
     const status: FreemiumStatus = (() => {
         if (!isHydrated || !loaded) return 'loading';
-        if (isPremium) return 'premium';
+        if (isPremium || detailedInfo.isPremium) return 'premium';
         if (!trialStart) return 'trial'; // hasn't been initialised yet — treat as trial
         const elapsed = Date.now() - new Date(trialStart).getTime();
         const days = elapsed / (1000 * 60 * 60 * 24);
@@ -86,6 +103,15 @@ export function useFreemium(): FreemiumState {
     })();
 
     const hasFullAccess = status === 'premium' || status === 'trial';
+
+    const reason: FreemiumReason = (() => {
+        if (hasFullAccess) {
+            return status === 'trial' ? 'trial_active' : 'premium_active';
+        }
+        if (detailedInfo.reason === 'org_expired') return 'org_expired';
+        if (detailedInfo.reason === 'individual_expired') return 'individual_expired';
+        return 'freemium_active';
+    })();
 
     const canAccessExercise = useCallback(
         (type: ExerciseType): boolean => {
@@ -126,6 +152,8 @@ export function useFreemium(): FreemiumState {
 
     return {
         status,
+        reason,
+        orgName: detailedInfo.orgName,
         isPremium,
         isTrialActive: status === 'trial',
         trialDaysLeft,

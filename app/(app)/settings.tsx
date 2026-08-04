@@ -5,11 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
-
     ScrollView,
     StyleSheet,
     Switch,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
 } from "react-native";
@@ -18,6 +18,13 @@ import PaymentModal from "../../components/payment/PaymentModal";
 import { useLang } from "../../contexts/LanguageContext";
 import { usePayment } from "../../hooks/usePayment";
 import { getProfile, saveProfile, alertSaveResult, UserProfile } from "../../utils/profile";
+import {
+  getMyOrganizationDetails,
+  joinOrganizationByCode,
+  OrganizationInfo,
+} from "../../services/organization.service";
+import { fetchActiveSubscription, subscriptionToPremiumDetails } from "../../services/subscription.service";
+import { usePaymentStore } from "../../store/payment.store";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -28,6 +35,12 @@ export default function SettingsScreen() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
+
+  // Organization state
+  const [orgInfo, setOrgInfo] = useState<OrganizationInfo | null>(null);
+  const [orgCodeInput, setOrgCodeInput] = useState("");
+  const [redeemingCode, setRedeemingCode] = useState(false);
+  const [showCodeInput, setShowCodeInput] = useState(false);
 
   // Load preferences on mount
   useEffect(() => {
@@ -63,12 +76,43 @@ export default function SettingsScreen() {
     }
   };
 
-  // Reload profile every time screen comes into focus (after edit-details returns)
+  // Reload profile, organization details, and subscription state every time screen comes into focus
   useFocusEffect(
     useCallback(() => {
       getProfile().then(setProfile);
+      getMyOrganizationDetails().then(setOrgInfo);
+      fetchActiveSubscription().then(sub => {
+        if (sub) {
+          usePaymentStore.getState().unlock(subscriptionToPremiumDetails(sub));
+        }
+      });
     }, [])
   );
+
+  const handleRedeemOrgCode = async () => {
+    if (!orgCodeInput.trim()) {
+      Alert.alert("Error", "Please enter an organization code.");
+      return;
+    }
+
+    setRedeemingCode(true);
+    try {
+      const result = await joinOrganizationByCode(orgCodeInput);
+      if (result.success) {
+        Alert.alert("Organization Activated!", result.message);
+        setOrgCodeInput("");
+        setShowCodeInput(false);
+        const updatedOrg = await getMyOrganizationDetails();
+        setOrgInfo(updatedOrg);
+      } else {
+        Alert.alert("Organization Code", result.message);
+      }
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "Failed to redeem code.");
+    } finally {
+      setRedeemingCode(false);
+    }
+  };
 
 
 
@@ -106,24 +150,46 @@ export default function SettingsScreen() {
           <View style={styles.premiumCard}>
             <ActivityIndicator color="#F59E0B" />
           </View>
+        ) : (orgInfo && orgInfo.status === 'active') ? (
+          <View style={styles.orgSponsoredCard}>
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="office-building-star" size={26} color="#0284C7" />
+              <View style={{ flex: 1, paddingHorizontal: 10 }}>
+                <Text style={styles.orgSponsoredTitle}>Organization Sponsored Pro</Text>
+              </View>
+              <View style={styles.orgBadge}>
+                <Text style={styles.orgBadgeText}>SPONSORED</Text>
+              </View>
+            </View>
+            <View style={{ marginTop: 8 }}>
+              <Text style={styles.orgSponsoredSub}>
+                Full Access Sponsored by <Text style={{ fontWeight: '700', color: '#0369A1' }}>{orgInfo.name}</Text>
+              </Text>
+              <Text style={styles.orgSponsoredSub}>
+                Code: {orgInfo.orgCode} · Status: Active
+              </Text>
+            </View>
+          </View>
         ) : isPremium ? (
           <View style={styles.premiumActiveCard}>
-            <View style={styles.premiumBadge}>
-              <Text style={styles.premiumBadgeText}>ACTIVE</Text>
-            </View>
-            <View style={styles.premiumActiveRow}>
-              <MaterialCommunityIcons name="crown" size={28} color="#F59E0B" />
-              <View style={{ marginLeft: 14, flex: 1 }}>
-                <Text style={styles.premiumActiveTitle}>Premium Active</Text>
-                <Text style={styles.premiumActiveSub}>
-                  {planType === 'organisation' ? 'Organisation Plan' : 'Individual Plan'} · Paid via {premiumDetails?.provider === "mtn" ? "MTN Mobile Money" : "Airtel Money"}
-                </Text>
-                {premiumDetails?.unlockedAt && (
-                  <Text style={styles.premiumActiveSub}>
-                    Since {new Date(premiumDetails.unlockedAt).toLocaleDateString()}
-                  </Text>
-                )}
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="crown" size={26} color="#F59E0B" />
+              <View style={{ flex: 1, paddingHorizontal: 10 }}>
+                <Text style={styles.premiumActiveTitle}>Individual Pro Active</Text>
               </View>
+              <View style={styles.premiumBadge}>
+                <Text style={styles.premiumBadgeText}>ACTIVE</Text>
+              </View>
+            </View>
+            <View style={{ marginTop: 8 }}>
+              <Text style={styles.premiumActiveSub}>
+                Individual Plan · Paid via {premiumDetails?.provider === "airtel" ? "Airtel Money" : "MTN Mobile Money"}
+              </Text>
+              {premiumDetails?.unlockedAt && (
+                <Text style={styles.premiumActiveSub}>
+                  Since {new Date(premiumDetails.unlockedAt).toLocaleDateString()}
+                </Text>
+              )}
             </View>
           </View>
         ) : (
@@ -154,6 +220,81 @@ export default function SettingsScreen() {
               <MaterialCommunityIcons name="lock-open-outline" size={18} color="white" />
               <Text style={styles.premiumBtnText}>Unlock Premium</Text>
             </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Organization & NGO Package Section */}
+        <SectionHeader title="Organization & NGO Access" icon="domain" color="#0284C7" />
+        {orgInfo ? (
+          <View style={styles.orgActiveCard}>
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="office-building" size={26} color="#0284C7" />
+              <View style={{ flex: 1, paddingHorizontal: 10 }}>
+                <Text style={styles.orgActiveTitle} numberOfLines={2}>{orgInfo.name}</Text>
+              </View>
+              <View style={styles.orgBadge}>
+                <Text style={styles.orgBadgeText}>ENROLLED</Text>
+              </View>
+            </View>
+            <View style={{ marginTop: 8 }}>
+              <Text style={styles.orgActiveSub}>Code: {orgInfo.orgCode}</Text>
+              <Text style={styles.orgActiveSub}>Status: {orgInfo.status.toUpperCase()}</Text>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.orgCard}>
+            <View style={styles.orgCardTop}>
+              <MaterialCommunityIcons name="office-building" size={28} color="#0284C7" />
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Text style={styles.orgCardTitle}>Join an Organization</Text>
+                <Text style={styles.orgCardSub}>
+                  Have an NGO or clinic code? Enter your code to unlock free sponsored access.
+                </Text>
+              </View>
+            </View>
+
+            {showCodeInput ? (
+              <View style={{ gap: 10, marginTop: 6 }}>
+                <TextInput
+                  style={styles.orgInput}
+                  placeholder="Enter Code (e.g. NGO-CARE-2026)"
+                  placeholderTextColor="#94A3B8"
+                  value={orgCodeInput}
+                  onChangeText={(val) => setOrgCodeInput(val.toUpperCase())}
+                  autoCapitalize="characters"
+                />
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <TouchableOpacity
+                    style={[styles.orgBtn, { backgroundColor: "#0284C7", flex: 1 }]}
+                    onPress={handleRedeemOrgCode}
+                    disabled={redeemingCode}
+                  >
+                    {redeemingCode ? (
+                      <ActivityIndicator color="white" size="small" />
+                    ) : (
+                      <>
+                        <MaterialCommunityIcons name="check-circle-outline" size={18} color="white" />
+                        <Text style={styles.orgBtnText}>Activate Code</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.orgBtn, { backgroundColor: "#E2E8F0", width: 80 }]}
+                    onPress={() => setShowCodeInput(false)}
+                  >
+                    <Text style={[styles.orgBtnText, { color: "#475569" }]}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[styles.orgBtn, { backgroundColor: "#0284C7" }]}
+                onPress={() => setShowCodeInput(true)}
+              >
+                <MaterialCommunityIcons name="ticket-confirmation-outline" size={18} color="white" />
+                <Text style={styles.orgBtnText}>Redeem Organization Code</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
@@ -541,25 +682,85 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   premiumBtnText: { color: "white", fontSize: 15, fontWeight: "800" },
+  cardHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   premiumActiveCard: {
     backgroundColor: "#FFFBEB",
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: "#FDE68A",
-    padding: 18,
-    position: "relative",
+    padding: 16,
   },
-  premiumActiveRow: { flexDirection: "row", alignItems: "center", marginTop: 4 },
   premiumActiveTitle: { fontSize: 16, fontWeight: "800", color: "#92400E" },
   premiumActiveSub: { fontSize: 12, color: "#B45309", marginTop: 2 },
   premiumBadge: {
-    position: "absolute",
-    top: 14,
-    right: 14,
     backgroundColor: "#F59E0B",
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   premiumBadgeText: { fontSize: 10, fontWeight: "800", color: "white", letterSpacing: 0.5 },
+
+  // Organization sponsored styles
+  orgSponsoredCard: {
+    backgroundColor: "#F0F9FF",
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: "#BAE6FD",
+    padding: 16,
+  },
+  orgSponsoredTitle: { fontSize: 16, fontWeight: "800", color: "#0369A1" },
+  orgSponsoredSub: { fontSize: 12, color: "#0284C7", marginTop: 2 },
+
+  // ── Organization styles ─────────────────────────────────────
+  orgCard: {
+    backgroundColor: "white",
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: "#E0F2FE",
+    padding: 18,
+    gap: 14,
+  },
+  orgCardTop: { flexDirection: "row", alignItems: "flex-start" },
+  orgCardTitle: { fontSize: 16, fontWeight: "800", color: "#1E293B" },
+  orgCardSub: { fontSize: 12, color: "#94A3B8", marginTop: 3, lineHeight: 18 },
+  orgBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 14,
+    paddingVertical: 12,
+  },
+  orgBtnText: { color: "white", fontSize: 14, fontWeight: "800" },
+  orgActiveCard: {
+    backgroundColor: "#F0F9FF",
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: "#BAE6FD",
+    padding: 16,
+  },
+  orgActiveTitle: { fontSize: 16, fontWeight: "800", color: "#0369A1" },
+  orgActiveSub: { fontSize: 12, color: "#0284C7", marginTop: 2 },
+  orgBadge: {
+    backgroundColor: "#0284C7",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  orgBadgeText: { fontSize: 10, fontWeight: "800", color: "white", letterSpacing: 0.5 },
+  orgInput: {
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: "#0F172A",
+    fontWeight: "600",
+  },
 });

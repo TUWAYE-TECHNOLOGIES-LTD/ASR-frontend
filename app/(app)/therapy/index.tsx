@@ -24,6 +24,9 @@ import {
   PracticeSession,
 } from "../../../utils/sessions";
 import { getPatientTasks, AssignedTask, markTaskCompleted } from "../../../utils/therapist";
+import { FreemiumPaywall } from "../../../components/payment/FreemiumPaywall";
+import PaymentModal from "../../../components/payment/PaymentModal";
+import { useFreemium, FREE_PHRASE_LIMIT } from "../../../hooks/useFreemium";
 
 const PHRASES_KEY = "quick_phrases";
 
@@ -59,6 +62,8 @@ function ScoreBar({ value, color }: { value: number; color: string }) {
 export default function TherapyDashboard() {
   const router = useRouter();
   const { t } = useLang();
+  const { hasFullAccess, reason, orgName, trialDaysLeft } = useFreemium();
+  const [showPaywallModal, setShowPaywallModal] = useState(false);
   const [ratings, setRatings] = useState<SpeechRating[]>([]);
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
@@ -189,9 +194,23 @@ export default function TherapyDashboard() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {!hasFullAccess && (
+          <FreemiumPaywall
+            reason={reason}
+            orgName={orgName}
+            trialDaysLeft={trialDaysLeft}
+          />
+        )}
+
         <TouchableOpacity
           style={styles.startBtn}
-          onPress={() => router.push("/(app)/exercise" as any)}
+          onPress={() => {
+            if (!hasFullAccess && (reason === 'org_expired' || reason === 'individual_expired')) {
+              setShowPaywallModal(true);
+            } else {
+              router.push("/(app)/exercise" as any);
+            }
+          }}
         >
           <MaterialCommunityIcons
             name="play-circle-outline"
@@ -520,6 +539,11 @@ export default function TherapyDashboard() {
       >
         <MaterialCommunityIcons name="phone-outline" size={30} color="white" />
       </TouchableOpacity>
+
+      <PaymentModal
+        visible={showPaywallModal}
+        onClose={() => setShowPaywallModal(false)}
+      />
     </SafeAreaView>
   );
 }

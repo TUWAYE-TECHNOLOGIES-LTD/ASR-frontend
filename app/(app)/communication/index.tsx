@@ -33,6 +33,7 @@ import { recordingsRepository } from "../../../services/recordings.repository";
 import { saveSession } from "../../../utils/therapy-sessions";
 import { cleanTranscription } from "../../../utils/text-cleanup";
 import { FreemiumPaywall } from "../../../components/payment/FreemiumPaywall";
+import PaymentModal from "../../../components/payment/PaymentModal";
 import { useFreemium, FREE_PHRASE_LIMIT } from "../../../hooks/useFreemium";
 
 const { width } = Dimensions.get("window");
@@ -56,7 +57,7 @@ interface VoiceRecording {
 export default function CommunicationScreen() {
   const router = useRouter();
   const { t, lang } = useLang();
-  const { hasFullAccess, canSavePhrase, status, trialDaysLeft } = useFreemium();
+  const { hasFullAccess, canSavePhrase, status, reason, orgName, trialDaysLeft } = useFreemium();
   const lastLangRef = useRef(lang);
   const { isRecording, audioUri, startRecording, stopRecording } =
     useAudioRecorder();
@@ -92,6 +93,7 @@ export default function CommunicationScreen() {
   const [phrases, setPhrases] = useState<QuickPhrase[]>([]);
   const [speechRating, setSpeechRating] = useState<number>(0);
   const [showRatingModal, setShowRatingModal] = useState(false);
+  const [showPaywallModal, setShowPaywallModal] = useState(false);
   const [tempRating, setTempRating] = useState<number>(0);
   const sessionStartRef = useRef<number | null>(null);
   const skipNextBatchTranscriptionRef = useRef(false);
@@ -467,7 +469,14 @@ export default function CommunicationScreen() {
     };
   }, [displayText, sourceLanguage, targetLanguage, translateEnabled]);
 
+  const isBlockedFromRecording = !hasFullAccess && (phrases.length >= FREE_PHRASE_LIMIT || reason === 'org_expired' || reason === 'individual_expired');
+
   const handleMicPress = async () => {
+    if (!isRecording && isBlockedFromRecording) {
+      setShowPaywallModal(true);
+      return;
+    }
+
     if (realtimeMode) {
       const isRealtimeSessionActive =
         realtime.status === "connecting" ||
@@ -661,18 +670,14 @@ export default function CommunicationScreen() {
         </View>
       </View>
 
-      {/* Trial / phrase limit banner */}
-      {status === 'trial' && (
+      {/* Dynamic Context-Aware Freemium / Paywall Banner */}
+      {!hasFullAccess && (
         <FreemiumPaywall
-          trialBanner
+          reason={reason}
+          phrasesCount={phrases.length}
+          maxPhrases={FREE_PHRASE_LIMIT}
+          orgName={orgName}
           trialDaysLeft={trialDaysLeft}
-          message=""
-        />
-      )}
-      {!hasFullAccess && status === 'trial_expired' && phrases.length >= FREE_PHRASE_LIMIT && (
-        <FreemiumPaywall
-          title="Phrase Limit Reached"
-          message={`Free users can store up to ${FREE_PHRASE_LIMIT} phrases. Upgrade to save unlimited phrases.`}
         />
       )}
 
@@ -1062,6 +1067,12 @@ export default function CommunicationScreen() {
           </View>
         </View>
       )}
+
+      {/* Payment / Upgrade Modal */}
+      <PaymentModal
+        visible={showPaywallModal}
+        onClose={() => setShowPaywallModal(false)}
+      />
     </SafeAreaView>
   );
 }

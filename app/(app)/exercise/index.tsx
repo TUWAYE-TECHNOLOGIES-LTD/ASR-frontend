@@ -13,14 +13,27 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLang } from "../../../contexts/LanguageContext";
 import { LanguageToggle } from "../../../components/LanguageToggle";
+import { useFreemium, ExerciseType as FreemiumExerciseType } from "../../../hooks/useFreemium";
+import { FreemiumPaywall } from "../../../components/payment/FreemiumPaywall";
+import PaymentModal from "../../../components/payment/PaymentModal";
 
 type ExerciseType = "sound" | "word" | "sentence" | "mouth" | "breathing" | "voice" | "music";
 
 export default function ExerciseScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const { hasFullAccess, canAccessExercise, setFreeExercise, reason, orgName, trialDaysLeft } = useFreemium();
+  const [showPaywallModal, setShowPaywallModal] = useState(false);
 
-  const showIntro = (type: ExerciseType, route: string) => {
+  const showIntro = async (type: ExerciseType, route: string) => {
+    const isAllowed = canAccessExercise(type as FreemiumExerciseType);
+    if (!isAllowed) {
+      setShowPaywallModal(true);
+      return;
+    }
+    if (!hasFullAccess) {
+      await setFreeExercise(type as FreemiumExerciseType);
+    }
     router.push(route as any);
   };
 
@@ -113,27 +126,44 @@ export default function ExerciseScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {!hasFullAccess && (
+          <FreemiumPaywall
+            reason={reason}
+            orgName={orgName}
+            trialDaysLeft={trialDaysLeft}
+          />
+        )}
+
         <Text style={styles.subtitle}>{t("exercise_sub")}</Text>
 
         <View style={styles.grid}>
-          {CATEGORIES.map((item) => (
-            <TouchableOpacity
-              key={item.label}
-              style={styles.card}
-              activeOpacity={0.7}
-              onPress={() => showIntro(item.type, item.route)}
-            >
-              <View style={[styles.iconBox, { backgroundColor: item.bgColor }]}>
-                <MaterialCommunityIcons
-                  name={item.icon as any}
-                  size={36}
-                  color={item.color}
-                />
-              </View>
-              <Text style={styles.cardTitle}>{item.label}</Text>
-              <Text style={styles.cardDescription}>{item.description}</Text>
-            </TouchableOpacity>
-          ))}
+          {CATEGORIES.map((item) => {
+            const isLocked = !canAccessExercise(item.type as FreemiumExerciseType);
+
+            return (
+              <TouchableOpacity
+                key={item.label}
+                style={[styles.card, isLocked && styles.cardLocked]}
+                activeOpacity={0.7}
+                onPress={() => showIntro(item.type, item.route)}
+              >
+                {isLocked && (
+                  <View style={styles.lockBadge}>
+                    <MaterialCommunityIcons name="lock" size={14} color="white" />
+                  </View>
+                )}
+                <View style={[styles.iconBox, { backgroundColor: item.bgColor }, isLocked && { opacity: 0.6 }]}>
+                  <MaterialCommunityIcons
+                    name={item.icon as any}
+                    size={36}
+                    color={item.color}
+                  />
+                </View>
+                <Text style={[styles.cardTitle, isLocked && { color: "#94A3B8" }]}>{item.label}</Text>
+                <Text style={styles.cardDescription}>{item.description}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <View style={{ height: 100 }} />
@@ -146,6 +176,11 @@ export default function ExerciseScreen() {
       >
         <MaterialCommunityIcons name="phone" size={28} color="#fff" />
       </TouchableOpacity>
+
+      <PaymentModal
+        visible={showPaywallModal}
+        onClose={() => setShowPaywallModal(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -199,6 +234,22 @@ const styles = StyleSheet.create({
       },
       android: { elevation: 2 },
     }),
+  },
+  cardLocked: {
+    backgroundColor: "#F8FAFC",
+    borderColor: "#CBD5E1",
+  },
+  lockBadge: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    backgroundColor: "#64748B",
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
   },
   iconBox: {
     width: 70,
