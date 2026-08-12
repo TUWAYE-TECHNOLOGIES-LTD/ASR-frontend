@@ -1,7 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer } from "expo-audio";
-import { useRouter, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState, useRef, useEffect } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -11,13 +11,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import ScreenWrapper from "../../../components/layout/ScreenWrapper";
-import Button from "../../../components/ui/Button";
-
+import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
 import { colors } from "../../../constants/colors";
-import { spacing } from "../../../constants/spacing";
-import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
 import { recordingsRepository } from "../../../services/recordings.repository";
 import type { SpeechRecording } from "../../../types/recordings.types";
@@ -27,20 +24,19 @@ export default function VoiceRecordingScreen() {
   const router = useRouter();
   const { t } = useLang();
 
-
   const [recordings, setRecordings] = useState<SpeechRecording[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [sessionStartTime] = useState(Date.now());
 
-  // Create a single player that we'll reuse
+  // Create a single reusable audio player
   const currentPlayer = useAudioPlayer(undefined);
 
-  // Load recordings from AsyncStorage on screen focus
+  // Load recordings on screen focus
   useFocusEffect(
     useCallback(() => {
       loadRecordings();
-    }, []),
+    }, [])
   );
 
   const loadRecordings = useCallback(async () => {
@@ -48,7 +44,10 @@ export default function VoiceRecordingScreen() {
       setIsLoading(true);
       const all = await recordingsRepository.list();
       const voiceList = all.filter(
-        (r) => r.source === "lets_talk" || r.source === "practice_voice" || r.source === "practice_music",
+        (r) =>
+          r.source === "lets_talk" ||
+          r.source === "practice_voice" ||
+          r.source === "practice_music"
       );
       setRecordings(voiceList);
     } catch (error) {
@@ -59,10 +58,9 @@ export default function VoiceRecordingScreen() {
     }
   }, []);
 
-  // Monitor playback completion
+  // Monitor audio playback completion
   useEffect(() => {
     if (!currentPlayer.playing && playingId) {
-      // Playback finished
       setPlayingId(null);
     }
   }, [currentPlayer.playing, playingId]);
@@ -71,13 +69,11 @@ export default function VoiceRecordingScreen() {
     (recording: SpeechRecording) => {
       try {
         if (playingId === recording.id) {
-          // Stop playback
           currentPlayer.pause();
           setPlayingId(null);
           return;
         }
 
-        // Replace with new audio and play
         currentPlayer.replace({ uri: recording.localAudioUri });
         currentPlayer.play();
         setPlayingId(recording.id);
@@ -87,66 +83,60 @@ export default function VoiceRecordingScreen() {
         setPlayingId(null);
       }
     },
-    [playingId, currentPlayer],
+    [playingId, currentPlayer]
   );
 
   const deleteRecording = useCallback(
     async (id: string) => {
       Alert.alert(
         "Delete Recording",
-        "Are you sure you want to delete this recording?",
+        "Are you sure you want to delete this voice sample?",
         [
-          { text: "Cancel", onPress: () => {} },
+          { text: "Cancel", style: "cancel" },
           {
             text: "Delete",
+            style: "destructive",
             onPress: async () => {
               try {
+                if (playingId === id) {
+                  currentPlayer.pause();
+                  setPlayingId(null);
+                }
                 await recordingsRepository.delete(id);
-                await loadRecordings();
+                setRecordings((prev) => prev.filter((r) => r.id !== id));
               } catch (error) {
+                console.error("Error deleting recording:", error);
                 Alert.alert("Error", "Failed to delete recording");
               }
             },
-            style: "destructive",
           },
-        ],
+        ]
       );
     },
-    [recordings],
+    [playingId, currentPlayer]
   );
 
-  // Analytics calculations
+  // Compute speech progress analytics
   const analytics = useMemo(() => {
     if (recordings.length === 0) {
       return {
         totalRecordings: 0,
-        averageRating: 0,
+        averageRating: "0.0",
         highestRating: 0,
         lowestRating: 0,
-        ratingDistribution: {},
-        trend: "no-data",
+        trend: "neutral",
       };
     }
 
-    const rated = recordings.filter((r) => (r.rating ?? 0) > 0);
-    const ratings = rated.map((r) => r.rating as number);
-    const total = ratings.length;
+    const total = recordings.length;
+    const ratings = recordings.map((r) => r.rating ?? 0);
     const sum = ratings.reduce((a, b) => a + b, 0);
     const average = sum / total;
     const highest = Math.max(...ratings);
     const lowest = Math.min(...ratings);
 
-    const distribution = {
-      5: ratings.filter((r) => r === 5).length,
-      4: ratings.filter((r) => r === 4).length,
-      3: ratings.filter((r) => r === 3).length,
-      2: ratings.filter((r) => r === 2).length,
-      1: ratings.filter((r) => r === 1).length,
-    };
-
-    // Determine trend (improvement over time)
     let trend = "stable";
-    if (total >= 2) {
+    if (total >= 4) {
       const recentAvg =
         recordings
           .slice(0, Math.ceil(total / 2))
@@ -164,32 +154,9 @@ export default function VoiceRecordingScreen() {
       averageRating: average.toFixed(1),
       highestRating: highest,
       lowestRating: lowest,
-      ratingDistribution: distribution,
       trend,
     };
   }, [recordings]);
-
-  const handleSaveAndContinue = useCallback(async () => {
-    if (recordings.length > 0) {
-      const duration = Math.floor((Date.now() - sessionStartTime) / 1000);
-      const avgRating = parseFloat(analytics.averageRating as string) || 0;
-      const score = Math.min(100, Math.round(avgRating * 20));
-
-      await saveSession({
-        exerciseType: "voice",
-        exerciseName: "Voice Recording Practice",
-        date: new Date().toISOString(),
-        duration,
-        score,
-        transcription: `${recordings.length} recording${
-          recordings.length > 1 ? "s" : ""
-        } - Avg Rating: ${analytics.averageRating} ⭐`,
-        completed: true,
-      });
-    }
-
-    router.push("/(app)/feedback" as any);
-  }, [recordings.length, sessionStartTime, analytics, router]);
 
   const handleBack = useCallback(async () => {
     if (recordings.length > 0) {
@@ -210,7 +177,7 @@ export default function VoiceRecordingScreen() {
       });
     }
 
-    router.push("/(app)/exercise" as any);
+    router.back();
   }, [recordings.length, sessionStartTime, analytics, router]);
 
   const getRatingColor = (rating: number): string => {
@@ -220,65 +187,76 @@ export default function VoiceRecordingScreen() {
   };
 
   return (
-    <ScreenWrapper style={styles.screen}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      {/* Header aligned on single line */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.headerIconButton}>
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
+        <TouchableOpacity
+          onPress={handleBack}
+          style={styles.backBtn}
+          hitSlop={10}
+        >
+          <Ionicons name="chevron-back" size={24} color="#64748B" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Voice Practice</Text>
-        <View style={styles.headerRightSpacer} />
+
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle}>Voice Sample Library</Text>
+          <Text style={styles.headerSub}>Auditory Feedback & Self-Monitoring</Text>
+        </View>
+
+        <LanguageDropdownModal />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-
-        {/* Instruction Card */}
-        <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>🎤 Your Voice Recordings</Text>
-          <Text style={styles.instructionText}>
-            Review your saved recordings from the Let's Talk page here. Each
-            recording is rated based on your feedback.
+        {/* Clinical Guidance Hero Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroBadge}>
+            <MaterialCommunityIcons name="microphone-outline" size={16} color="#00A8E8" />
+            <Text style={styles.heroBadgeText}>SELF-MONITORING BIOFEEDBACK</Text>
+          </View>
+          <Text style={styles.heroTitle}>Listen & Audit Vocal Production</Text>
+          <Text style={styles.heroDesc}>
+            Listening to your recorded voice samples strengthens auditory feedback loops, allowing you to self-correct articulation and rate of speech.
           </Text>
         </View>
 
-        {/* CTA to Let's Talk page */}
+        {/* Record New Voice Samples CTA */}
         <TouchableOpacity
           style={styles.ctaCard}
           onPress={() => router.push("/(app)/communication" as any)}
+          activeOpacity={0.85}
         >
-          <View style={styles.ctaContent}>
-            <Ionicons name="mic" size={28} color={colors.white} />
-            <Text style={styles.ctaText}>
-              Go to Let's Talk to record new voice samples
-            </Text>
+          <View style={styles.ctaIconBox}>
+            <Ionicons name="mic" size={24} color="#FFFFFF" />
           </View>
-          <Ionicons name="chevron-forward" size={24} color={colors.white} />
+          <View style={styles.ctaTextWrap}>
+            <Text style={styles.ctaTitle}>Record New Voice Sample</Text>
+            <Text style={styles.ctaSub}>Go to Let's Talk communication board</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color="#FFFFFF" />
         </TouchableOpacity>
 
         {isLoading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color="#00A8E8" />
           </View>
         ) : recordings.length === 0 ? (
           <View style={styles.emptyState}>
-            <Ionicons name="mic-off" size={48} color={colors.textSecondary} />
-            <Text style={styles.emptyStateTitle}>No Recordings Yet</Text>
+            <Ionicons name="mic-off" size={48} color="#94A3B8" />
+            <Text style={styles.emptyStateTitle}>No Voice Samples Yet</Text>
             <Text style={styles.emptyStateText}>
-              Go to "Let's Talk" and record some voice samples. They'll appear
-              here!
+              Go to "Let's Talk" board and record your voice. Your samples will automatically appear here!
             </Text>
           </View>
         ) : (
           <>
-            {/* Analytics Section */}
+            {/* Analytics Progress Grid */}
             <View style={styles.analyticsCard}>
-              <Text style={styles.analyticsTitle}>Your Progress</Text>
+              <Text style={styles.analyticsTitle}>Auditory Progress Metrics</Text>
 
               <View style={styles.analyticsGrid}>
                 <View style={styles.analyticsItem}>
-                  <Text style={styles.analyticsLabel}>Total</Text>
-                  <Text style={styles.analyticsValue}>
-                    {analytics.totalRecordings}
-                  </Text>
+                  <Text style={styles.analyticsLabel}>Total Samples</Text>
+                  <Text style={styles.analyticsValue}>{analytics.totalRecordings}</Text>
                 </View>
                 <View style={styles.analyticsItem}>
                   <Text style={styles.analyticsLabel}>Avg Rating</Text>
@@ -287,7 +265,7 @@ export default function VoiceRecordingScreen() {
                       styles.analyticsValue,
                       {
                         color: getRatingColor(
-                          parseFloat(analytics.averageRating as string),
+                          parseFloat(analytics.averageRating as string)
                         ),
                       },
                     ]}
@@ -296,463 +274,236 @@ export default function VoiceRecordingScreen() {
                   </Text>
                 </View>
                 <View style={styles.analyticsItem}>
-                  <Text style={styles.analyticsLabel}>Best</Text>
+                  <Text style={styles.analyticsLabel}>Best Score</Text>
                   <Text style={[styles.analyticsValue, { color: "#10B981" }]}>
                     {analytics.highestRating} ⭐
                   </Text>
                 </View>
               </View>
+            </View>
 
-              {/* Trend Badge */}
-              <View
-                style={[
-                  styles.trendBadge,
-                  analytics.trend === "improving" && styles.trendBadgeGood,
-                  analytics.trend === "declining" && styles.trendBadgeBad,
-                ]}
-              >
-                <Ionicons
-                  name={
-                    analytics.trend === "improving"
-                      ? "trending-up"
-                      : analytics.trend === "declining"
-                        ? "trending-down"
-                        : "remove"
-                  }
-                  size={16}
-                  color={
-                    analytics.trend === "improving"
-                      ? "#10B981"
-                      : analytics.trend === "declining"
-                        ? "#EF4444"
-                        : "#6B7280"
-                  }
-                />
-                <Text
-                  style={[
-                    styles.trendText,
-                    analytics.trend === "improving" && { color: "#10B981" },
-                    analytics.trend === "declining" && { color: "#EF4444" },
-                  ]}
-                >
-                  {analytics.trend === "improving"
-                    ? "Improving"
-                    : analytics.trend === "declining"
-                      ? "Declining"
-                      : "Stable"}
-                </Text>
-              </View>
-
-              {/* Rating Distribution */}
-              <View style={styles.distributionContainer}>
-                <Text style={styles.distributionTitle}>
-                  Rating Distribution
-                </Text>
-                {[5, 4, 3, 2, 1].map((rating) => (
-                  <View key={rating} style={styles.distributionRow}>
-                    <Text style={styles.distributionLabel}>{rating} ⭐</Text>
-                    <View style={styles.distributionBarContainer}>
-                      <View
-                        style={[
-                          styles.distributionBar,
-                          {
-                            width: `${
-                              analytics.totalRecordings > 0
-                                ? ((analytics.ratingDistribution[
-                                    rating as keyof typeof analytics.ratingDistribution
-                                  ] || 0) /
-                                    analytics.totalRecordings) *
-                                  100
-                                : 0
-                            }%`,
-                            backgroundColor: getRatingColor(rating),
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.distributionCount}>
-                      {analytics.ratingDistribution[
-                        rating as keyof typeof analytics.ratingDistribution
-                      ] || 0}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+            {/* Recordings Section Header */}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Recorded Voice Samples</Text>
+              <Text style={styles.sectionCount}>{recordings.length} Saved</Text>
             </View>
 
             {/* Recordings List */}
-            <Text style={styles.sectionTitle}>Recent Recordings</Text>
             <View style={styles.recordingsList}>
-              {recordings.map((recording) => (
-                <View key={recording.id} style={styles.recordingCard}>
-                  <View style={styles.recordingCardLeft}>
-                    <View
-                      style={[
-                        styles.recordingIconBox,
-                        {
-                          backgroundColor:
-                            getRatingColor(recording.rating ?? 0) + "20",
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name="mic"
-                        size={24}
-                        color={getRatingColor(recording.rating ?? 0)}
-                      />
-                    </View>
+              {recordings.map((recording) => {
+                const isPlaying = playingId === recording.id;
+                const rating = recording.rating ?? 0;
 
-                    <View style={styles.recordingInfo}>
-                      <Text
-                        style={styles.recordingTranscription}
-                        numberOfLines={2}
-                      >
-                        "{recording.transcription}"
-                      </Text>
-                      <Text style={styles.recordingDate}>
-                        {new Date(recording.createdAt).toLocaleString()}
-                      </Text>
-
-                      {/* Rating Stars */}
-                      <View style={styles.recordingRatingStars}>
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Ionicons
-                            key={star}
-                            name={
-                              (recording.rating ?? 0) >= star
-                                ? "star"
-                                : "star-outline"
-                            }
-                            size={14}
-                            color={
-                              (recording.rating ?? 0) >= star
-                                ? "#F59E0B"
-                                : "#D1D5DB"
-                            }
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={styles.recordingActions}>
+                return (
+                  <View key={recording.id} style={styles.recordingCard}>
                     <TouchableOpacity
-                      onPress={() => playRecording(recording)}
                       style={[
                         styles.playBtn,
-                        playingId === recording.id && styles.playBtnActive,
+                        isPlaying && { backgroundColor: "#10B981" },
                       ]}
+                      onPress={() => playRecording(recording)}
+                      activeOpacity={0.8}
                     >
                       <Ionicons
-                        name={playingId === recording.id ? "pause" : "play"}
-                        size={16}
-                        color={colors.white}
+                        name={isPlaying ? "pause" : "play"}
+                        size={22}
+                        color="#FFFFFF"
                       />
                     </TouchableOpacity>
+
+                    <View style={styles.recordingInfo}>
+                      <Text style={styles.recordingPhrase} numberOfLines={1}>
+                        {recording.transcription || recording.referenceText || "Voice Sample"}
+                      </Text>
+
+                      <View style={styles.metaRow}>
+                        <Text style={styles.recordingDate}>
+                          {new Date(recording.createdAt).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </Text>
+
+                        {rating > 0 && (
+                          <View
+                            style={[
+                              styles.ratingBadge,
+                              { backgroundColor: getRatingColor(rating) + "1A" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.ratingBadgeText,
+                                { color: getRatingColor(rating) },
+                              ]}
+                            >
+                              {rating} ⭐
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    </View>
 
                     <TouchableOpacity
                       onPress={() => deleteRecording(recording.id)}
                       style={styles.deleteBtn}
+                      hitSlop={8}
                     >
-                      <Ionicons name="trash" size={16} color="#EF4444" />
+                      <Ionicons name="trash-outline" size={20} color="#EF4444" />
                     </TouchableOpacity>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
-
-            {/* Action Buttons */}
-            <Button
-              title="Mark as Complete"
-              onPress={handleSaveAndContinue}
-              style={styles.completeButton}
-            />
           </>
         )}
       </ScrollView>
-    </ScreenWrapper>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    backgroundColor: "#EAF6FF",
-  },
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  loadingContainer: { paddingVertical: 40, alignItems: "center" },
+
+  /* Header */
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
   },
-  headerIconButton: {
-    width: 40,
-    height: 40,
+  backBtn: { padding: 4 },
+  headerTitleWrap: { alignItems: "center" },
+  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
+  headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
+
+  content: { padding: 20, paddingBottom: 40, gap: 16 },
+
+  /* Hero Banner */
+  heroCard: {
+    backgroundColor: "#0F172A",
     borderRadius: 20,
+    padding: 20,
+    gap: 8,
+  },
+  heroBadge: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.white,
+    gap: 6,
+    backgroundColor: "rgba(0, 168, 232, 0.15)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    alignSelf: "flex-start",
   },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-  },
-  headerRightSpacer: {
-    width: 40,
-    height: 40,
-  },
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  instructionCard: {
-    backgroundColor: "#FFF9E6",
-    borderRadius: 16,
-    padding: spacing.md,
-    borderLeftWidth: 4,
-    borderLeftColor: "#F59E0B",
-  },
-  instructionTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  instructionText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    lineHeight: 20,
-  },
+  heroBadgeText: { color: "#00A8E8", fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  heroTitle: { color: "#FFFFFF", fontSize: 19, fontWeight: "800" },
+  heroDesc: { color: "#94A3B8", fontSize: 13, lineHeight: 19 },
+
+  /* CTA Card */
   ctaCard: {
-    backgroundColor: colors.primary,
-    borderRadius: 16,
-    padding: spacing.lg,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    backgroundColor: "#00A8E8",
+    padding: 16,
+    borderRadius: 20,
+    gap: 14,
+    shadowColor: "#00A8E8",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
     shadowRadius: 8,
-    elevation: 2,
+    elevation: 4,
   },
-  ctaContent: {
-    flex: 1,
-    flexDirection: "row",
+  ctaIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
     alignItems: "center",
-    gap: spacing.md,
-  },
-  ctaText: {
-    flex: 1,
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.white,
-  },
-  loadingContainer: {
-    height: 200,
     justifyContent: "center",
-    alignItems: "center",
   },
+  ctaTextWrap: { flex: 1 },
+  ctaTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
+  ctaSub: { color: "#E0F2FE", fontSize: 12, marginTop: 2, fontWeight: "600" },
+
+  /* Empty State */
   emptyState: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 32,
     alignItems: "center",
-    paddingVertical: spacing.xxl,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  emptyStateTitle: {
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
-    marginTop: spacing.md,
-  },
-  emptyStateText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    textAlign: "center",
-    marginTop: spacing.sm,
-    maxWidth: 280,
-  },
+  emptyStateTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
+  emptyStateText: { fontSize: 13, color: "#64748B", textAlign: "center", lineHeight: 18 },
+
+  /* Analytics Grid */
   analyticsCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.lg,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 18,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  analyticsTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
-    marginBottom: spacing.md,
-  },
-  analyticsGrid: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
+  analyticsTitle: { fontSize: 15, fontWeight: "800", color: "#0F172A" },
+  analyticsGrid: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   analyticsItem: {
     flex: 1,
-    alignItems: "center",
-    paddingVertical: spacing.md,
     backgroundColor: "#F8FAFC",
-    borderRadius: 12,
-  },
-  analyticsLabel: {
-    fontSize: typography.sizes.xs,
-    color: colors.textSecondary,
-    marginBottom: 4,
-  },
-  analyticsValue: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
-  },
-  trendBadge: {
-    flexDirection: "row",
+    padding: 12,
+    borderRadius: 14,
     alignItems: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    backgroundColor: "#F3F4F6",
-    borderRadius: 20,
-    alignSelf: "flex-start",
-    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  trendBadgeGood: {
-    backgroundColor: "#F0FDF4",
-  },
-  trendBadgeBad: {
-    backgroundColor: "#FEF2F2",
-  },
-  trendText: {
-    fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.semibold,
-    color: "#6B7280",
-  },
-  distributionContainer: {
-    marginTop: spacing.lg,
-    paddingTop: spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
-  },
-  distributionTitle: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.md,
-  },
-  distributionRow: {
+  analyticsLabel: { fontSize: 11, fontWeight: "700", color: "#64748B" },
+  analyticsValue: { fontSize: 16, fontWeight: "800", color: "#0F172A", marginTop: 4 },
+
+  /* Section Header */
+  sectionHeader: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  distributionLabel: {
-    width: 40,
-    fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-  },
-  distributionBarContainer: {
-    flex: 1,
-    height: 8,
-    backgroundColor: "#E5E7EB",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  distributionBar: {
-    height: "100%",
-    borderRadius: 4,
-  },
-  distributionCount: {
-    width: 24,
-    textAlign: "right",
-    fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.semibold,
-    color: colors.textSecondary,
-  },
-  sectionTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
-  },
-  recordingsList: {
-    gap: spacing.md,
-  },
-  recordingCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
+    alignItems: "center",
+    marginTop: 6,
   },
-  recordingCardLeft: {
-    flex: 1,
+  sectionTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
+  sectionCount: { fontSize: 12, fontWeight: "600", color: "#64748B" },
+
+  /* Recordings List */
+  recordingsList: { gap: 12 },
+  recordingCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 14,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
-  },
-  recordingIconBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  recordingInfo: {
-    flex: 1,
-  },
-  recordingTranscription: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: 4,
-  },
-  recordingDate: {
-    fontSize: typography.sizes.xs,
-    color: colors.textSecondary,
-    marginBottom: 4,
-  },
-  recordingRatingStars: {
-    flexDirection: "row",
-    gap: 2,
-  },
-  recordingActions: {
-    flexDirection: "row",
-    gap: spacing.sm,
+    gap: 14,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
   playBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.primary,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#00A8E8",
     alignItems: "center",
     justifyContent: "center",
   },
-  playBtnActive: {
-    backgroundColor: "#F59E0B",
-  },
-  deleteBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#FEE2E2",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  completeButton: {
-    marginTop: spacing.md,
-  },
+  recordingInfo: { flex: 1, gap: 4 },
+  recordingPhrase: { fontSize: 15, fontWeight: "800", color: "#0F172A" },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  recordingDate: { fontSize: 12, color: "#64748B", fontWeight: "600" },
+  ratingBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
+  ratingBadgeText: { fontSize: 11, fontWeight: "800" },
+  deleteBtn: { padding: 8 },
 });

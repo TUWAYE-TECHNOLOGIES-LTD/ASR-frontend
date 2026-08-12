@@ -1,6 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import * as Speech from "expo-speech";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -9,125 +10,23 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import ScreenWrapper from "../../../components/layout/ScreenWrapper";
+import { SafeAreaView } from "react-native-safe-area-context";
+
 import RecordButton from "../../../components/audio/RecordButton";
-import { LanguageToggle } from "../../../components/LanguageToggle";
-import * as Speech from "expo-speech";
+import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
+import { CueHierarchyHeader, CueLevel } from "../../../components/practice/CueHierarchyHeader";
 import { colors } from "../../../constants/colors";
-import { spacing } from "../../../constants/spacing";
-import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
-
 import { cleanTranscription } from "../../../utils/text-cleanup";
-
-type PracticeMode = "list" | "individual" | "guided";
-type SoundDifficulty = "easy" | "medium" | "hard";
-
-interface Sound {
-  id: number;
-  symbol: string;
-  ipa: string;
-  description: string;
-  difficulty: SoundDifficulty;
-  exampleWord: string;
-  expectedPatterns: string[]; // Patterns to match in transcription
-  icon: string;
-}
-
-// Sound library with progression from easy to hard
-const SOUND_LIBRARY: Sound[] = [
-  {
-    id: 1,
-    symbol: "/a/",
-    ipa: "ɑː",
-    description: "Open back vowel (as in 'father')",
-    difficulty: "easy",
-    exampleWord: "ahhh",
-    expectedPatterns: ["a", "ah", "aah", "aaah"],
-    icon: "mouth-open",
-  },
-  {
-    id: 2,
-    symbol: "/m/",
-    ipa: "m",
-    description: "Bilabial nasal (lips together)",
-    difficulty: "easy",
-    exampleWord: "mmm",
-    expectedPatterns: ["m", "mm", "mmm", "hm"],
-    icon: "musical-note",
-  },
-  {
-    id: 3,
-    symbol: "/s/",
-    ipa: "s",
-    description: "Voiceless alveolar fricative",
-    difficulty: "medium",
-    exampleWord: "snake",
-    expectedPatterns: ["s", "ss", "sss", "se"],
-    icon: "bug",
-  },
-  {
-    id: 4,
-    symbol: "/f/",
-    ipa: "f",
-    description: "Voiceless labiodental fricative",
-    difficulty: "medium",
-    exampleWord: "fan",
-    expectedPatterns: ["f", "ff", "fff", "ph"],
-    icon: "leaf",
-  },
-  {
-    id: 5,
-    symbol: "/th/",
-    ipa: "θ",
-    description: "Voiceless dental fricative (as in 'think')",
-    difficulty: "hard",
-    exampleWord: "think",
-    expectedPatterns: ["th", "think", "thick"],
-    icon: "chatbubble",
-  },
-  {
-    id: 6,
-    symbol: "/r/",
-    ipa: "r",
-    description: "Alveolar approximant",
-    difficulty: "hard",
-    exampleWord: "red",
-    expectedPatterns: ["r", "rr", "rrr", "ar"],
-    icon: "ribbon",
-  },
-  {
-    id: 7,
-    symbol: "/l/",
-    ipa: "l",
-    description: "Alveolar lateral approximant",
-    difficulty: "medium",
-    exampleWord: "light",
-    expectedPatterns: ["l", "ll", "la", "el"],
-    icon: "bulb",
-  },
-  {
-    id: 8,
-    symbol: "/z/",
-    ipa: "z",
-    description: "Voiced alveolar fricative",
-    difficulty: "medium",
-    exampleWord: "zebra",
-    expectedPatterns: ["z", "zz", "zzz", "ze"],
-    icon: "flash",
-  },
-];
 
 export default function SoundPracticeScreen() {
   const router = useRouter();
   const { t, lang } = useLang();
-
-  const [rating, setRating] = useState(0);
   const {
     current,
-    currentIndex,
     items,
+    currentIndex,
     isLoadingContent,
     isRecording,
     isScoring,
@@ -138,7 +37,35 @@ export default function SoundPracticeScreen() {
     prev,
   } = usePractice("sounds");
 
+  // Cue Hierarchy State (Level 1: Full Support -> Level 4: Independent Memory Recall)
+  const [cueLevel, setCueLevel] = useState<CueLevel>(1);
+  const [consecutiveSuccessCount, setConsecutiveSuccessCount] = useState(0);
   const [isPlayingExample, setIsPlayingExample] = useState(false);
+  const [revealedMemory, setRevealedMemory] = useState(false);
+
+  // Reset memory reveal when current sound changes
+  useEffect(() => {
+    setRevealedMemory(false);
+  }, [currentIndex, cueLevel]);
+
+  // Update cue level dynamically based on AI scoring feedback
+  useEffect(() => {
+    if (score) {
+      const overallScore = Number(score.overall || 0);
+      if (overallScore >= 75) {
+        const nextCount = consecutiveSuccessCount + 1;
+        if (nextCount >= 3) {
+          setConsecutiveSuccessCount(0);
+          if (cueLevel < 4) setCueLevel((cueLevel + 1) as CueLevel);
+        } else {
+          setConsecutiveSuccessCount(nextCount);
+        }
+      } else if (overallScore < 50) {
+        setConsecutiveSuccessCount(0);
+      }
+    }
+  }, [score]);
+
   const playAudio = (text: string) => {
     if (isPlayingExample) {
       Speech.stop();
@@ -154,415 +81,380 @@ export default function SoundPracticeScreen() {
     });
   };
 
-
-
   return (
-    <ScreenWrapper style={styles.screen}>
-      {/* Main List View */}
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      {/* Header aligned on single line */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => router.push("/(app)/exercise" as any)}
-          style={styles.headerIconButton}
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          hitSlop={10}
         >
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
+          <Ionicons name="chevron-back" size={24} color="#64748B" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("sound_header")}</Text>
-        <LanguageToggle />
+
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle}>Phoneme & Sound Drills</Text>
+          <Text style={styles.headerSub}>Vowel & Consonant Isolation</Text>
+        </View>
+
+        <LanguageDropdownModal />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Cue Hierarchy Guidance Bar */}
+        <CueHierarchyHeader
+          cueLevel={cueLevel}
+          consecutiveSuccessCount={consecutiveSuccessCount}
+          onSelectLevel={setCueLevel}
+        />
 
-        <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>
-            {t("sound_instruction_title")}
-          </Text>
-          <Text style={styles.instructionText}>
-            {t("sound_instruction_text")}
+        {/* Clinical Guidance Hero Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroBadge}>
+            <MaterialCommunityIcons name="volume-high" size={16} color="#00A8E8" />
+            <Text style={styles.heroBadgeText}>ARTICULATION REHABILITATION</Text>
+          </View>
+          <Text style={styles.heroTitle}>Isolate Individual Phonemes</Text>
+          <Text style={styles.heroDesc}>
+            Practice clear vowel sounds and consonant placements to improve speech intelligibility before attempting complex words.
           </Text>
         </View>
 
         {isLoadingContent ? (
-          <ActivityIndicator
-            color={colors.primary}
-            size="large"
-            style={{ marginTop: 40 }}
-          />
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator color="#00A8E8" size="large" />
+          </View>
         ) : current ? (
           <>
-            {/* Prompt card */}
+            {/* Phoneme Prompt Card for Levels L1, L2, L3, L4 */}
             <View style={styles.promptCard}>
+              {/* Level Indicator Badge */}
+              <View style={styles.levelBadgeRow}>
+                <View
+                  style={[
+                    styles.levelPillBadge,
+                    cueLevel === 1 && { backgroundColor: "#ECFDF5" },
+                    cueLevel === 2 && { backgroundColor: "#F0F9FF" },
+                    cueLevel === 3 && { backgroundColor: "#FEF3C7" },
+                    cueLevel === 4 && { backgroundColor: "#F3E8FF" },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.levelPillText,
+                      cueLevel === 1 && { color: "#059669" },
+                      cueLevel === 2 && { color: "#00A8E8" },
+                      cueLevel === 3 && { color: "#D97706" },
+                      cueLevel === 4 && { color: "#7C3AED" },
+                    ]}
+                  >
+                    {cueLevel === 1 && "LEVEL 1: FULL SUPPORT"}
+                    {cueLevel === 2 && "LEVEL 2: PARTIAL PHONETIC HINT"}
+                    {cueLevel === 3 && "LEVEL 3: MINIMAL SUPPORT (NO AUDIO)"}
+                    {cueLevel === 4 && "LEVEL 4: INDEPENDENT RECALL"}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Display Text according to Cue Hierarchy Level */}
               <Text style={styles.promptText}>
-                {current.display ?? current.text}
+                {cueLevel === 1 && (current.display ?? current.text)}
+                {cueLevel === 2 && ((current.display ?? current.text)[0] || "") + "..."}
+                {cueLevel === 3 && (current.display ?? current.text)}
+                {cueLevel === 4 &&
+                  (revealedMemory
+                    ? current.display ?? current.text
+                    : "[ Speak Sound From Memory ]")}
               </Text>
-              {current.hint && (
-                <Text style={styles.hintText}>{current.hint}</Text>
+
+              {/* Level 1 & Level 2 Hints */}
+              {cueLevel === 1 && current.hint && (
+                <Text style={styles.hintText}>Phonetic Cue: {current.hint}</Text>
               )}
-              <TouchableOpacity
-                onPress={() => playAudio(current?.display ?? current?.text ?? "a")}
-                style={styles.playButton}
-                disabled={isPlayingExample}
-              >
-                {isPlayingExample ? (
-                  <ActivityIndicator color={colors.primary} size="small" />
-                ) : (
+              {cueLevel === 2 && (
+                <Text style={styles.hintTextSecondary}>
+                  First sound cue provided: {((current.display ?? current.text)[0] || "").toUpperCase()}
+                </Text>
+              )}
+              {cueLevel === 3 && (
+                <Text style={styles.hintTextSecondary}>
+                  Text target only. Produce sound without audio assistance.
+                </Text>
+              )}
+
+              {/* Level 4 Memory Peek Option */}
+              {cueLevel === 4 && (
+                <TouchableOpacity
+                  style={styles.revealBtn}
+                  onPress={() => setRevealedMemory((prev) => !prev)}
+                  activeOpacity={0.8}
+                >
                   <Ionicons
-                    name="volume-high"
-                    size={22}
-                    color={colors.primary}
+                    name={revealedMemory ? "eye-off-outline" : "eye-outline"}
+                    size={16}
+                    color="#7C3AED"
                   />
-                )}
-              </TouchableOpacity>
+                  <Text style={styles.revealBtnText}>
+                    {revealedMemory ? "Hide Target" : "Peek Target Sound"}
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {/* Audio Playback Model (Available on Level 1 & Level 2) */}
+              {cueLevel <= 2 && (
+                <TouchableOpacity
+                  onPress={() => playAudio(current?.display ?? current?.text ?? "a")}
+                  style={styles.audioBtn}
+                  disabled={isPlayingExample}
+                  activeOpacity={0.8}
+                >
+                  {isPlayingExample ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <>
+                      <Ionicons name="volume-high" size={18} color="#FFFFFF" />
+                      <Text style={styles.audioBtnText}>Hear Target Sound</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
             </View>
 
-            <TouchableOpacity
-              onPress={() => playAudio(current?.display ?? current?.text ?? "a")}
-              style={styles.hearSoundBtn}
-              disabled={isPlayingExample}
-            >
-              {isPlayingExample ? (
-                <ActivityIndicator color={colors.primary} size="small" />
-              ) : (
-                <>
-                  <Ionicons
-                    name="volume-high"
-                    size={18}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.hearSoundText}>
-                    {t("practice_hear_sound") || "Hear Sound"}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            {/* Navigation */}
+            {/* Navigation Bar */}
             <View style={styles.navRow}>
-              <TouchableOpacity onPress={prev} style={styles.navBtn}>
-                <Ionicons
-                  name="chevron-back"
-                  size={20}
-                  color={colors.primary}
-                />
+              <TouchableOpacity onPress={prev} style={styles.navBtn} activeOpacity={0.8}>
+                <Ionicons name="chevron-back" size={20} color="#00A8E8" />
+                <Text style={styles.navBtnText}>Prev</Text>
               </TouchableOpacity>
               <Text style={styles.navLabel}>
-                {currentIndex + 1} / {items.length}
+                Sound {currentIndex + 1} of {items.length}
               </Text>
-              <TouchableOpacity onPress={next} style={styles.navBtn}>
-                <Ionicons
-                  name="chevron-forward"
-                  size={20}
-                  color={colors.primary}
-                />
+              <TouchableOpacity onPress={next} style={styles.navBtn} activeOpacity={0.8}>
+                <Text style={styles.navBtnText}>Next</Text>
+                <Ionicons name="chevron-forward" size={20} color="#00A8E8" />
               </TouchableOpacity>
             </View>
 
-            {/* Record */}
+            {/* Microphone & Recording Section */}
             <View style={styles.micSection}>
               <RecordButton
                 isRecording={isRecording}
                 onPress={toggleRecording}
-                style={styles.recordButton}
               />
               <Text style={styles.recordHint}>
                 {isRecording
-                  ? t("practice_recording")
-                  : t("practice_tap_record")}
+                  ? "Listening... Speak the sound clearly"
+                  : isScoring
+                  ? "Analyzing phoneme accuracy..."
+                  : "Tap microphone to record target sound"}
               </Text>
             </View>
 
-            {/* Scoring */}
-            {isScoring && (
-              <View style={styles.scoringRow}>
-                <ActivityIndicator color={colors.primary} size="small" />
-                <Text style={styles.scoringText}>Analysing...</Text>
+            {/* AI Score Feedback */}
+            {scoreError && (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle" size={20} color="#EF4444" />
+                <Text style={styles.errorText}>{scoreError}</Text>
               </View>
             )}
 
             {score && !isScoring && (
-              <View style={styles.performanceCard}>
-                <Text style={styles.performanceTitle}>
-                  {t("practice_your_performance")}
-                </Text>
-                <Text
-                  style={[
-                    styles.performanceOverall,
-                    {
-                      color: score.pronunciation >= 70 ? "#10B981" : "#EF4444",
-                    },
-                  ]}
-                >
-                  {score.overall}
-                </Text>
-                <View style={styles.scoreRow}>
-                  <ScoreBar
-                    label={t("practice_pronunciation")}
-                    value={score.pronunciation}
-                    color="#3B82F6"
-                  />
-                  <ScoreBar
-                    label={t("practice_clarity")}
-                    value={score.fluency}
-                    color="#8B5CF6"
-                  />
+              <View style={styles.scoreCard}>
+                <View style={styles.scoreHeader}>
+                  <Text style={styles.scoreTitle}>AI Speech Evaluation</Text>
+                  <View
+                    style={[
+                      styles.scoreBadge,
+                      {
+                        backgroundColor:
+                          Number(score.overall || 0) >= 75
+                            ? "#ECFDF5"
+                            : Number(score.overall || 0) >= 50
+                            ? "#FEF3C7"
+                            : "#FEF2F2",
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.scoreBadgeText,
+                        {
+                          color:
+                            Number(score.overall || 0) >= 75
+                              ? "#059669"
+                              : Number(score.overall || 0) >= 50
+                              ? "#D97706"
+                              : "#DC2626",
+                        },
+                      ]}
+                    >
+                      {Number(score.overall || 0)}% Accuracy
+                    </Text>
+                  </View>
                 </View>
-                {score.weak_sounds?.length > 0 && (
-                  <View style={styles.weakBox}>
-                    <Text style={styles.weakTitle}>Weak sounds detected:</Text>
-                    {score.weak_sounds.map((s, i) => (
-                      <Text key={i} style={styles.weakItem}>
-                        • {s}
-                      </Text>
-                    ))}
+
+                {score.transcription && (
+                  <View style={styles.transcriptionRow}>
+                    <Text style={styles.transcriptionLabel}>Detected Sound:</Text>
+                    <Text style={styles.transcriptionVal}>
+                      "{cleanTranscription(score.transcription)}"
+                    </Text>
                   </View>
                 )}
-                <Text style={styles.transcribedText}>
-                  You said: "{cleanTranscription(score.transcription)}"
-                </Text>
-
-                {/* Star Rating */}
-                <View style={styles.ratingContainer}>
-                  <Text style={styles.ratingLabel}>
-                    {t("practice_rate_attempt") || "Rate this attempt:"}
-                  </Text>
-                  <View style={styles.starsRow}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <TouchableOpacity
-                        key={star}
-                        onPress={() => setRating(star)}
-                        style={styles.starButton}
-                      >
-                        <Ionicons
-                          name={rating >= star ? "star" : "star-outline"}
-                          size={28}
-                          color={rating >= star ? "#FFD700" : colors.border}
-                        />
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
               </View>
             )}
-
-            {scoreError && <Text style={styles.errorText}>{scoreError}</Text>}
           </>
-        ) : null}
+        ) : (
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>No sound drills available.</Text>
+          </View>
+        )}
       </ScrollView>
-    </ScreenWrapper>
+    </SafeAreaView>
   );
 }
-
-function ScoreBar({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: number;
-  color: string;
-}) {
-  return (
-    <View style={scoreBarStyles.container}>
-      <Text style={scoreBarStyles.label}>{label}</Text>
-      <View style={scoreBarStyles.track}>
-        <View
-          style={[
-            scoreBarStyles.fill,
-            { width: `${value}%` as any, backgroundColor: color },
-          ]}
-        />
-      </View>
-      <Text style={scoreBarStyles.value}>{value}%</Text>
-    </View>
-  );
-}
-
-const scoreBarStyles = StyleSheet.create({
-  container: { width: "100%", marginBottom: 10 },
-  label: { fontSize: 12, color: "#64748B", marginBottom: 4 },
-  track: {
-    height: 8,
-    backgroundColor: "#E2E8F0",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  fill: { height: "100%", borderRadius: 4 },
-  value: { fontSize: 12, fontWeight: "700", color: "#1E293B", marginTop: 2 },
-});
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: "#EAF6FF" },
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  loadingContainer: { paddingVertical: 40, alignItems: "center" },
+
+  /* Header */
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
   },
-  headerIconButton: {
-    width: 40,
-    height: 40,
+  backBtn: { padding: 4 },
+  headerTitleWrap: { alignItems: "center" },
+  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
+  headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
+
+  content: { padding: 20, paddingBottom: 40, gap: 16 },
+
+  /* Hero Banner */
+  heroCard: {
+    backgroundColor: "#0F172A",
     borderRadius: 20,
+    padding: 20,
+    gap: 8,
+  },
+  heroBadge: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.white,
+    gap: 6,
+    backgroundColor: "rgba(0, 168, 232, 0.15)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    alignSelf: "flex-start",
   },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-  },
-  headerRightSpacer: { width: 40, height: 40 },
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  instructionCard: {
-    backgroundColor: "#FFF9E6",
-    borderRadius: 16,
-    padding: spacing.md,
-    borderLeftWidth: 4,
-    borderLeftColor: "#F59E0B",
-  },
-  instructionTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  instructionText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    lineHeight: 20,
-  },
+  heroBadgeText: { color: "#00A8E8", fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  heroTitle: { color: "#FFFFFF", fontSize: 19, fontWeight: "800" },
+  heroDesc: { color: "#94A3B8", fontSize: 13, lineHeight: 19 },
+
+  /* Prompt Card */
   promptCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.lg,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 24,
     alignItems: "center",
-    elevation: 2,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  promptText: {
-    fontSize: 72,
-    fontWeight: typography.weights.bold,
-    color: colors.primary,
-    marginBottom: 8,
+  levelBadgeRow: { marginBottom: 4 },
+  levelPillBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
-  hintText: { fontSize: 13, color: "#64748B", marginBottom: 12 },
-  playButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  levelPillText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+
+  promptText: { fontSize: 36, fontWeight: "800", color: "#0F172A", letterSpacing: 1, textAlign: "center" },
+  hintText: { fontSize: 14, color: "#059669", fontWeight: "700" },
+  hintTextSecondary: { fontSize: 13, color: "#64748B", fontWeight: "600", textAlign: "center" },
+
+  revealBtn: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#EAF2FF",
+    gap: 6,
+    backgroundColor: "#F3E8FF",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
   },
+  revealBtnText: { fontSize: 12, fontWeight: "700", color: "#7C3AED" },
+
+  audioBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#00A8E8",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    marginTop: 6,
+  },
+  audioBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
+
+  /* Navigation Bar */
   navRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 20,
-  },
-  navBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "white",
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 2,
-  },
-  navLabel: { fontSize: 14, fontWeight: "600", color: "#64748B" },
-  micSection: { alignItems: "center", paddingVertical: spacing.md },
-  recordButton: { width: 110, height: 110, borderRadius: 55 },
-  recordHint: {
-    marginTop: spacing.sm,
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-  },
-  scoringRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  scoringText: { fontSize: 14, color: "#64748B" },
-  performanceCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.lg,
-    elevation: 2,
-  },
-  performanceTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.textSecondary,
-    marginBottom: 4,
-    textAlign: "center",
-  },
-  performanceOverall: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  scoreRow: { gap: 4 },
-  weakBox: {
-    backgroundColor: "#FEF2F2",
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 12,
-  },
-  weakTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#EF4444",
-    marginBottom: 4,
-  },
-  weakItem: { fontSize: 13, color: "#EF4444" },
-  transcribedText: {
-    fontSize: 12,
-    color: "#94A3B8",
-    marginTop: 10,
-    fontStyle: "italic",
-    textAlign: "center",
-  },
-  hearSoundBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#E0F2FE",
-    borderRadius: 12,
+    justifyContent: "space-between",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 16,
     paddingVertical: 12,
-    gap: 8,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: "#E2E8F0",
   },
-  hearSoundText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.primary,
-  },
-  ratingContainer: {
-    marginTop: 16,
-    alignItems: "center",
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
-  },
-  ratingLabel: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: 8,
-  },
-  starsRow: {
+  navBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8 },
+  navBtnText: { fontSize: 13, fontWeight: "700", color: "#00A8E8" },
+  navLabel: { fontSize: 13, fontWeight: "700", color: "#64748B" },
+
+  /* Microphone & Recording */
+  micSection: { alignItems: "center", gap: 12, paddingVertical: 10 },
+  recordHint: { fontSize: 13, fontWeight: "700", color: "#64748B" },
+
+  /* Score Feedback */
+  errorBox: {
     flexDirection: "row",
+    alignItems: "center",
     gap: 8,
+    backgroundColor: "#FEF2F2",
+    padding: 14,
+    borderRadius: 14,
   },
-  starButton: {
-    padding: 4,
+  errorText: { color: "#DC2626", fontSize: 13, fontWeight: "600" },
+
+  scoreCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 18,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  errorText: { fontSize: 13, color: "#EF4444", textAlign: "center" },
+  scoreHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  scoreTitle: { fontSize: 15, fontWeight: "800", color: "#0F172A" },
+  scoreBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  scoreBadgeText: { fontSize: 12, fontWeight: "800" },
+  transcriptionRow: { flexDirection: "row", gap: 6, alignItems: "center" },
+  transcriptionLabel: { fontSize: 13, color: "#64748B" },
+  transcriptionVal: { fontSize: 14, fontWeight: "700", color: "#0F172A" },
+
+  emptyWrap: { padding: 40, alignItems: "center" },
+  emptyText: { color: "#64748B", fontSize: 14 },
 });

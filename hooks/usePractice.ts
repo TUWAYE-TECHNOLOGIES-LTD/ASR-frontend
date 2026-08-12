@@ -168,8 +168,9 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
     });
 
     // Subscribe to realtime changes
+    const channelId = `practice_${contentType}_${lang}_${Math.random().toString(36).substring(7)}`;
     const subscription = supabase
-      .channel(`practice_items_${contentType}_${lang}`)
+      .channel(channelId)
       .on("postgres_changes", { event: "*", schema: "public", table: "practice_items" }, () => {
         if (isMounted) {
           console.log("Realtime update received. Silently reloading practice items...");
@@ -180,7 +181,12 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
 
     return () => {
       isMounted = false;
-      supabase.removeChannel(subscription);
+      try {
+        subscription.unsubscribe();
+        supabase.removeChannel(subscription);
+      } catch (err) {
+        // ignore cleanup errors if already closed
+      }
     };
   }, [contentType, lang]);
 

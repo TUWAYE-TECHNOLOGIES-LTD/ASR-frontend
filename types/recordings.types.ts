@@ -15,7 +15,7 @@ export type SpeechRecording = {
   source: RecordingSource;
   transcription: string;
   referenceText?: string;
-  language: "en" | "lug";
+  language: "en" | "lug" | "sw";
   durationSeconds?: number;
   pronunciation?: number;
   fluency?: number;
@@ -38,7 +38,7 @@ export type SaveRecordingInput = {
   transcription: string;
   source: RecordingSource;
   referenceText?: string;
-  language?: "en" | "lug";
+  language?: "en" | "lug" | "sw";
   durationSeconds?: number;
   pronunciation?: number;
   fluency?: number;

@@ -1,7 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { ENDPOINTS } from "../constants/config";
 
-export type RealtimeLanguage = "en" | "lug";
+export type RealtimeLanguage = "en" | "lug" | "sw";
 
 export type RealtimeClientMessage =
   | { type: "start"; language: RealtimeLanguage }

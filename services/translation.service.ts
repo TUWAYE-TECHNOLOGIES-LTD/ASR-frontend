@@ -1,6 +1,6 @@
 import { ENDPOINTS } from "../constants/config";
 
-export type TranslationLanguage = "en" | "lug";
+export type TranslationLanguage = "en" | "lug" | "sw";
 
 type TranslateRequest = {
   text: string;

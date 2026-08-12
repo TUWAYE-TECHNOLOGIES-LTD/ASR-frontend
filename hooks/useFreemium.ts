@@ -43,7 +43,7 @@ export interface FreemiumState {
     isTrialActive: boolean;
     trialDaysLeft: number;
     trialStartDate: string | null;
-    /** Whether the user has full access (premium OR active trial) */
+    /** Whether the user has full access (premium OR active trial OR initial loading) */
     hasFullAccess: boolean;
     /** The one free exercise type the user picked (free tier only) */
     freeExerciseType: ExerciseType | null;
@@ -72,22 +72,32 @@ export function useFreemium(): FreemiumState {
 
     // Load persisted values and remote subscription details
     useEffect(() => {
+        let mounted = true;
         (async () => {
             const [ts, fe, info] = await Promise.all([
                 AsyncStorage.getItem(TRIAL_START_KEY),
                 AsyncStorage.getItem(FREE_EXERCISE_KEY),
                 fetchDetailedSubscriptionInfo(),
             ]);
-            setTrialStart(ts);
-            setFreeExerciseType((fe as ExerciseType | null));
-            setDetailedInfo(info);
-            setLoaded(true);
+            if (mounted) {
+                setTrialStart(ts);
+                setFreeExerciseType((fe as ExerciseType | null));
+                setDetailedInfo(info);
+                setLoaded(true);
+            }
         })();
+        return () => {
+            mounted = false;
+        };
     }, [isPremium]);
 
     const status: FreemiumStatus = (() => {
-        if (!isHydrated || !loaded) return 'loading';
+        // 1. If local payment store or remote sub info says premium, user IS premium immediately!
+        // Never wait for network loading if we already know locally that the user is premium!
         if (isPremium || detailedInfo.isPremium) return 'premium';
+        // 2. While hydration or remote detailed info is resolving, mark as loading
+        if (!isHydrated || !loaded) return 'loading';
+        // 3. Evaluate free trial
         if (!trialStart) return 'trial'; // hasn't been initialised yet — treat as trial
         const elapsed = Date.now() - new Date(trialStart).getTime();
         const days = elapsed / (1000 * 60 * 60 * 24);
@@ -102,7 +112,8 @@ export function useFreemium(): FreemiumState {
         return Math.max(0, Math.ceil(TRIAL_DAYS - days));
     })();
 
-    const hasFullAccess = status === 'premium' || status === 'trial';
+    // hasFullAccess should be true for premium, active trial, OR while still loading (prevents paywall flash)
+    const hasFullAccess = status === 'premium' || status === 'trial' || status === 'loading';
 
     const reason: FreemiumReason = (() => {
         if (hasFullAccess) {
@@ -154,7 +165,7 @@ export function useFreemium(): FreemiumState {
         status,
         reason,
         orgName: detailedInfo.orgName,
-        isPremium,
+        isPremium: status === 'premium',
         isTrialActive: status === 'trial',
         trialDaysLeft,
         trialStartDate: trialStart,

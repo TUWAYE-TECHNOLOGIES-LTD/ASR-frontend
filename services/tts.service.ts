@@ -22,7 +22,7 @@ export interface TTSResult {
 
 export async function synthesizeSpeech(
   text: string,
-  language?: "en" | "lug",
+  language?: "en" | "lug" | "sw",
 ): Promise<TTSResult> {
   const trimmed = text.trim();
   if (!trimmed || trimmed === "." || trimmed.replace(/[^a-zA-Z]/g, "").length < 2) {
@@ -32,7 +32,7 @@ export async function synthesizeSpeech(
   }
 
   const rawLang = language ?? languageStore.getState().language;
-  const lang = (rawLang.toLowerCase() === "lg" || rawLang.toLowerCase() === "lug") ? "lug" : "en";
+  const lang = (rawLang === "lug") ? "lug" : (rawLang === "sw") ? "sw" : "en";
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
@@ -111,7 +111,7 @@ export const ttsService = {
    * Returns a GET URL that streams WAV audio from the TTS endpoint.
    * expo-audio can play this URL directly without downloading to disk.
    */
-  getAudioUrl(text: string, language: "en" | "lug" = "en"): string {
+  getAudioUrl(text: string, language: "en" | "lug" | "sw" = "en"): string {
     // URLSearchParams doesn't work in React Native — manually build query string
     const encodedText = encodeURIComponent(text);
     return `${TTS_BASE_URL}?text=${encodedText}&language=${language}`;

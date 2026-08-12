@@ -1,4 +1,5 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { LanguageDropdownModal } from "../../components/LanguageDropdownModal";
 
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -128,11 +129,23 @@ export default function SettingsScreen() {
   if (!profile) return null;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      {/* Header aligned on single line */}
       <View style={styles.header}>
-        <View style={{ width: 28 }} />
-        <Text style={styles.headerTitle}>{t("settings_header")}</Text>
-        <View style={{ width: 28 }} />
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          hitSlop={10}
+        >
+          <Ionicons name="chevron-back" size={24} color="#64748B" />
+        </TouchableOpacity>
+
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle}>{t("settings_header") || "Settings"}</Text>
+          <Text style={styles.headerSub}>Preferences & Subscription</Text>
+        </View>
+
+        <LanguageDropdownModal />
       </View>
 
       <ScrollView
@@ -153,7 +166,7 @@ export default function SettingsScreen() {
         ) : (orgInfo && orgInfo.status === 'active') ? (
           <View style={styles.orgSponsoredCard}>
             <View style={styles.cardHeaderRow}>
-              <MaterialCommunityIcons name="office-building-star" size={26} color="#0284C7" />
+              <MaterialCommunityIcons name="office-building" size={26} color="#0284C7" />
               <View style={{ flex: 1, paddingHorizontal: 10 }}>
                 <Text style={styles.orgSponsoredTitle}>Organization Sponsored Pro</Text>
               </View>
@@ -530,12 +543,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    height: 60,
-    backgroundColor: "white",
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: "#E2E8F0",
   },
-  headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
+  backBtn: { padding: 4 },
+  headerTitleWrap: { alignItems: "center" },
+  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
+  headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
   scrollContent: { padding: 20 },
   profileSection: { alignItems: "center", marginBottom: 25 },
 

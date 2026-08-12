@@ -5,7 +5,16 @@ export interface AppNotification {
   id: string;
   userId: string | null;
   organizationId: string | null;
-  type: "trial_started" | "trial_expiring_soon" | "trial_expired" | "trial_extended" | "org_expired" | "system";
+  type:
+    | "trial_started"
+    | "trial_expiring_soon"
+    | "trial_expired"
+    | "trial_extended"
+    | "org_expired"
+    | "therapist_task"
+    | "milestone_unlocked"
+    | "system"
+    | string;
   title: string;
   message: string;
   isRead: boolean;

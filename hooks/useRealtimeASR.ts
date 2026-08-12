@@ -13,9 +13,9 @@ import {
   setAudioModeAsync,
 } from "expo-audio";
 import { cleanTranscription } from "../utils/text-cleanup";
+import { API_BASE_URL } from "../constants/config";
 
-const TRANSCRIBE_URL =
-  "https://ack-7--acam-kagimu-whisper-endpoint-transcriber-transcri-1ca5af.modal.run";
+const TRANSCRIBE_URL = API_BASE_URL;
 
 const CHUNK_INTERVAL_MS = 3000;
 

@@ -1,28 +1,25 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import ScreenWrapper from "../../../components/layout/ScreenWrapper";
-import Button from "../../../components/ui/Button";
+import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
+import ExerciseIllustration from "../../../components/practice/ExerciseIllustration";
 import ExerciseTimerModal from "../../../components/practice/ExerciseTimerModal";
 import RestPeriod from "../../../components/practice/RestPeriod";
 import SessionSummary from "../../../components/practice/SessionSummary";
-import ExerciseIllustration from "../../../components/practice/ExerciseIllustration";
 
-import { colors } from "../../../constants/colors";
-import { spacing } from "../../../constants/spacing";
-import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
-import { saveSession } from "../../../utils/therapy-sessions";
 import { getSupabase } from "../../../lib/supabase";
+import { saveSession } from "../../../utils/therapy-sessions";
 
 type PracticeMode = "list" | "individual" | "guided";
 
@@ -39,7 +36,7 @@ export interface PhysicalExercise {
 
 export default function MouthExercisesScreen() {
   const router = useRouter();
-  const { t, language } = useLang();
+  const { t, lang } = useLang();
   const supabase = getSupabase();
 
   const [exercises, setExercises] = useState<PhysicalExercise[]>([]);
@@ -63,31 +60,34 @@ export default function MouthExercisesScreen() {
         if (!supabase) {
           throw new Error("Supabase not configured");
         }
-        
+
+        const activeLangCode = lang || "EN";
+
         const { data, error } = await supabase
           .from("physical_exercises")
           .select("*")
           .eq("type", "mouth")
-          .eq("language", language === "luganda" ? "LG" : "EN")
+          .eq("language", activeLangCode)
           .eq("is_active", true)
           .order("sort_order", { ascending: true });
 
         if (error) throw error;
-        
+
         if (data && data.length > 0) {
-          const mapped = data.map(ex => ({
+          const mapped = data.map((ex) => ({
             id: ex.id,
             type: ex.type,
             title: ex.title,
             description: ex.description,
-            duration: ex.config?.duration_seconds ? `${ex.config.duration_seconds} seconds` : "30 seconds",
+            duration: ex.config?.duration_seconds
+              ? `${ex.config.duration_seconds} seconds`
+              : "30 seconds",
             icon: ex.icon || "happy-outline",
             illustration_url: ex.illustration_url,
             config: ex.config,
           }));
           setExercises(mapped);
         } else {
-          // Fallback to hardcoded if table doesn't exist or is empty
           loadFallback();
         }
       } catch (err) {
@@ -98,102 +98,117 @@ export default function MouthExercisesScreen() {
       }
     }
 
+    function loadFallback() {
+      setExercises([
+        {
+          id: "mouth-1",
+          type: "mouth",
+          title: t("mouth_ex1_title"),
+          description: t("mouth_ex1_desc"),
+          duration: "30 seconds",
+          icon: "happy-outline",
+          illustration_url: undefined,
+        },
+        {
+          id: "mouth-2",
+          type: "mouth",
+          title: t("mouth_ex2_title"),
+          description: t("mouth_ex2_desc"),
+          duration: "30 seconds",
+          icon: "sync-outline",
+          illustration_url: undefined,
+        },
+        {
+          id: "mouth-3",
+          type: "mouth",
+          title: t("mouth_ex3_title"),
+          description: t("mouth_ex3_desc"),
+          duration: "30 seconds",
+          icon: "swap-horizontal-outline",
+          illustration_url: undefined,
+        },
+        {
+          id: "mouth-4",
+          type: "mouth",
+          title: t("mouth_ex4_title"),
+          description: t("mouth_ex4_desc"),
+          duration: "30 seconds",
+          icon: "contrast-outline",
+          illustration_url: undefined,
+        },
+        {
+          id: "mouth-5",
+          type: "mouth",
+          title: t("mouth_ex5_title"),
+          description: t("mouth_ex5_desc"),
+          duration: "30 seconds",
+          icon: "arrow-up-outline",
+          illustration_url: undefined,
+        },
+      ]);
+    }
+
     fetchExercises();
-  }, [language]);
+  }, [lang]);
 
-  const loadFallback = () => {
-    setExercises([
-      {
-        id: "1",
-        type: "mouth",
-        title: t("mouth_ex1_title") || "Smile and Pucker",
-        description: t("mouth_ex1_desc") || "Smile widely, then pucker your lips.",
-        duration: "30 seconds",
-        icon: "happy-outline",
-      },
-      {
-        id: "2",
-        type: "mouth",
-        title: t("mouth_ex2_title") || "Tongue Stretches",
-        description: t("mouth_ex2_desc") || "Stick your tongue out as far as possible.",
-        duration: "30 seconds",
-        icon: "fitness-outline",
-      }
-    ]);
-  };
-
-  // Individual practice mode
-  const startIndividualPractice = useCallback((exerciseId: string) => {
-    const index = exercises.findIndex((ex) => ex.id === exerciseId);
-    setActiveExerciseIndex(index);
-    setPracticeMode("individual");
-  }, [exercises]);
-
-  // Guided session mode
   const startGuidedSession = useCallback(() => {
-    setSessionStartTime(Date.now());
-    setCompletedExercises([]);
-    setActiveExerciseIndex(0);
+    if (exercises.length === 0) return;
     setPracticeMode("guided");
     setGuidedSessionActive(true);
-  }, []);
+    setActiveExerciseIndex(0);
+    setShowRestPeriod(false);
+    setShowSummary(false);
+  }, [exercises.length]);
 
-  const finishGuidedSession = useCallback(() => {
-    setGuidedSessionActive(false);
-    setActiveExerciseIndex(null);
-    setPracticeMode("list");
-    setShowSummary(true);
-  }, []);
+  const startIndividualPractice = useCallback(
+    (exerciseId: string) => {
+      const index = exercises.findIndex((ex) => ex.id === exerciseId);
+      if (index !== -1) {
+        setPracticeMode("individual");
+        setGuidedSessionActive(false);
+        setActiveExerciseIndex(index);
+        setShowRestPeriod(false);
+      }
+    },
+    [exercises],
+  );
 
   const handleExerciseComplete = useCallback(() => {
     if (activeExerciseIndex === null) return;
 
-    const exerciseId = exercises[activeExerciseIndex].id;
-
-    // Mark as completed
-    if (!completedExercises.includes(exerciseId)) {
-      setCompletedExercises([...completedExercises, exerciseId]);
+    const currentExercise = exercises[activeExerciseIndex];
+    if (currentExercise && !completedExercises.includes(currentExercise.id)) {
+      setCompletedExercises((prev) => [...prev, currentExercise.id]);
     }
 
-    if (practiceMode === "individual") {
-      // Individual mode: close modal and return to list
-      setActiveExerciseIndex(null);
-      setPracticeMode("list");
-    } else if (practiceMode === "guided") {
-      // Guided mode: move to next exercise or finish
+    if (practiceMode === "guided") {
       if (activeExerciseIndex < exercises.length - 1) {
-        // Show rest period before next exercise
-        setActiveExerciseIndex(null);
         setShowRestPeriod(true);
       } else {
-        // All exercises completed
-        finishGuidedSession();
+        setActiveExerciseIndex(null);
+        setGuidedSessionActive(false);
+        setShowSummary(true);
       }
+    } else {
+      setActiveExerciseIndex(null);
     }
-  }, [
-    activeExerciseIndex,
-    completedExercises,
-    practiceMode,
-    finishGuidedSession,
-    exercises,
-  ]);
+  }, [activeExerciseIndex, completedExercises, exercises, practiceMode]);
 
   const handleExerciseSkip = useCallback(() => {
-    if (practiceMode === "individual") {
-      setActiveExerciseIndex(null);
-      setPracticeMode("list");
-    } else if (practiceMode === "guided") {
-      if (
-        activeExerciseIndex !== null &&
-        activeExerciseIndex < exercises.length - 1
-      ) {
-        setActiveExerciseIndex(null);
+    if (activeExerciseIndex === null) return;
+
+    if (practiceMode === "guided") {
+      if (activeExerciseIndex < exercises.length - 1) {
         setShowRestPeriod(true);
       } else {
-        finishGuidedSession();
+        setActiveExerciseIndex(null);
+        setGuidedSessionActive(false);
+        setShowSummary(true);
       }
+    } else {
+      setActiveExerciseIndex(null);
     }
-  }, [activeExerciseIndex, practiceMode, finishGuidedSession, exercises]);
+  }, [activeExerciseIndex, exercises.length, practiceMode]);
 
   const handleRestComplete = useCallback(() => {
     setShowRestPeriod(false);
@@ -214,9 +229,8 @@ export default function MouthExercisesScreen() {
   const handleSaveAndContinue = useCallback(async () => {
     if (completedExercises.length > 0) {
       const duration = Math.floor((Date.now() - sessionStartTime) / 1000);
-      const completedExercisesList = exercises.filter((ex) =>
-        completedExercises.includes(ex.id),
-      )
+      const completedExercisesList = exercises
+        .filter((ex) => completedExercises.includes(ex.id))
         .map((ex) => ex.title)
         .join(", ");
 
@@ -248,9 +262,8 @@ export default function MouthExercisesScreen() {
   const handleBack = useCallback(async () => {
     if (completedExercises.length > 0) {
       const duration = Math.floor((Date.now() - sessionStartTime) / 1000);
-      const completedExercisesList = exercises.filter((ex) =>
-        completedExercises.includes(ex.id),
-      )
+      const completedExercisesList = exercises
+        .filter((ex) => completedExercises.includes(ex.id))
         .map((ex) => ex.title)
         .join(", ");
 
@@ -290,8 +303,8 @@ export default function MouthExercisesScreen() {
   const totalDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
 
   return (
-    <ScreenWrapper style={styles.screen}>
-      {/* Modals */}
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      {/* Exercise Timer & Modals */}
       <ExerciseTimerModal
         visible={activeExercise !== null && !showRestPeriod}
         exercise={activeExercise as any}
@@ -320,78 +333,89 @@ export default function MouthExercisesScreen() {
         totalDuration={totalDuration}
         onClose={handleSummaryClose}
       />
+
+      {/* Header Bar */}
       <View style={styles.header}>
         <TouchableOpacity
           onPress={handleBack}
+          style={styles.backBtn}
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          hitSlop={10}
-          style={styles.headerIconButton}
         >
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
+          <Ionicons name="chevron-back" size={24} color="#64748B" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("mouth_header")}</Text>
-        <View style={styles.headerRightSpacer} />
+
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle}>{t("mouth_header")}</Text>
+          <Text style={styles.headerSub}>Articulatory Motor Warm-Up</Text>
+        </View>
+
+        <LanguageDropdownModal />
       </View>
 
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color="#00A8E8" />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-
-          {/* Instruction Card */}
-          <View style={styles.instructionCard}>
-            <Text style={styles.instructionTitle}>
-              {t("mouth_instruction_title")}
-            </Text>
-            <Text style={styles.instructionText}>
-              {t("mouth_instruction_text")}
-            </Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Hero Clinical Instruction Card */}
+          <View style={styles.heroCard}>
+            <View style={styles.heroBadge}>
+              <MaterialCommunityIcons name="face-recognition" size={14} color="#00A8E8" />
+              <Text style={styles.heroBadgeText}>ARTICULATORY MOTOR WARM-UP</Text>
+            </View>
+            <Text style={styles.heroTitle}>{t("mouth_instruction_title")}</Text>
+            <Text style={styles.heroSub}>{t("mouth_instruction_text")}</Text>
           </View>
 
-          {/* Guided Session CTA */}
+          {/* Guided Session CTA Banner */}
           <TouchableOpacity
-            style={styles.guidedSessionCard}
+            style={styles.guidedCard}
             onPress={startGuidedSession}
-            activeOpacity={0.9}
+            activeOpacity={0.85}
             disabled={guidedSessionActive}
           >
-            <View style={styles.guidedSessionContent}>
-              <View style={styles.guidedSessionIconBox}>
-                <Ionicons name="play-circle" size={40} color={colors.white} />
-              </View>
-              <View style={styles.guidedSessionText}>
-                <Text style={styles.guidedSessionTitle}>
-                  Start Guided Session
-                </Text>
-                <Text style={styles.guidedSessionSubtitle}>
-                  Complete all {exercises.length} exercises • ~{exercises.length * 0.5} min
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={24} color={colors.white} />
+            <View style={styles.guidedIconBox}>
+              <Ionicons name="play-circle" size={36} color="#FFFFFF" />
             </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.guidedTitle}>Start Full Guided Warm-up</Text>
+              <Text style={styles.guidedSub}>
+                Complete all {exercises.length} oral-motor drills sequentially (~{Math.ceil(exercises.length * 0.5)} min)
+              </Text>
+            </View>
+
+            <Ionicons name="chevron-forward" size={22} color="#FFFFFF" />
           </TouchableOpacity>
 
           {/* Progress Card */}
           <View style={styles.progressCard}>
-            <Text style={styles.progressTitle}>{t("mouth_progress_title")}</Text>
+            <View style={styles.progressHeaderRow}>
+              <Text style={styles.progressTitle}>{t("mouth_progress_title")}</Text>
+              <Text style={styles.progressPct}>{progress}%</Text>
+            </View>
+
             <View style={styles.progressBarContainer}>
               <View style={[styles.progressBar, { width: `${progress}%` }]} />
             </View>
-            <Text style={styles.progressText}>
-              {completedExercises.length} {t("mouth_progress_of")}{" "}
-              {exercises.length} {t("mouth_progress_completed")} ({progress}
-              %)
+
+            <Text style={styles.progressSubText}>
+              {completedExercises.length} of {exercises.length} oral drills completed today
             </Text>
           </View>
 
-          {/* Exercises List */}
-          <View style={styles.exercisesList}>
-            <Text style={styles.sectionTitle}>Individual Exercises</Text>
+          {/* Individual Exercises List */}
+          <View style={styles.exercisesSection}>
+            <Text style={styles.sectionTitle}>Individual Oral Drills</Text>
+
             {exercises.map((exercise) => {
               const isCompleted = completedExercises.includes(exercise.id);
+
               return (
                 <View
                   key={exercise.id}
@@ -401,38 +425,37 @@ export default function MouthExercisesScreen() {
                   ]}
                 >
                   <View style={styles.exerciseIllustrationBox}>
-                    <ExerciseIllustration 
-                      url={exercise.illustration_url} 
-                      fallbackIcon={exercise.icon} 
+                    <ExerciseIllustration
+                      url={exercise.illustration_url}
+                      fallbackIcon={exercise.icon}
                       style={styles.illustration}
                       isPlaying={false}
                     />
                   </View>
-                  <View style={styles.exerciseContent}>
+
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.exerciseTitle}>{exercise.title}</Text>
                     <Text style={styles.exerciseDescription} numberOfLines={2}>
                       {exercise.description}
                     </Text>
-                    <Text style={styles.exerciseDuration}>
-                      ⏱ {exercise.duration}
-                    </Text>
+                    <View style={styles.durationBadge}>
+                      <Ionicons name="time-outline" size={12} color="#00A8E8" />
+                      <Text style={styles.durationText}>{exercise.duration}</Text>
+                    </View>
                   </View>
+
                   {isCompleted ? (
                     <View style={styles.completedBadge}>
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={28}
-                        color="#10B981"
-                      />
+                      <Ionicons name="checkmark-circle" size={28} color="#10B981" />
                     </View>
                   ) : (
                     <TouchableOpacity
-                      style={styles.startButton}
+                      style={styles.startSingleBtn}
                       onPress={() => startIndividualPractice(exercise.id)}
                       activeOpacity={0.8}
                     >
-                      <Ionicons name="play" size={18} color={colors.white} />
-                      <Text style={styles.startButtonText}>Start</Text>
+                      <Ionicons name="play" size={16} color="#FFFFFF" />
+                      <Text style={styles.startSingleBtnText}>Start</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -441,217 +464,182 @@ export default function MouthExercisesScreen() {
           </View>
 
           {/* Complete Session Button */}
-          <Button
-            title={t("practice_complete_btn")}
-            onPress={handleSaveAndContinue}
-            style={styles.completeButton}
-            disabled={completedExercises.length === 0}
-          />
+          {completedExercises.length > 0 && (
+            <TouchableOpacity
+              style={styles.completeBtn}
+              onPress={handleSaveAndContinue}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.completeBtnText}>{t("practice_complete_btn")}</Text>
+            </TouchableOpacity>
+          )}
+
+          <View style={{ height: 40 }} />
         </ScrollView>
       )}
-    </ScreenWrapper>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    backgroundColor: "#EAF6FF",
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
+
+  /* Header */
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
   },
-  headerIconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.white,
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-  },
-  headerRightSpacer: {
-    width: 40,
-    height: 40,
-  },
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  instructionCard: {
-    backgroundColor: "#E0F2FE",
-    borderRadius: 16,
-    padding: spacing.md,
-    borderLeftWidth: 4,
-    borderLeftColor: "#3B82F6",
-  },
-  instructionTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  instructionText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    lineHeight: 20,
-  },
-  guidedSessionCard: {
-    backgroundColor: colors.primary,
-    borderRadius: 20,
-    padding: spacing.lg,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 4 },
+  backBtn: { padding: 4 },
+  headerTitleWrap: { alignItems: "center" },
+  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
+  headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
+  scrollContent: { padding: 20, gap: 18 },
+
+  /* Hero Card */
+  heroCard: {
+    backgroundColor: "#0F172A",
+    borderRadius: 24,
+    padding: 22,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
-    elevation: 5,
+    elevation: 6,
   },
-  guidedSessionContent: {
+  heroBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
+    gap: 6,
+    backgroundColor: "rgba(0, 168, 232, 0.15)",
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginBottom: 10,
   },
-  guidedSessionIconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  heroBadgeText: { fontSize: 10, fontWeight: "800", color: "#00A8E8", letterSpacing: 0.5 },
+  heroTitle: { fontSize: 20, fontWeight: "800", color: "#FFFFFF" },
+  heroSub: { fontSize: 13, color: "#94A3B8", marginTop: 4, lineHeight: 18 },
+
+  /* Guided Session Banner */
+  guidedCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#00A8E8",
+    borderRadius: 20,
+    padding: 18,
+    gap: 14,
+    shadowColor: "#00A8E8",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  guidedIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: "rgba(255, 255, 255, 0.2)",
     alignItems: "center",
     justifyContent: "center",
   },
-  guidedSessionText: {
-    flex: 1,
-  },
-  guidedSessionTitle: {
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.bold,
-    color: colors.white,
-    marginBottom: 4,
-  },
-  guidedSessionSubtitle: {
-    fontSize: typography.sizes.sm,
-    color: "rgba(255, 255, 255, 0.9)",
-  },
+  guidedTitle: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
+  guidedSub: { fontSize: 12, color: "rgba(255, 255, 255, 0.9)", marginTop: 2 },
+
+  /* Progress Card */
   progressCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.lg,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  progressTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.sm,
+  progressHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
   },
+  progressTitle: { fontSize: 15, fontWeight: "800", color: "#0F172A" },
+  progressPct: { fontSize: 15, fontWeight: "800", color: "#10B981" },
   progressBarContainer: {
-    height: 10,
-    backgroundColor: "#E2E8F0",
-    borderRadius: 5,
+    height: 8,
+    backgroundColor: "#F1F5F9",
+    borderRadius: 4,
     overflow: "hidden",
-    marginBottom: spacing.xs,
+    marginBottom: 8,
   },
   progressBar: {
     height: "100%",
     backgroundColor: "#10B981",
-    borderRadius: 5,
+    borderRadius: 4,
   },
-  progressText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-  },
-  sectionTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.sm,
-  },
-  exercisesList: {
-    gap: spacing.md,
-  },
+  progressSubText: { fontSize: 12, color: "#64748B", fontWeight: "600" },
+
+  /* Exercises Section */
+  exercisesSection: { gap: 12 },
+  sectionTitle: { fontSize: 17, fontWeight: "800", color: "#0F172A" },
   exerciseCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.md,
     flexDirection: "row",
     alignItems: "center",
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    gap: 14,
   },
   exerciseCardCompleted: {
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1,
-    borderColor: "#10B981",
+    backgroundColor: "#ECFDF5",
+    borderColor: "#A7F3D0",
   },
   exerciseIllustrationBox: {
-    width: 60,
-    height: 60,
-    marginRight: spacing.md,
+    width: 58,
+    height: 58,
+    borderRadius: 14,
+    overflow: "hidden",
   },
-  illustration: {
-    borderRadius: 12,
-  },
-  exerciseContent: {
-    flex: 1,
-  },
-  exerciseTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: 4,
-  },
-  exerciseDescription: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    lineHeight: 18,
-    marginBottom: 4,
-  },
-  exerciseDuration: {
-    fontSize: typography.sizes.xs,
-    color: colors.primary,
-    fontWeight: typography.weights.medium,
-  },
-  completedBadge: {
-    marginLeft: spacing.sm,
-  },
-  startButton: {
+  illustration: { width: "100%", height: "100%" },
+  exerciseTitle: { fontSize: 15, fontWeight: "800", color: "#0F172A" },
+  exerciseDescription: { fontSize: 12, color: "#64748B", marginTop: 2, lineHeight: 16 },
+  durationBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 20,
     gap: 4,
-    marginLeft: spacing.sm,
+    marginTop: 6,
+    backgroundColor: "#F0F9FF",
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
-  startButtonText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.white,
+  durationText: { fontSize: 11, fontWeight: "700", color: "#00A8E8" },
+  completedBadge: { padding: 4 },
+  startSingleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#00A8E8",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
   },
-  completeButton: {
-    marginTop: spacing.sm,
+  startSingleBtnText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
+
+  /* Complete Button */
+  completeBtn: {
+    backgroundColor: "#10B981",
+    paddingVertical: 14,
+    borderRadius: 16,
+    alignItems: "center",
+    marginTop: 6,
   },
+  completeBtnText: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
 });

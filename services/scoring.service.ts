@@ -22,10 +22,13 @@ export type PracticeItem = {
   display?: string;
   hint?: string;
   translation?: string;
+  image_url?: string;
+  illustration_url?: string;
 };
 
-function mapUiLanguageToBackend(language: string): "en" | "lug" {
+function mapUiLanguageToBackend(language: string): "en" | "lug" | "sw" {
   if (language === "LG" || language === "lug") return "lug";
+  if (language === "SW" || language === "sw") return "sw";
   return "en";
 }
 
@@ -59,7 +62,7 @@ function normalizeServerScore(
 async function scoreWithModal(
   audioUri: string,
   referenceText: string,
-  backendLanguage: "en" | "lug",
+  backendLanguage: "en" | "lug" | "sw",
   signal: AbortSignal,
 ): Promise<ScoreResult> {
   const base64Audio = await readAudioAsBase64(audioUri);

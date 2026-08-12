@@ -33,8 +33,8 @@ export function FreemiumPaywall({
 }: FreemiumPaywallProps) {
     const [modalVisible, setModalVisible] = useState(false);
 
-    if (reason === 'premium_active') {
-        return null; // Premium user — hide paywall banner completely
+    if (!reason || reason === 'premium_active') {
+        return null; // Premium user or resolving state — hide paywall banner completely
     }
 
     if (trialBanner || reason === 'trial_active') {
@@ -61,32 +61,32 @@ export function FreemiumPaywall({
     let title = customTitle || '';
     let message = customMessage || '';
     let btnText = 'Unlock Premium';
-    let theme = styles.themeAmber;
+    let theme = THEMES.themeAmber;
 
     if (reason === 'org_expired') {
         iconName = 'office-building-remove-outline';
         title = 'Organization Sponsorship Expired';
         message = `Your sponsored access under ${orgName || 'your organization'} has expired. Upgrade to individual Pro or contact your clinic administrator to renew.`;
         btnText = 'Upgrade to Pro';
-        theme = styles.themeRed;
+        theme = THEMES.themeRed;
     } else if (reason === 'individual_expired') {
         iconName = 'clock-alert-outline';
         title = 'Pro Subscription Expired';
         message = 'Your Pro subscription has expired. Renew your plan to restore unlimited phrase storage, recordings, and clinical tools.';
         btnText = 'Renew Subscription';
-        theme = styles.themeAmber;
+        theme = THEMES.themeAmber;
     } else if (reason === 'phrase_limit_reached' || phrasesCount >= maxPhrases) {
         iconName = 'crown';
         title = `Phrase Limit Reached (${phrasesCount}/${maxPhrases})`;
         message = `Free users can store up to ${maxPhrases} phrases. Upgrade to Pro to save unlimited phrases.`;
         btnText = 'Unlock Unlimited Phrases';
-        theme = styles.themeAmber;
+        theme = THEMES.themeAmber;
     } else if (reason === 'freemium_active') {
         iconName = 'information-outline';
         title = `Freemium Plan (${phrasesCount}/${maxPhrases} Phrases Used)`;
         message = `You are currently on the Freemium plan (${phrasesCount} of ${maxPhrases} phrases stored). Upgrade to Pro to unlock unlimited storage & speech recordings.`;
         btnText = 'Upgrade to Pro';
-        theme = styles.themeBlue;
+        theme = THEMES.themeBlue;
     } else {
         // Fallback for custom title/message
         title = title || 'Upgrade to Tuwaye AI Pro';
@@ -117,6 +117,30 @@ export function FreemiumPaywall({
     );
 }
 
+const THEMES = {
+    themeAmber: {
+        container: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+        iconColor: '#F59E0B',
+        titleColor: '#92400E',
+        messageColor: '#B45309',
+        btnBg: '#F59E0B',
+    },
+    themeRed: {
+        container: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+        iconColor: '#EF4444',
+        titleColor: '#991B1B',
+        messageColor: '#B91C1C',
+        btnBg: '#EF4444',
+    },
+    themeBlue: {
+        container: { backgroundColor: '#F0F9FF', borderColor: '#BAE6FD' },
+        iconColor: '#0284C7',
+        titleColor: '#075985',
+        messageColor: '#0369A1',
+        btnBg: '#0284C7',
+    },
+};
+
 const styles = StyleSheet.create({
     container: {
         margin: 16,
@@ -139,29 +163,6 @@ const styles = StyleSheet.create({
     },
     btnText: { color: 'white', fontWeight: '800', fontSize: 14 },
     hint: { fontSize: 11, opacity: 0.9 },
-
-    // Themes
-    themeAmber: {
-        container: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
-        iconColor: '#F59E0B',
-        titleColor: '#92400E',
-        messageColor: '#B45309',
-        btnBg: '#F59E0B',
-    },
-    themeRed: {
-        container: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
-        iconColor: '#EF4444',
-        titleColor: '#991B1B',
-        messageColor: '#B91C1C',
-        btnBg: '#EF4444',
-    },
-    themeBlue: {
-        container: { backgroundColor: '#F0F9FF', borderColor: '#BAE6FD' },
-        iconColor: '#0284C7',
-        titleColor: '#075985',
-        messageColor: '#0369A1',
-        btnBg: '#0284C7',
-    },
 
     // Trial banner
     trialBanner: {

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -6,19 +6,21 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
   Vibration,
+  View,
 } from "react-native";
 import { colors } from "../../constants/colors";
-import { spacing } from "../../constants/spacing";
-import { typography } from "../../constants/typography";
+import ExerciseVideoPlayer from "./ExerciseVideoPlayer";
 
 interface Exercise {
   id: string;
   title: string;
   description: string;
-  duration: string;
+  duration?: string;
   icon: string;
+  illustration_url?: string;
+  video_url?: string;
+  localVideoAsset?: any;
 }
 
 interface ExerciseTimerModalProps {
@@ -36,6 +38,10 @@ export default function ExerciseTimerModal({
   onSkip,
   onClose,
 }: ExerciseTimerModalProps) {
+  // Modal Workflow State: "preview" -> "practice"
+  const [modalMode, setModalMode] = useState<"preview" | "practice">("preview");
+  const [playbackRate, setPlaybackRate] = useState<number>(1.0); // 1.0x or 0.5x
+
   const [timeLeft, setTimeLeft] = useState(30);
   const [isPaused, setIsPaused] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
@@ -49,7 +55,6 @@ export default function ExerciseTimerModal({
     setIsCompleted(true);
     Vibration.vibrate([0, 100, 50, 100]);
 
-    // Completion animation
     Animated.sequence([
       Animated.spring(checkmarkScale, {
         toValue: 1.2,
@@ -63,7 +68,6 @@ export default function ExerciseTimerModal({
       }),
     ]).start();
 
-    // Auto-close after 1.5 seconds
     setTimeout(() => {
       onComplete();
     }, 1500);
@@ -71,14 +75,15 @@ export default function ExerciseTimerModal({
 
   useEffect(() => {
     if (visible && exercise) {
-      // Reset state
+      // Reset state on modal open
+      setModalMode("preview");
+      setPlaybackRate(1.0);
       setTimeLeft(30);
       setIsPaused(false);
       setIsCompleted(false);
       progressAnim.setValue(1);
       checkmarkScale.setValue(0);
 
-      // Entrance animation
       Animated.parallel([
         Animated.spring(scaleAnim, {
           toValue: 1,
@@ -97,23 +102,22 @@ export default function ExerciseTimerModal({
     }
   }, [visible, exercise]);
 
+  // Active Practice Timer Countdown
   useEffect(() => {
-    if (!visible || !exercise || isPaused || isCompleted) return;
+    if (!visible || !exercise || modalMode !== "practice" || isPaused || isCompleted) {
+      return;
+    }
 
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         const newTime = prev - 1;
-
-        // Update progress animation
         progressAnim.setValue(newTime / 30);
 
         if (newTime <= 0) {
-          // Defer callback to avoid setState during render
           setTimeout(() => handleComplete(), 0);
           return 0;
         }
 
-        // Haptic feedback at 3, 2, 1
         if (newTime <= 3) {
           Vibration.vibrate(100);
         }
@@ -123,10 +127,20 @@ export default function ExerciseTimerModal({
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [visible, exercise, isPaused, isCompleted, handleComplete]);
+  }, [visible, exercise, modalMode, isPaused, isCompleted, handleComplete]);
+
+  const startPracticeMode = () => {
+    setModalMode("practice");
+    setIsPaused(false);
+    setTimeLeft(30);
+  };
 
   const togglePause = () => {
     setIsPaused((prev) => !prev);
+  };
+
+  const toggleSpeed = () => {
+    setPlaybackRate((prev) => (prev === 1.0 ? 0.5 : 1.0));
   };
 
   const handleSkipPress = () => {
@@ -140,10 +154,6 @@ export default function ExerciseTimerModal({
   };
 
   if (!exercise) return null;
-
-  const progress = timeLeft / 30;
-  const circumference = 2 * Math.PI * 120;
-  const strokeDashoffset = circumference * (1 - progress);
 
   return (
     <Modal
@@ -162,93 +172,120 @@ export default function ExerciseTimerModal({
             },
           ]}
         >
-          {/* Header */}
-          <View style={styles.header}>
+          {/* Top Bar Header */}
+          <View style={styles.headerRow}>
+            <View style={styles.modeBadge}>
+              <MaterialCommunityIcons
+                name={modalMode === "preview" ? "play-box-outline" : "timer-outline"}
+                size={14}
+                color="#00A8E8"
+              />
+              <Text style={styles.modeBadgeText}>
+                {modalMode === "preview" ? "CLINICAL DEMO PREVIEW" : "ACTIVE PRACTICE (30s)"}
+              </Text>
+            </View>
+
             <TouchableOpacity
               onPress={handleClosePress}
-              style={styles.closeButton}
+              style={styles.closeBtn}
               hitSlop={10}
             >
-              <Ionicons name="close" size={28} color={colors.text} />
+              <Ionicons name="close" size={24} color="#64748B" />
             </TouchableOpacity>
           </View>
 
-          {/* Exercise Info */}
-          <View style={styles.exerciseInfo}>
-            <View style={styles.iconContainer}>
-              <Ionicons
-                name={exercise.icon as any}
-                size={48}
-                color={colors.primary}
-              />
-            </View>
+          {/* 1. Continuous Video Demonstration Player */}
+          <View style={styles.videoWrap}>
+            <ExerciseVideoPlayer
+              videoUri={exercise.video_url || exercise.illustration_url}
+              localVideoAsset={exercise.localVideoAsset}
+              fallbackIcon={exercise.icon}
+              isPlaying={!isPaused && !isCompleted}
+              rate={playbackRate}
+            />
+
+            {/* Slow-Motion Speed Control Toggle */}
+            <TouchableOpacity
+              style={styles.speedToggleBtn}
+              onPress={toggleSpeed}
+              activeOpacity={0.8}
+            >
+              <MaterialCommunityIcons name="speedometer" size={14} color="#FFFFFF" />
+              <Text style={styles.speedToggleText}>{playbackRate === 0.5 ? "0.5x Slow-Mo" : "1.0x Speed"}</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Title & Instructions */}
+          <View style={styles.infoWrap}>
             <Text style={styles.title}>{exercise.title}</Text>
             <Text style={styles.description}>{exercise.description}</Text>
           </View>
 
-          {/* Timer Circle */}
-          {!isCompleted ? (
-            <View style={styles.timerContainer}>
-              <View style={styles.circleContainer}>
-                {/* Background circle */}
-                <View style={styles.circleBackground} />
-
-                {/* Progress circle - simplified */}
-                <View
-                  style={[
-                    styles.circleProgress,
-                    {
-                      transform: [{ scale: progress }],
-                    },
-                  ]}
-                />
-
-                {/* Time display */}
-                <View style={styles.timeDisplay}>
-                  <Text style={styles.timeText}>{timeLeft}</Text>
-                  <Text style={styles.timeLabel}>seconds</Text>
-                </View>
+          {/* MODE 1: PREVIEW DEMO VIEW */}
+          {modalMode === "preview" && (
+            <View style={styles.previewActionWrap}>
+              <View style={styles.targetBadge}>
+                <Ionicons name="fitness-outline" size={16} color="#059669" />
+                <Text style={styles.targetBadgeText}>Target: Facial & Oral Muscle Activation</Text>
               </View>
 
-              {/* Pause/Resume Button */}
               <TouchableOpacity
-                onPress={togglePause}
-                style={styles.pauseButton}
-                activeOpacity={0.8}
+                style={styles.beginPracticeBtn}
+                onPress={startPracticeMode}
+                activeOpacity={0.85}
               >
-                <Ionicons
-                  name={isPaused ? "play" : "pause"}
-                  size={32}
-                  color={colors.white}
-                />
-                <Text style={styles.pauseText}>
-                  {isPaused ? "Resume" : "Pause"}
-                </Text>
+                <Ionicons name="play-circle" size={24} color="#FFFFFF" />
+                <Text style={styles.beginPracticeBtnText}>Begin Practice Session (30s)</Text>
               </TouchableOpacity>
             </View>
-          ) : (
-            <Animated.View
-              style={[
-                styles.completionContainer,
-                { transform: [{ scale: checkmarkScale }] },
-              ]}
-            >
-              <View style={styles.checkmarkCircle}>
-                <Ionicons name="checkmark" size={80} color={colors.white} />
-              </View>
-              <Text style={styles.completionText}>Great Job!</Text>
-            </Animated.View>
           )}
 
-          {/* Skip Button */}
-          {!isCompleted && (
-            <TouchableOpacity
-              onPress={handleSkipPress}
-              style={styles.skipButton}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.skipText}>Skip Exercise</Text>
-            </TouchableOpacity>
+          {/* MODE 2: ACTIVE PRACTICE COUNTDOWN VIEW */}
+          {modalMode === "practice" && (
+            <>
+              {!isCompleted ? (
+                <View style={styles.timerContent}>
+                  {/* Countdown Timer Row */}
+                  <View style={styles.timerRow}>
+                    <View style={styles.timerBadge}>
+                      <Text style={styles.timeVal}>{timeLeft}</Text>
+                      <Text style={styles.timeLabel}>sec left</Text>
+                    </View>
+
+                    <TouchableOpacity
+                      onPress={togglePause}
+                      style={[styles.controlBtn, isPaused && styles.controlBtnPaused]}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons
+                        name={isPaused ? "play" : "pause"}
+                        size={22}
+                        color="#FFFFFF"
+                      />
+                      <Text style={styles.controlBtnText}>{isPaused ? "Resume" : "Pause"}</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={handleSkipPress}
+                    style={styles.skipBtn}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.skipBtnText}>Skip Drill</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <Animated.View
+                  style={[
+                    styles.completionWrap,
+                    { transform: [{ scale: checkmarkScale }] },
+                  ]}
+                >
+                  <Ionicons name="checkmark-circle" size={54} color="#10B981" />
+                  <Text style={styles.completionText}>Drill Completed!</Text>
+                </Animated.View>
+              )}
+            </>
           )}
         </Animated.View>
       </View>
@@ -259,138 +296,122 @@ export default function ExerciseTimerModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.85)",
+    backgroundColor: "rgba(15, 23, 42, 0.75)",
     justifyContent: "center",
     alignItems: "center",
-    padding: spacing.lg,
+    padding: 18,
   },
   container: {
     width: "100%",
     maxWidth: 400,
-    backgroundColor: colors.white,
+    backgroundColor: "#FFFFFF",
     borderRadius: 24,
-    padding: spacing.xl,
+    padding: 20,
     alignItems: "center",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 10,
   },
-  header: {
+  headerRow: {
     width: "100%",
-    alignItems: "flex-end",
-    marginBottom: spacing.md,
-  },
-  closeButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#F1F5F9",
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    justifyContent: "center",
+    marginBottom: 12,
   },
-  exerciseInfo: {
-    alignItems: "center",
-    marginBottom: spacing.xl,
-  },
-  iconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#EFF6FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.md,
-  },
-  title: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
-    textAlign: "center",
-    marginBottom: spacing.xs,
-  },
-  description: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  timerContainer: {
-    alignItems: "center",
-    marginBottom: spacing.xl,
-  },
-  circleContainer: {
-    width: 260,
-    height: 260,
-    justifyContent: "center",
-    alignItems: "center",
-    position: "relative",
-    marginBottom: spacing.lg,
-  },
-  circleBackground: {
-    position: "absolute",
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: "#F1F5F9",
-  },
-  circleProgress: {
-    position: "absolute",
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: colors.primary,
-    opacity: 0.2,
-  },
-  timeDisplay: {
-    alignItems: "center",
-    zIndex: 10,
-  },
-  timeText: {
-    fontSize: 72,
-    fontWeight: typography.weights.bold,
-    color: colors.primary,
-  },
-  timeLabel: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    marginTop: -8,
-  },
-  pauseButton: {
+  modeBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderRadius: 30,
-    gap: spacing.sm,
+    gap: 6,
+    backgroundColor: "#F0F9FF",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
   },
-  pauseText: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.white,
+  modeBadgeText: { fontSize: 10, fontWeight: "800", color: "#00A8E8", letterSpacing: 0.5 },
+  closeBtn: { padding: 4 },
+
+  /* Video Wrap */
+  videoWrap: {
+    width: "100%",
+    position: "relative",
+    marginBottom: 14,
   },
-  completionContainer: {
+  speedToggleBtn: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    flexDirection: "row",
     alignItems: "center",
-    marginVertical: spacing.xxl,
+    gap: 4,
+    backgroundColor: "rgba(15, 23, 42, 0.75)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
   },
-  checkmarkCircle: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: "#10B981",
+  speedToggleText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
+
+  /* Info */
+  infoWrap: { width: "100%", alignItems: "center", marginBottom: 16 },
+  title: { fontSize: 18, fontWeight: "800", color: "#0F172A", textAlign: "center" },
+  description: { fontSize: 13, color: "#64748B", textAlign: "center", marginTop: 4, lineHeight: 18 },
+
+  /* Preview View */
+  previewActionWrap: { width: "100%", gap: 12, marginTop: 4 },
+  targetBadge: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: spacing.lg,
+    gap: 6,
+    backgroundColor: "#ECFDF5",
+    paddingVertical: 8,
+    borderRadius: 12,
   },
-  completionText: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-    color: "#10B981",
+  targetBadgeText: { fontSize: 12, fontWeight: "700", color: "#059669" },
+  beginPracticeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#00A8E8",
+    paddingVertical: 14,
+    borderRadius: 16,
   },
-  skipButton: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
+  beginPracticeBtnText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+
+  /* Active Practice View */
+  timerContent: { width: "100%", alignItems: "center", gap: 12 },
+  timerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    width: "100%",
+    backgroundColor: "#F8FAFC",
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  skipText: {
-    fontSize: typography.sizes.md,
-    color: colors.textSecondary,
-    textAlign: "center",
+  timerBadge: { flexDirection: "row", alignItems: "baseline", gap: 6 },
+  timeVal: { fontSize: 26, fontWeight: "800", color: "#0F172A" },
+  timeLabel: { fontSize: 12, fontWeight: "700", color: "#64748B" },
+  controlBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#00A8E8",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
   },
+  controlBtnPaused: { backgroundColor: "#F59E0B" },
+  controlBtnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
+  skipBtn: { paddingVertical: 6 },
+  skipBtnText: { fontSize: 12, fontWeight: "700", color: "#94A3B8" },
+
+  /* Completion */
+  completionWrap: { alignItems: "center", paddingVertical: 12, gap: 8 },
+  completionText: { fontSize: 18, fontWeight: "800", color: "#10B981" },
 });

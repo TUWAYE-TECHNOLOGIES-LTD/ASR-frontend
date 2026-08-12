@@ -322,14 +322,22 @@ export async function transcribeAudio(
   }
 }
 
+import { scoreLocally } from "../utils/scoring-local";
+
 export const asrService = {
   async uploadAudio(audioUri: string): Promise<{ transcription: string }> {
     return transcribeAudio(audioUri);
   },
 
   async getScore(transcription: string, expected: string) {
-    // TODO: implement scoring if needed
-    return { score: 0 };
+    const result = scoreLocally(transcription, expected);
+    return {
+      score: result.pronunciation,
+      pronunciation: result.pronunciation,
+      fluency: result.fluency,
+      overall: result.overall,
+      weak_sounds: result.weak_sounds,
+    };
   },
 
   async testConnectivity(): Promise<boolean> {

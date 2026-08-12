@@ -43,7 +43,10 @@ export async function getPatientTasks(): Promise<AssignedTask[]> {
       if (error.code === '42P01') return []; // table doesn't exist
       throw error;
     }
-    return data || [];
+    return (data || []).map((row: any) => ({
+      ...row,
+      therapist: Array.isArray(row.therapist) ? row.therapist[0] : row.therapist,
+    })) as AssignedTask[];
   } catch (e) {
     console.error("Error fetching patient tasks:", e);
     return [];

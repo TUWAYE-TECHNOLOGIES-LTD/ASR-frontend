@@ -61,7 +61,7 @@ export default function TherapistLayout() {
         />
 
         <Tabs.Screen name="assign-task" options={{ href: null }} />
-        <Tabs.Screen name="edit-details" options={{ href: null, presentation: "modal" }} />
+        <Tabs.Screen name="edit-details" options={{ href: null }} />
         <Tabs.Screen name="patient/[id]" options={{ href: null }} />
       </Tabs>
     </AuthGuard>

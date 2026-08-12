@@ -15,13 +15,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import WelcomeRobot from "../../assets/images/welcome.png";
 import { useLang } from "../../contexts/LanguageContext";
-import { languageStore } from "../../store/language.store";
+import { LanguageToggle } from "../../components/LanguageToggle";
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const { lang, setLang, t } = useLang();
+  const { t } = useLang();
   const { height: windowHeight } = useWindowDimensions();
-  const [language, setLanguageState] = useState<"en" | "lug">("en");
   const heroMaxHeight = Math.min(270, Math.round(windowHeight * 0.32));
 
   const handleGetStarted = async () => {
@@ -31,23 +30,6 @@ export default function WelcomeScreen() {
     } else {
       router.push("/(onboarding)/name" as any);
     }
-  };
-
-  useEffect(() => {
-    // Subscribe to store changes
-    const unsubscribe = languageStore.subscribe(
-      (state) => state.language,
-      (lang) => setLanguageState(lang),
-    );
-
-    // Set initial value
-    setLanguageState(languageStore.getState().language);
-
-    return unsubscribe;
-  }, []);
-
-  const handleSetLanguage = (lang: "EN" | "LG") => {
-    setLang(lang);
   };
 
   return (
@@ -60,34 +42,7 @@ export default function WelcomeScreen() {
           </Text>
           <View style={styles.underline} />
 
-          <View style={styles.languageToggle}>
-            <TouchableOpacity
-              onPress={() => handleSetLanguage("EN")}
-              style={[styles.langBtn, lang === "EN" && styles.langBtnActive]}
-            >
-              <Text
-                style={[
-                  styles.langText,
-                  lang === "EN" && styles.langTextActive,
-                ]}
-              >
-                ENGLISH
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => handleSetLanguage("LG")}
-              style={[styles.langBtn, lang === "LG" && styles.langBtnActive]}
-            >
-              <Text
-                style={[
-                  styles.langText,
-                  lang === "LG" && styles.langTextActive,
-                ]}
-              >
-                LUGANDA
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <LanguageToggle style={styles.languageToggle} />
         </View>
 
         {/* 2. Hero Visual Card */}
@@ -153,7 +108,6 @@ export default function WelcomeScreen() {
               color="white"
             />
           </TouchableOpacity>
-          <Text style={styles.trustMarks}>{t("welcome_trust")}</Text>
         </View>
       </View>
     </SafeAreaView>
@@ -185,33 +139,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   languageToggle: {
-    flexDirection: "row",
-    backgroundColor: "#F1F5F9",
-    padding: 5,
-    borderRadius: 15,
     marginTop: 16,
-    width: 240,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
-  langBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: "center",
-    borderRadius: 12,
-  },
-  langBtnActive: {
-    backgroundColor: "white",
-    elevation: 3,
-    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.1)",
-  },
-  langText: {
-    color: "#94A3B8",
-    fontWeight: "800",
-    fontSize: 13,
-    letterSpacing: 0.5,
-  },
-  langTextActive: { color: "#0EA5E9" },
   heroContainer: {
     flexGrow: 1,
     flexShrink: 1,

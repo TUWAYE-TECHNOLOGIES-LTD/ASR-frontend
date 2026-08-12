@@ -26,8 +26,8 @@ import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 import { useRealtimeTranscription } from "../../../hooks/useRealtimeTranscription";
 import { synthesizeSpeech } from "../../../services/tts.service";
 import { translateText } from "../../../services/translation.service";
-import { useLang } from "../../../contexts/LanguageContext";
-import { LanguageToggle } from "../../../components/LanguageToggle";
+import { useLang, langToBackend } from "../../../contexts/LanguageContext";
+import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
 import { saveRating } from "../../../utils/ratings";
 import { recordingsRepository } from "../../../services/recordings.repository";
 import { saveSession } from "../../../utils/therapy-sessions";
@@ -35,6 +35,8 @@ import { cleanTranscription } from "../../../utils/text-cleanup";
 import { FreemiumPaywall } from "../../../components/payment/FreemiumPaywall";
 import PaymentModal from "../../../components/payment/PaymentModal";
 import { useFreemium, FREE_PHRASE_LIMIT } from "../../../hooks/useFreemium";
+import { formatUserFriendlyError } from "../../../utils/error-formatter";
+import { SymbolBoard } from "../../../components/communication/SymbolBoard";
 
 const { width } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.78;
@@ -43,7 +45,7 @@ const VOICE_RECORDINGS_KEY = "voice_recordings";
 const GREEN = "#3DC896";
 
 type QuickPhrase = { id: string; text: string; savedAt: number };
-type ScreenState = "idle" | "recording" | "processing" | "review" | "typing";
+type ScreenState = "idle" | "recording" | "processing" | "review" | "typing" | "symbols";
 
 interface VoiceRecording {
   id: string;
@@ -72,6 +74,7 @@ export default function CommunicationScreen() {
   const [displayText, setDisplayText] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [realtimeMode, setRealtimeMode] = useState(false);
+  const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
   const [translateEnabled, setTranslateEnabled] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [translatedText, setTranslatedText] = useState("");
@@ -83,7 +86,7 @@ export default function CommunicationScreen() {
   const [ttsError, setTtsError] = useState<string | null>(null);
   const [cachedAudioUri, setCachedAudioUri] = useState<string | null>(null);
   const [cachedText, setCachedText] = useState<string>("");
-  const [cachedLanguage, setCachedLanguage] = useState<"en" | "lug">("en");
+  const [cachedLanguage, setCachedLanguage] = useState<"en" | "lug" | "sw">("en");
 
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -179,7 +182,7 @@ export default function CommunicationScreen() {
 
   // TTS — called only when user explicitly requests audio
   const speakText = useCallback(
-    async (text: string, language: "en" | "lug" = lang === "EN" ? "en" : "lug") => {
+    async (text: string, language: "en" | "lug" | "sw" = langToBackend(lang)) => {
       if (!text.trim()) return;
       try {
         setTtsError(null);
@@ -195,7 +198,8 @@ export default function CommunicationScreen() {
           uri = cachedAudioUri;
         } else {
           setIsLoadingAudio(true);
-          uri = await synthesizeSpeech(trimmed, language);
+          const ttsResult = await synthesizeSpeech(trimmed, language);
+          uri = ttsResult.uri;
           setIsLoadingAudio(false);
           setCachedText(trimmed);
           setCachedLanguage(language);
@@ -290,7 +294,7 @@ export default function CommunicationScreen() {
 
   // Clear TTS cache when message text or UI language changes
   useEffect(() => {
-    const ttsLang = lang === "EN" ? "en" : "lug";
+    const ttsLang = langToBackend(lang);
     if (displayText.trim() !== cachedText || ttsLang !== cachedLanguage) {
       setCachedAudioUri(null);
       setCachedText("");
@@ -410,12 +414,15 @@ export default function CommunicationScreen() {
     processAudio(audioUri);
   }, [audioUri, realtimeMode]);
 
-  const sourceLanguage = lang === "EN" ? "en" : "lug";
-  const targetLanguage = lang === "EN" ? "lug" : "en";
+  const sourceLanguage = langToBackend(lang);
+  // Translation is only available between EN and LUG for now
+  const translationAvailable = lang === "EN" || lang === "LG";
+  const targetLanguage: "en" | "lug" = lang === "LG" ? "en" : "lug";
   const translateLabel =
-    lang === "EN" ? "Translate to Luganda" : "Translate to English";
-  const sourceLanguageLabel = lang === "EN" ? "English" : "Luganda";
-  const targetLanguageLabel = lang === "EN" ? "Luganda" : "English";
+    lang === "LG" ? "Translate to English" : "Translate to Luganda";
+  const sourceLanguageLabel =
+    lang === "EN" ? "English" : lang === "LG" ? "Luganda" : "Kiswahili";
+  const targetLanguageLabel = lang === "LG" ? "English" : "Luganda";
   const isShowingTranslation = translateEnabled && !!translatedText;
   const displayOutputText =
     translateEnabled && translatedText ? translatedText : displayText;
@@ -423,7 +430,7 @@ export default function CommunicationScreen() {
   useEffect(() => {
     let cancelled = false;
 
-    if (!translateEnabled) {
+    if (!translateEnabled || !translationAvailable) {
       setIsTranslating(false);
       setTranslationError(null);
       setTranslatedText("");
@@ -491,7 +498,7 @@ export default function CommunicationScreen() {
         setTranslatedText("");
         setIsEditing(false);
         const started = await realtime.startRealtime({
-          language: lang === "EN" ? "en" : "lug",
+          language: langToBackend(lang),
         });
         if (!started) {
           setRealtimeMode(false);
@@ -534,7 +541,7 @@ export default function CommunicationScreen() {
         await realtime.stopRealtime();
       }
       const started = await realtime.startRealtime({
-        language: lang === "EN" ? "en" : "lug",
+        language: langToBackend(lang),
       });
       if (!started) {
         setRealtimeMode(false);
@@ -586,7 +593,7 @@ export default function CommunicationScreen() {
             audioUri,
             transcription: displayText.trim(),
             source: "lets_talk",
-            language: lang === "LG" ? "lug" : "en",
+            language: langToBackend(lang),
             durationSeconds: duration,
             rating: tempRating > 0 ? tempRating : undefined,
           })
@@ -610,7 +617,7 @@ export default function CommunicationScreen() {
     const textForPlayback =
       translateEnabled && translatedText ? translatedText : displayText;
     if (!textForPlayback) return;
-    const ttsLanguage = lang === "EN" ? "en" : "lug";
+    const ttsLanguage = langToBackend(lang);
     if (isSpeaking) {
       ttsPlayer.pause();
       setIsSpeaking(false);
@@ -645,29 +652,31 @@ export default function CommunicationScreen() {
     realtime.status === "finalizing" ||
     realtime.status === "ended";
 
-  const micSize = width * 0.36;
+  const micSize = width * 0.35;
   const isActive = realtimeMode
     ? realtime.status === "streaming"
     : screenState === "recording";
   const showReview = screenState === "review" || screenState === "typing";
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      {/* Header aligned on single line */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={openDrawer} activeOpacity={0.7}>
-          <Ionicons name="menu" color="#1E293B" size={28} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("comm_header")}</Text>
-        <View style={styles.headerRight}>
-          <LanguageToggle style={styles.languageToggle} />
-          <TouchableOpacity
-            onPress={() => router.push("/(app)/home" as any)}
-            activeOpacity={0.7}
-            style={styles.backBtn}
-          >
-            <Ionicons name="chevron-back" color="#1E293B" size={28} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <TouchableOpacity onPress={openDrawer} activeOpacity={0.7} hitSlop={8}>
+            <Ionicons name="menu" color="#64748B" size={26} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7} hitSlop={8}>
+            <Ionicons name="chevron-back" color="#64748B" size={24} />
           </TouchableOpacity>
         </View>
+
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle}>{t("comm_header") || "Let's Talk"}</Text>
+          <Text style={styles.headerSub}>AAC & Assistive Speech</Text>
+        </View>
+
+        <LanguageDropdownModal />
       </View>
 
       {/* Dynamic Context-Aware Freemium / Paywall Banner */}
@@ -691,31 +700,50 @@ export default function CommunicationScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.realtimeRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.realtimeTitle}>Realtime mode</Text>
-              {/* <Text style={styles.realtimeSubtitle}>
-                Live chunked transcription over WebSocket
-              </Text> */}
+          {/* Advanced Options Toggle */}
+          <TouchableOpacity
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              paddingHorizontal: 16,
+              paddingVertical: 6,
+            }}
+            onPress={() => setShowAdvancedOptions(!showAdvancedOptions)}
+            accessibilityLabel="Toggle advanced settings"
+            accessibilityRole="button"
+          >
+            <Ionicons name="settings-outline" size={16} color="#64748B" />
+            <Text style={{ fontSize: 12, fontWeight: "600", color: "#64748B", marginLeft: 4 }}>
+              {showAdvancedOptions ? "Hide Settings" : "Advanced"}
+            </Text>
+          </TouchableOpacity>
+
+          {showAdvancedOptions && (
+            <View style={styles.realtimeRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.realtimeTitle}>Streaming Realtime Mode</Text>
+              </View>
+              <Switch
+                value={realtimeMode}
+                onValueChange={async (value) => {
+                  if (!value && isRealtimeSessionActive) {
+                    skipNextBatchTranscriptionRef.current = true;
+                    await realtime.stopRealtime();
+                  }
+                  setRealtimeMode(value);
+                  setDisplayText("");
+                  setTranslatedText("");
+                  setTranslationError(null);
+                  setIsEditing(false);
+                  setScreenState("idle");
+                }}
+                trackColor={{ false: "#E2E8F0", true: "#00A8E8" }}
+                thumbColor={realtimeMode ? "#FFFFFF" : "#F1F5F9"}
+                accessibilityLabel="Toggle streaming realtime transcription"
+              />
             </View>
-            <Switch
-              value={realtimeMode}
-              onValueChange={async (value) => {
-                if (!value && isRealtimeSessionActive) {
-                  skipNextBatchTranscriptionRef.current = true;
-                  await realtime.stopRealtime();
-                }
-                setRealtimeMode(value);
-                setDisplayText("");
-                setTranslatedText("");
-                setTranslationError(null);
-                setIsEditing(false);
-                setScreenState("idle");
-              }}
-              trackColor={{ false: "#E2E8F0", true: "#29B6F6" }}
-              thumbColor={realtimeMode ? "#FFFFFF" : "#F1F5F9"}
-            />
-          </View>
+          )}
 
           {realtimeMode && (
             <View style={styles.liveCard}>
@@ -786,7 +814,17 @@ export default function CommunicationScreen() {
                 : t("comm_transcribing"))}
             {screenState === "review" && t("comm_review")}
             {screenState === "typing" && t("comm_type")}
+            {screenState === "symbols" && "AAC Symbol Communication Board"}
           </Text>
+
+          {screenState === "symbols" && (
+            <SymbolBoard
+              onComposeMessage={(text) => {
+                setDisplayText(text);
+                if (text) setScreenState("symbols");
+              }}
+            />
+          )}
 
           {/* Text display */}
           <View style={styles.textCard}>
@@ -797,8 +835,10 @@ export default function CommunicationScreen() {
                   <ActivityIndicator size="small" color="#00A8E8" />
                 )}
                 <Switch
-                  value={translateEnabled}
+                  value={translateEnabled && translationAvailable}
+                  disabled={!translationAvailable}
                   onValueChange={(value) => {
+                    if (!translationAvailable) return;
                     setTranslateEnabled(value);
                     if (!value) {
                       setIsTranslating(false);
@@ -807,10 +847,17 @@ export default function CommunicationScreen() {
                     }
                   }}
                   trackColor={{ false: "#E2E8F0", true: "#29B6F6" }}
-                  thumbColor={translateEnabled ? "#FFFFFF" : "#F1F5F9"}
+                  thumbColor={translateEnabled && translationAvailable ? "#FFFFFF" : "#F1F5F9"}
                 />
               </View>
             </View>
+            {lang === "SW" && (
+              <View style={styles.swBetaBadge}>
+                <Text style={styles.swBetaText}>
+                  🇰🇪 Kiswahili (Beta) — translation not yet available
+                </Text>
+              </View>
+            )}
             {translateEnabled && (
               <View style={styles.translationMetaRow}>
                 <Text style={styles.translationMetaText}>
@@ -909,9 +956,9 @@ export default function CommunicationScreen() {
           )}
 
           {activeError && !isProcessing && (
-            <Text style={styles.errorText}>{activeError}</Text>
+            <Text style={styles.errorText}>{formatUserFriendlyError(activeError)}</Text>
           )}
-          {ttsError && <Text style={styles.errorText}>{ttsError}</Text>}
+          {ttsError && <Text style={styles.errorText}>{formatUserFriendlyError(ttsError)}</Text>}
           <View style={{ height: 20 }} />
         </ScrollView>
       </KeyboardAvoidingView>
@@ -922,8 +969,24 @@ export default function CommunicationScreen() {
           style={styles.bottomIconBtn}
           onPress={handleTypeMode}
           activeOpacity={0.7}
+          accessibilityLabel="Open Keyboard Type Mode"
+          accessibilityRole="button"
         >
-          <Ionicons name="keypad-outline" size={26} color="#64748B" />
+          <Ionicons name="keypad-outline" size={24} color={screenState === "typing" ? "#00A8E8" : "#64748B"} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.bottomIconBtn}
+          onPress={() => setScreenState(screenState === "symbols" ? "idle" : "symbols")}
+          activeOpacity={0.7}
+          accessibilityLabel="Open Symbol Communication Board"
+          accessibilityRole="button"
+        >
+          <Ionicons
+            name="grid-outline"
+            size={24}
+            color={screenState === "symbols" ? "#00A8E8" : "#64748B"}
+          />
         </TouchableOpacity>
 
         {/* Play Audio — loads TTS and plays, shows spinner while loading */}
@@ -942,11 +1005,17 @@ export default function CommunicationScreen() {
           ) : (
             <Ionicons
               name={isSpeaking ? "pause" : "volume-high"}
-              size={22}
+              size={20}
               color="white"
             />
           )}
-          <Text style={styles.playAudioText}>
+          <Text
+            style={styles.playAudioText}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             {isLoadingAudio
               ? "..."
               : isSpeaking
@@ -959,8 +1028,10 @@ export default function CommunicationScreen() {
           style={styles.callBtn}
           activeOpacity={0.8}
           onPress={() => router.push("/(app)/therapy/guardian" as any)}
+          accessibilityLabel="Emergency Call Guardian"
+          accessibilityRole="button"
         >
-          <Ionicons name="call" color="white" size={24} />
+          <Ionicons name="call" color="white" size={22} />
         </TouchableOpacity>
       </View>
 
@@ -1084,23 +1155,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 15,
-    backgroundColor: "white",
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: "#E2E8F0",
   },
-  headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  languageToggle: { marginRight: 8 },
-  backBtn: { padding: 4 },
+  headerTitleWrap: { alignItems: "center" },
+  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
+  headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
   body: {
     alignItems: "center",
     paddingHorizontal: 24,
-    paddingTop: 30,
+    paddingTop: 16,
     paddingBottom: 16,
   },
   realtimeRow: {
@@ -1150,11 +1216,11 @@ const styles = StyleSheet.create({
   },
   tapLabelActive: { color: "#EF4444" },
   micArea: {
-    width: width * 0.72,
-    height: width * 0.72,
+    width: width * 0.68,
+    height: width * 0.68,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginVertical: 12,
   },
   ring: {
     position: "absolute",
@@ -1163,8 +1229,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: GREEN,
   },
-  ring1: { width: width * 0.5, height: width * 0.5 },
-  ring2: { width: width * 0.62, height: width * 0.62 },
+  ring1: { width: width * 0.46, height: width * 0.46 },
+  ring2: { width: width * 0.58, height: width * 0.58 },
   micButton: {
     backgroundColor: "white",
     borderWidth: 2,
@@ -1181,7 +1247,8 @@ const styles = StyleSheet.create({
     color: "#64748B",
     letterSpacing: 0.8,
     textTransform: "uppercase",
-    marginBottom: 18,
+    marginTop: 8,
+    marginBottom: 20,
     textAlign: "center",
   },
   textCard: {
@@ -1205,6 +1272,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     color: "#475569",
+  },
+  swBetaBadge: {
+    backgroundColor: "#FFF7ED",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: "#FED7AA",
+  },
+  swBetaText: {
+    fontSize: 11,
+    color: "#C2410C",
+    fontWeight: "600",
   },
   translateControls: {
     flexDirection: "row",
@@ -1298,47 +1379,72 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: "white",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
+    backgroundColor: "#FFFFFF",
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: "#E2E8F0",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 8,
   },
   bottomIconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "#F1F5F9",
     justifyContent: "center",
     alignItems: "center",
   },
   playAudioBtn: {
+    flex: 1,
+    height: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
+    gap: 8,
     backgroundColor: "#00A8E8",
-    paddingHorizontal: 28,
-    paddingVertical: 14,
-    borderRadius: 30,
-    elevation: 6,
+    paddingHorizontal: 12,
+    borderRadius: 24,
+    shadowColor: "#00A8E8",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+    elevation: 4,
   },
-  playAudioDisabled: { opacity: 0.4 },
-  playAudioPausing: { backgroundColor: "#F59E0B" },
+  playAudioDisabled: {
+    opacity: 0.45,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  playAudioPausing: {
+    backgroundColor: "#F59E0B",
+    shadowColor: "#F59E0B",
+  },
   playAudioText: {
     color: "white",
     fontWeight: "700",
-    fontSize: 15,
-    letterSpacing: 0.5,
+    fontSize: 14,
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+    textAlign: "center",
+    flexShrink: 1,
   },
   callBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "#3DC896",
     justifyContent: "center",
     alignItems: "center",
-    elevation: 6,
+    shadowColor: "#3DC896",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+    elevation: 4,
   },
   backdrop: {
     position: "absolute",

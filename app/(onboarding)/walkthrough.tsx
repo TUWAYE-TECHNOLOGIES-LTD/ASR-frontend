@@ -143,12 +143,12 @@ export default function OnboardingWalkthrough() {
 
   const handleGetStarted = async () => {
     await AsyncStorage.setItem(ONBOARDING_COMPLETE_KEY, 'true');
-    router.replace('/(auth)/login' as any);
+    router.replace('/(onboarding)/assessment' as any);
   };
 
   const handleSkip = async () => {
     await AsyncStorage.setItem(ONBOARDING_COMPLETE_KEY, 'true');
-    router.replace('/(auth)/login' as any);
+    router.replace('/(onboarding)/assessment' as any);
   };
 
   const handleNext = () => {

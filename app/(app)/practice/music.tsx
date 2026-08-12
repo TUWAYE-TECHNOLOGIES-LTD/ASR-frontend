@@ -6,7 +6,8 @@ import { useRouter } from "expo-router";
 import { Audio } from "expo-av";
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSpring } from "react-native-reanimated";
 import { supabase } from "../../../services/supabase";
-import { useLang } from "../../../contexts/LanguageContext";
+import { useLang, langToBackend } from "../../../contexts/LanguageContext";
+import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
 import { recordingsRepository } from "../../../services/recordings.repository";
 
 type Track = {
@@ -97,6 +98,13 @@ export default function MusicTherapyScreen() {
     }
   }, [playbackRate, sound]);
 
+  const animatedPulseStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ scale: pulseScale.value }],
+      opacity: 1 - (pulseScale.value - 1) * 2, 
+    };
+  });
+
   // Find active line index for auto-scrolling
   const activeLineIndex = useMemo(() => {
     if (parsedLyrics.length === 0) return -1;
@@ -129,7 +137,7 @@ export default function MusicTherapyScreen() {
 
   const fetchTracks = async () => {
     setLoading(true);
-    const dbLang = lang === "EN" ? "en" : "lug";
+    const dbLang = lang === "SW" ? "sw" : lang === "EN" ? "en" : "lug";
     
     try {
       const { data, error } = await supabase
@@ -377,24 +385,20 @@ export default function MusicTherapyScreen() {
     return cat;
   };
 
-  const animatedPulseStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ scale: pulseScale.value }],
-      opacity: 1 - (pulseScale.value - 1) * 2, 
-    };
-  });
-
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push("/(app)/exercise" as any)} style={styles.backButton}>
-          <MaterialCommunityIcons name="chevron-left" size={32} color="#1E293B" />
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} hitSlop={10}>
+          <MaterialCommunityIcons name="chevron-left" size={28} color="#64748B" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("exercise_music") || "Music Therapy"}</Text>
-        <TouchableOpacity onPress={() => setShowInfoModal(true)} style={styles.infoButton}>
-          <MaterialCommunityIcons name="help-circle-outline" size={28} color="#64748B" />
-        </TouchableOpacity>
+
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle}>{t("exercise_music") || "Music Therapy"}</Text>
+          <Text style={styles.headerSub}>Melodic Intonation & Pitch Pacing</Text>
+        </View>
+
+        <LanguageDropdownModal />
       </View>
 
       {/* Category Filters */}
@@ -552,7 +556,7 @@ export default function MusicTherapyScreen() {
           <MaterialCommunityIcons name="magnify" size={20} color="#64748B" style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder={t("music_search_placeholder") || "Search songs..."}
+            placeholder="Search songs or artists..."
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor="#94A3B8"
@@ -689,7 +693,7 @@ export default function MusicTherapyScreen() {
                            audioUri: completedRecordingUri,
                            transcription: `Music Therapy: ${activeTrack?.title || 'Unknown Track'}`,
                            source: "practice_music",
-                           language: lang === "EN" ? "en" : "lug"
+                           language: langToBackend(lang)
                          });
                        }
                        setShowCompleteModal(false);
@@ -733,15 +737,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingVertical: 12,
-    backgroundColor: "white",
+    backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: "#E2E8F0",
   },
   backButton: { padding: 4 },
   infoButton: { padding: 4 },
-  headerTitle: { fontSize: 20, fontWeight: "700", color: "#1E293B" },
+  headerTitleWrap: { alignItems: "center" },
+  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
+  headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
   
   categoryContainer: {
     backgroundColor: "white",

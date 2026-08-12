@@ -1,8 +1,10 @@
 import { create } from "zustand";
 
+export type BackendLanguage = "en" | "lug" | "sw";
+
 interface LanguageStore {
-  language: "en" | "lug";
-  setLanguage: (lang: "en" | "lug") => void;
+  language: BackendLanguage;
+  setLanguage: (lang: BackendLanguage) => void;
 }
 
 export const languageStore = create<LanguageStore>((set) => ({

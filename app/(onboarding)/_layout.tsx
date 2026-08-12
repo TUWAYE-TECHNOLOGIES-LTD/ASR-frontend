@@ -7,6 +7,7 @@ export default function OnboardingLayout() {
       <Stack.Screen name="name" />
       <Stack.Screen name="language" />
       <Stack.Screen name="walkthrough" />
+      <Stack.Screen name="assessment" />
     </Stack>
   );
 }

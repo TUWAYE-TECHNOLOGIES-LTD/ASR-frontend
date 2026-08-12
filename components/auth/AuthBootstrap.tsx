@@ -123,7 +123,7 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
   if (!isHydrated) {
     // Don't block index or onboarding with a spinner — let them render
     const inOnboarding = segments[0] === "(onboarding)";
-    const isIndex = segments.length === 0 || segments[0] === "index";
+    const isIndex = (segments as string[]).length === 0 || (segments[0] as string) === "index";
     if (inOnboarding || isIndex) return <>{children}</>;
 
     return (
