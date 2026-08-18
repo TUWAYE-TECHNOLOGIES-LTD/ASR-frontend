@@ -161,7 +161,7 @@ export default function TherapyDashboard() {
 
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle}>{t("therapy_header")}</Text>
-          <Text style={styles.headerSub}>Personalized Speech Plan</Text>
+          <Text style={styles.headerSub}>{t("therapy_sub")}</Text>
         </View>
 
         <LanguageDropdownModal />
@@ -184,12 +184,12 @@ export default function TherapyDashboard() {
         <View style={styles.heroCard}>
           <View style={styles.heroBadge}>
             <Ionicons name="sparkles" size={14} color="#00A8E8" />
-            <Text style={styles.heroBadgeText}>AI SPEECH ASSISTANT ACTIVE</Text>
+            <Text style={styles.heroBadgeText}>{t("therapy_hero_badge")}</Text>
           </View>
 
-          <Text style={styles.heroTitle}>Guided Therapy Session</Text>
+          <Text style={styles.heroTitle}>{t("therapy_hero_title")}</Text>
           <Text style={styles.heroSub}>
-            Target your personalized sound, word, and sentence drills based on real-time feedback.
+            {t("therapy_hero_desc")}
           </Text>
 
           <TouchableOpacity
@@ -216,25 +216,25 @@ export default function TherapyDashboard() {
           <View style={styles.statCard}>
             <Text style={styles.statEmoji}>🔥</Text>
             <Text style={styles.statVal}>{streak}</Text>
-            <Text style={styles.statLab}>Day Streak</Text>
+            <Text style={styles.statLab}>{t("therapy_stat_streak")}</Text>
           </View>
 
           <View style={styles.statCard}>
             <Text style={styles.statEmoji}>📅</Text>
             <Text style={styles.statVal}>{thisWeek}</Text>
-            <Text style={styles.statLab}>This Week</Text>
+            <Text style={styles.statLab}>{t("therapy_stat_week")}</Text>
           </View>
 
           <View style={styles.statCard}>
             <Text style={styles.statEmoji}>🎯</Text>
             <Text style={styles.statVal}>{sessions.length}</Text>
-            <Text style={styles.statLab}>Sessions</Text>
+            <Text style={styles.statLab}>{t("therapy_sessions")}</Text>
           </View>
 
           <View style={styles.statCard}>
             <Text style={styles.statEmoji}>💬</Text>
             <Text style={styles.statVal}>{totalPhrases}</Text>
-            <Text style={styles.statLab}>Phrases</Text>
+            <Text style={styles.statLab}>{t("therapy_stat_phrases")}</Text>
           </View>
         </View>
 
@@ -249,11 +249,11 @@ export default function TherapyDashboard() {
                   color="#F97316"
                 />
               </View>
-              <Text style={styles.cardHeaderTitle}>Assigned Therapist Tasks</Text>
+              <Text style={styles.cardHeaderTitle}>{t("therapy_assigned_title")}</Text>
             </View>
 
             <Text style={styles.taskSub}>
-              Assigned by {assignedTasks[0].therapist?.full_name || "your speech specialist"}:
+              {t("therapy_assigned_by")} {assignedTasks[0].therapist?.full_name || "your speech specialist"}:
             </Text>
 
             {assignedTasks.map((task) => (
@@ -284,15 +284,15 @@ export default function TherapyDashboard() {
 
         {/* 2x2 Quick Module Grid */}
         <View style={styles.moduleSection}>
-          <Text style={styles.sectionTitle}>Therapy Modules</Text>
+          <Text style={styles.sectionTitle}>{t("therapy_modules_title")}</Text>
           <View style={styles.moduleGrid}>
             <TouchableOpacity
               style={[styles.moduleCard, { backgroundColor: "#F0F9FF", borderColor: "#BAE6FD" }]}
               onPress={() => router.push("/(app)/practice/mouth" as any)}
             >
               <MaterialCommunityIcons name="face-recognition" size={28} color="#0284C7" />
-              <Text style={styles.moduleTitle}>Mouth & Lips</Text>
-              <Text style={styles.moduleSub}>Articulatory motor drills</Text>
+              <Text style={styles.moduleTitle}>{t("therapy_module_mouth")}</Text>
+              <Text style={styles.moduleSub}>{t("therapy_module_mouth_sub")}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -300,8 +300,8 @@ export default function TherapyDashboard() {
               onPress={() => router.push("/(app)/practice/sound" as any)}
             >
               <MaterialCommunityIcons name="volume-high" size={28} color="#059669" />
-              <Text style={styles.moduleTitle}>Sound Drills</Text>
-              <Text style={styles.moduleSub}>Phoneme articulation</Text>
+              <Text style={styles.moduleTitle}>{t("exercise_sound")}</Text>
+              <Text style={styles.moduleSub}>{t("therapy_module_sound_sub")}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -309,8 +309,8 @@ export default function TherapyDashboard() {
               onPress={() => router.push("/(app)/practice/word" as any)}
             >
               <MaterialCommunityIcons name="text-box-outline" size={28} color="#7C3AED" />
-              <Text style={styles.moduleTitle}>Word Bank</Text>
-              <Text style={styles.moduleSub}>Targeted vocabulary</Text>
+              <Text style={styles.moduleTitle}>{t("therapy_module_word")}</Text>
+              <Text style={styles.moduleSub}>{t("therapy_module_word_sub")}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -318,8 +318,8 @@ export default function TherapyDashboard() {
               onPress={() => router.push("/(app)/practice/music" as any)}
             >
               <MaterialCommunityIcons name="music-note" size={28} color="#D97706" />
-              <Text style={styles.moduleTitle}>Melodic Therapy</Text>
-              <Text style={styles.moduleSub}>Rhythm & intonation</Text>
+              <Text style={styles.moduleTitle}>{t("exercise_music")}</Text>
+              <Text style={styles.moduleSub}>{t("therapy_module_music_sub")}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -379,7 +379,7 @@ export default function TherapyDashboard() {
 
           {ratings.length > 0 && (
             <View style={styles.ratingSection}>
-              <Text style={styles.ratingSectionLabel}>Speech Rating Summary</Text>
+              <Text style={styles.ratingSectionLabel}>{t("therapy_speech_rating")}</Text>
               <View style={styles.starsRow}>
                 {[1, 2, 3, 4, 5].map((s) => (
                   <Ionicons
@@ -408,7 +408,7 @@ export default function TherapyDashboard() {
                   color="#2563EB"
                 />
               </View>
-              <Text style={styles.cardHeaderTitle}>Weekly Improvement Trend</Text>
+              <Text style={styles.cardHeaderTitle}>{t("therapy_weekly_trend")}</Text>
             </View>
 
             <View style={styles.chartRow}>

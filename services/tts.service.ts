@@ -25,9 +25,9 @@ export async function synthesizeSpeech(
   language?: "en" | "lug" | "sw",
 ): Promise<TTSResult> {
   const trimmed = text.trim();
-  if (!trimmed || trimmed === "." || trimmed.replace(/[^a-zA-Z]/g, "").length < 2) {
+  if (!trimmed || trimmed === "." || trimmed.replace(/[^a-zA-Z]/g, "").length < 1) {
     throw new Error(
-      "Nothing to speak. Add or record a message with at least a few letters first.",
+      "Nothing to speak. Please provide valid text or letters first.",
     );
   }
 

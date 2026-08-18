@@ -2,10 +2,10 @@ import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useLang, Lang } from "../contexts/LanguageContext";
 
-const LANGUAGES: { code: Lang; label: string; flag: string }[] = [
-  { code: "EN", label: "EN", flag: "🇺🇬" },
-  { code: "LG", label: "LUG", flag: "🇺🇬" },
-  { code: "SW", label: "SW", flag: "🇰🇪" },
+const LANGUAGES: { code: Lang; label: string; flag: string; a11yLabel: string }[] = [
+  { code: "EN", label: "EN", flag: "🇺🇬", a11yLabel: "Switch to English" },
+  { code: "LG", label: "LUG", flag: "🇺🇬", a11yLabel: "Switch to Luganda" },
+  { code: "SW", label: "SW", flag: "🌍", a11yLabel: "Switch to East African Kiswahili" },
 ];
 
 interface LanguageToggleProps {
@@ -31,7 +31,7 @@ export function LanguageToggle({ style }: LanguageToggleProps) {
             ]}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel={`Switch to ${item.code === "EN" ? "English" : item.code === "LG" ? "Luganda" : "Kiswahili"}`}
+            accessibilityLabel={item.a11yLabel}
             accessibilityState={{ selected: isActive }}
           >
             <Text style={[styles.label, isActive && styles.labelActive]}>

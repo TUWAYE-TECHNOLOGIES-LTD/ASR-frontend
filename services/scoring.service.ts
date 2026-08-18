@@ -24,7 +24,34 @@ export type PracticeItem = {
   translation?: string;
   image_url?: string;
   illustration_url?: string;
+  speech_text?: string;
 };
+
+export function getAccuracyScore(score: ScoreResult | null | undefined): number {
+  if (!score) return 0;
+
+  if (typeof score.overall === "number" && !isNaN(score.overall)) {
+    return Math.round(score.overall);
+  }
+
+  if (typeof score.overall === "string") {
+    const parsed = parseFloat(score.overall);
+    if (!isNaN(parsed) && Number.isFinite(parsed)) {
+      return Math.round(parsed);
+    }
+  }
+
+  const pron = Number(score.pronunciation ?? 0);
+  const flue = Number(score.fluency ?? 0);
+  const ref = (score.reference || "").trim();
+
+  // For single words or poor pronunciation (< 50%), pronunciation accuracy governs overall score
+  if (!ref.includes(" ") || pron < 50) {
+    return Math.round(pron);
+  }
+
+  return Math.round((pron * 0.7) + (flue * 0.3));
+}
 
 function mapUiLanguageToBackend(language: string): "en" | "lug" | "sw" {
   if (language === "LG" || language === "lug") return "lug";
@@ -154,7 +181,7 @@ export async function scoreAttempt(
         transcribeData.transcription ?? transcribeData.text ?? "";
 
       return {
-        ...scoreLocally(transcription, referenceText),
+        ...scoreLocally(transcription, referenceText, language),
         usedServerScorer: false,
       };
     } catch {

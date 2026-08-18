@@ -1,6 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import * as Speech from "expo-speech";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -19,6 +18,9 @@ import { colors } from "../../../constants/colors";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
 import { cleanTranscription } from "../../../utils/text-cleanup";
+import { speakText, stopSpeech } from "../../../utils/tts";
+import { getAccuracyScore } from "../../../services/scoring.service";
+import { ClinicalScorePanel } from "../../../components/practice/ClinicalScorePanel";
 
 export default function SoundPracticeScreen() {
   const router = useRouter();
@@ -68,17 +70,60 @@ export default function SoundPracticeScreen() {
 
   const playAudio = (text: string) => {
     if (isPlayingExample) {
-      Speech.stop();
+      stopSpeech();
       setIsPlayingExample(false);
       return;
     }
     setIsPlayingExample(true);
-    Speech.speak(text, {
-      language: lang === ("sw" as any) ? "sw-KE" : "en-US",
+    speakText(text, lang, {
+      isPhoneme: true,
+      onStart: () => setIsPlayingExample(true),
       onDone: () => setIsPlayingExample(false),
-      onStopped: () => setIsPlayingExample(false),
       onError: () => setIsPlayingExample(false),
     });
+  };
+
+  const getPhonemeToSpeak = (item: any): string => {
+    if (!item) return "a";
+    if (item.speechText || item.speech_text) return item.speechText || item.speech_text;
+
+    const PHONEME_SPEECH_MAP: Record<string, Record<string, string>> = {
+      EN: {
+        a: "ah",
+        e: "eh",
+        i: "ee",
+        o: "oh",
+        u: "oo",
+        s: "sss",
+        th: "tha",
+        r: "rah",
+      },
+      LG: {
+        a: "a",
+        e: "e",
+        i: "i",
+        o: "o",
+        u: "u",
+        "ng'": "nga",
+        ng: "nga",
+        ny: "nya",
+      },
+      SW: {
+        a: "a",
+        e: "e",
+        i: "i",
+        o: "o",
+        u: "u",
+        dh: "dha",
+        sh: "sha",
+      },
+    };
+
+    const raw = (item.text || item.display || "a").replace(/[/]/g, "").trim().toLowerCase();
+    const langCode = (lang || "EN").toUpperCase();
+    const langMap = PHONEME_SPEECH_MAP[langCode] || PHONEME_SPEECH_MAP.EN;
+
+    return langMap[raw] || raw;
   };
 
   return (
@@ -204,7 +249,7 @@ export default function SoundPracticeScreen() {
               {/* Audio Playback Model (Available on Level 1 & Level 2) */}
               {cueLevel <= 2 && (
                 <TouchableOpacity
-                  onPress={() => playAudio(current?.display ?? current?.text ?? "a")}
+                  onPress={() => playAudio(getPhonemeToSpeak(current))}
                   style={styles.audioBtn}
                   disabled={isPlayingExample}
                   activeOpacity={0.8}
@@ -260,49 +305,12 @@ export default function SoundPracticeScreen() {
             )}
 
             {score && !isScoring && (
-              <View style={styles.scoreCard}>
-                <View style={styles.scoreHeader}>
-                  <Text style={styles.scoreTitle}>AI Speech Evaluation</Text>
-                  <View
-                    style={[
-                      styles.scoreBadge,
-                      {
-                        backgroundColor:
-                          Number(score.overall || 0) >= 75
-                            ? "#ECFDF5"
-                            : Number(score.overall || 0) >= 50
-                            ? "#FEF3C7"
-                            : "#FEF2F2",
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.scoreBadgeText,
-                        {
-                          color:
-                            Number(score.overall || 0) >= 75
-                              ? "#059669"
-                              : Number(score.overall || 0) >= 50
-                              ? "#D97706"
-                              : "#DC2626",
-                        },
-                      ]}
-                    >
-                      {Number(score.overall || 0)}% Accuracy
-                    </Text>
-                  </View>
-                </View>
-
-                {score.transcription && (
-                  <View style={styles.transcriptionRow}>
-                    <Text style={styles.transcriptionLabel}>Detected Sound:</Text>
-                    <Text style={styles.transcriptionVal}>
-                      "{cleanTranscription(score.transcription)}"
-                    </Text>
-                  </View>
-                )}
-              </View>
+              <ClinicalScorePanel
+                score={score}
+                cueLevel={cueLevel}
+                type="sounds"
+                targetText={current?.text}
+              />
             )}
           </>
         ) : (

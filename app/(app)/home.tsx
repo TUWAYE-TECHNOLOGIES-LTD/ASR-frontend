@@ -162,12 +162,12 @@ export default function HomeScreen() {
   // Get time of day greeting
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 18) return "Good afternoon";
-    return "Good evening";
+    if (hour < 12) return t("home_greeting_morning");
+    if (hour < 18) return t("home_greeting_afternoon");
+    return t("home_greeting_evening");
   };
 
-  const displayName = userName || (user?.fullName ? user.fullName.split(" ")[0] : "Friend");
+  const displayName = userName || (user?.fullName ? user.fullName.split(" ")[0] : t("home_fallback_name"));
   const currentLangObj = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
 
   return (
@@ -216,8 +216,8 @@ export default function HomeScreen() {
         <View style={styles.progressCard}>
           <View style={styles.progressHeaderRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.progressSub}>DAILY PRACTICE GOAL</Text>
-              <Text style={styles.progressTitle}>Speech Without Barriers</Text>
+              <Text style={styles.progressSub}>{t("home_daily_goal")}</Text>
+              <Text style={styles.progressTitle}>{t("home_title")}</Text>
             </View>
             <View style={styles.streakBadge}>
               <Text style={styles.streakEmoji}>🔥</Text>
@@ -229,17 +229,17 @@ export default function HomeScreen() {
           <View style={styles.metricsRow}>
             <View style={styles.metricItem}>
               <Text style={styles.metricValue}>12 / 15</Text>
-              <Text style={styles.metricLabel}>Min Practiced</Text>
+              <Text style={styles.metricLabel}>{t("home_min_practiced")}</Text>
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>
               <Text style={styles.metricValue}>88%</Text>
-              <Text style={styles.metricLabel}>Avg Score</Text>
+              <Text style={styles.metricLabel}>{t("home_avg_score")}</Text>
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>
               <Text style={styles.metricValue}>4 / 4</Text>
-              <Text style={styles.metricLabel}>Tasks Done</Text>
+              <Text style={styles.metricLabel}>{t("home_tasks_done")}</Text>
             </View>
           </View>
 
@@ -255,7 +255,7 @@ export default function HomeScreen() {
             <MaterialCommunityIcons name="lightbulb-on" size={24} color="#D97706" />
           </View>
           <View style={styles.tipContent}>
-            <Text style={styles.tipHeader}>THERAPIST TIP OF THE DAY</Text>
+            <Text style={styles.tipHeader}>{t("home_tip_header")}</Text>
             <Text style={styles.tipLabel}>{tips[currentTipIndex]}</Text>
             <View style={styles.tipIndicator}>
               {tips.map((_, index) => (
@@ -272,7 +272,7 @@ export default function HomeScreen() {
         </View>
 
         {/* Primary Action Section */}
-        <Text style={styles.sectionHeader}>Core Therapy & Communication</Text>
+        <Text style={styles.sectionHeader}>{t("home_section_core")}</Text>
 
         {/* Let's Talk & Symbol Board Card */}
         <AnimatedCard
@@ -291,7 +291,7 @@ export default function HomeScreen() {
                 </View>
               </View>
               <Text style={styles.cardDescWhite}>
-                Practice real-time speech synthesis & picture symbol grid
+                {t("home_lets_talk_desc")}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color="rgba(255,255,255,0.9)" />
@@ -315,7 +315,7 @@ export default function HomeScreen() {
                 </View>
               </View>
               <Text style={styles.cardDescWhite}>
-                Personalized speech practice, session history & therapist tasks
+                {t("home_therapy_desc")}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color="rgba(255,255,255,0.9)" />
@@ -323,7 +323,7 @@ export default function HomeScreen() {
         </AnimatedCard>
 
         {/* Quick Practice Modules Shortcuts Grid */}
-        <Text style={[styles.sectionHeader, { marginTop: 12 }]}>Quick Practice Modules</Text>
+        <Text style={[styles.sectionHeader, { marginTop: 12 }]}>{t("home_section_quick")}</Text>
 
         <View style={styles.gridRow}>
           <TouchableOpacity
@@ -334,7 +334,7 @@ export default function HomeScreen() {
             <View style={[styles.gridIconCircle, { backgroundColor: "#EFF6FF" }]}>
               <MaterialCommunityIcons name="waveform" size={24} color="#0284C7" />
             </View>
-            <Text style={styles.gridCardTitle}>Sound Drill</Text>
+            <Text style={styles.gridCardTitle}>{t("home_sound_drill")}</Text>
             <Text style={styles.gridCardSub}>Phoneme /s/ /r/</Text>
           </TouchableOpacity>
 
@@ -346,8 +346,8 @@ export default function HomeScreen() {
             <View style={[styles.gridIconCircle, { backgroundColor: "#F5F3FF" }]}>
               <MaterialCommunityIcons name="brain" size={24} color="#8B5CF6" />
             </View>
-            <Text style={styles.gridCardTitle}>Mindset & CBT</Text>
-            <Text style={styles.gridCardSub}>Anxiety & ladder</Text>
+            <Text style={styles.gridCardTitle}>{t("home_mindset")}</Text>
+            <Text style={styles.gridCardSub}>{t("home_mindset_sub")}</Text>
           </TouchableOpacity>
         </View>
 
@@ -360,8 +360,8 @@ export default function HomeScreen() {
             <View style={[styles.gridIconCircle, { backgroundColor: "#FEF2F2" }]}>
               <MaterialCommunityIcons name="music-note" size={24} color="#EF4444" />
             </View>
-            <Text style={styles.gridCardTitle}>Music & Singing</Text>
-            <Text style={styles.gridCardSub}>Rhythmic therapy</Text>
+            <Text style={styles.gridCardTitle}>{t("home_music_singing")}</Text>
+            <Text style={styles.gridCardSub}>{t("home_music_sub")}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -372,8 +372,8 @@ export default function HomeScreen() {
             <View style={[styles.gridIconCircle, { backgroundColor: "#ECFDF5" }]}>
               <MaterialCommunityIcons name="lungs" size={24} color="#10B981" />
             </View>
-            <Text style={styles.gridCardTitle}>Breathing</Text>
-            <Text style={styles.gridCardSub}>Vocal relaxation</Text>
+            <Text style={styles.gridCardTitle}>{t("exercise_breathing")}</Text>
+            <Text style={styles.gridCardSub}>{t("home_breathing_sub")}</Text>
           </TouchableOpacity>
         </View>
 

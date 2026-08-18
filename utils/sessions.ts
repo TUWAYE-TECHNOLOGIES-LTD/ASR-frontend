@@ -11,6 +11,8 @@ export type PracticeSession = {
   fluency: number;
   overall: string;
   weak_sounds: string[];
+  cue_level?: number;
+  language?: string;
   savedAt: number;
 };
 

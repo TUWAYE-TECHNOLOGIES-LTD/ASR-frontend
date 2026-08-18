@@ -19,6 +19,9 @@ import { colors } from "../../../constants/colors";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
 import { cleanTranscription } from "../../../utils/text-cleanup";
+import { speakText, stopSpeech } from "../../../utils/tts";
+import { getAccuracyScore } from "../../../services/scoring.service";
+import { ClinicalScorePanel } from "../../../components/practice/ClinicalScorePanel";
 
 export default function SentencePracticeScreen() {
   const router = useRouter();
@@ -68,15 +71,14 @@ export default function SentencePracticeScreen() {
 
   const playAudio = (text: string) => {
     if (isPlayingExample) {
-      Speech.stop();
+      stopSpeech();
       setIsPlayingExample(false);
       return;
     }
     setIsPlayingExample(true);
-    Speech.speak(text, {
-      language: lang === ("sw" as any) ? "sw-KE" : "en-US",
+    speakText(text, lang, {
+      onStart: () => setIsPlayingExample(true),
       onDone: () => setIsPlayingExample(false),
-      onStopped: () => setIsPlayingExample(false),
       onError: () => setIsPlayingExample(false),
     });
   };
@@ -248,49 +250,12 @@ export default function SentencePracticeScreen() {
             )}
 
             {score && !isScoring && (
-              <View style={styles.scoreCard}>
-                <View style={styles.scoreHeader}>
-                  <Text style={styles.scoreTitle}>AI Speech Evaluation</Text>
-                  <View
-                    style={[
-                      styles.scoreBadge,
-                      {
-                        backgroundColor:
-                          Number(score.overall || 0) >= 75
-                            ? "#ECFDF5"
-                            : Number(score.overall || 0) >= 50
-                            ? "#FEF3C7"
-                            : "#FEF2F2",
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.scoreBadgeText,
-                        {
-                          color:
-                            Number(score.overall || 0) >= 75
-                              ? "#059669"
-                              : Number(score.overall || 0) >= 50
-                              ? "#D97706"
-                              : "#DC2626",
-                        },
-                      ]}
-                    >
-                      {Number(score.overall || 0)}% Accuracy
-                    </Text>
-                  </View>
-                </View>
-
-                {score.transcription && (
-                  <View style={styles.transcriptionRow}>
-                    <Text style={styles.transcriptionLabel}>Detected Sentence:</Text>
-                    <Text style={styles.transcriptionVal}>
-                      "{cleanTranscription(score.transcription)}"
-                    </Text>
-                  </View>
-                )}
-              </View>
+              <ClinicalScorePanel
+                score={score}
+                cueLevel={cueLevel}
+                type="sentences"
+                targetText={current?.text}
+              />
             )}
           </>
         ) : (

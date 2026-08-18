@@ -1,4 +1,26 @@
-/** Client-side scoring fallback when Modal Scorer is unavailable. */
+/**
+ * Client-side scoring fallback when Modal Scorer is unavailable.
+ * Enhanced with language-aware normalization and phoneme alias matching
+ * for Luganda, Swahili, and English.
+ */
+
+// Common phoneme transcription variations produced by ASR models (Whisper/Modal)
+const PHONEME_ALIASES: Record<string, string[]> = {
+  a: ["a", "ah", "uh", "aa", "ha"],
+  e: ["e", "eh", "ay", "ee"],
+  i: ["i", "ee", "ih", "ey"],
+  o: ["o", "oh", "aw", "oo"],
+  u: ["u", "oo", "uh", "wu"],
+  s: ["s", "es", "sa", "su"],
+  th: ["th", "the", "tha", "eth"],
+  r: ["r", "ar", "er", "ra", "re"],
+  "ng'": ["ng", "ng'", "nga", "ngi", "ngo", "ngu", "nng"],
+  ng: ["ng", "ng'", "nga", "ngi", "ngo", "ngu"],
+  ny: ["ny", "nyi", "nya", "nyo", "nyu", "nie"],
+  dh: ["dh", "dha", "dhi", "da"],
+  sh: ["sh", "sha", "shi", "sho", "ish"],
+  ch: ["ch", "cha", "chi", "cho"],
+};
 
 export function levenshteinDistance(s1: string, s2: string): number {
   const len1 = s1.length;
@@ -36,21 +58,90 @@ export function levenshteinRatio(s1: string, s2: string): number {
   return ((maxLen - distance) / maxLen) * 100;
 }
 
+/**
+ * Clean text from punctuation and normalize for language rules.
+ */
+function normalizeText(text: string, language?: string): string {
+  if (!text) return "";
+  let clean = text
+    .toLowerCase()
+    .replace(/[.,/#!$%^&*;:{}=\-_`~()?"']/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const code = (language || "").toUpperCase();
+
+  // Luganda specific phonetic normalizations
+  if (code === "LG" || code === "LUG") {
+    // Normalize Luganda apostrophes in ng'
+    clean = clean.replace(/ng'/g, "ng");
+    // Normalize l/r allophones in Luganda
+    clean = clean.replace(/r/g, "l");
+    // Normalize long vowels to single for fuzzy distance calculations
+    clean = clean
+      .replace(/aa/g, "a")
+      .replace(/ee/g, "e")
+      .replace(/ii/g, "i")
+      .replace(/oo/g, "o")
+      .replace(/uu/g, "u");
+  }
+
+  return clean;
+}
+
+/**
+ * Phoneme-aware matching for single sound drills
+ */
+function scorePhonemeMatch(transcribed: string, reference: string): number {
+  const cleanRef = reference.toLowerCase().trim().replace(/[/]/g, "");
+  const cleanTrans = transcribed.toLowerCase().trim().replace(/[^a-z']/g, "");
+
+  if (!cleanTrans) return 0;
+  if (cleanTrans === cleanRef) return 100;
+
+  // Check alias list
+  const aliases = PHONEME_ALIASES[cleanRef];
+  if (aliases && aliases.includes(cleanTrans)) {
+    return 95;
+  }
+
+  // Check if transcription starts with or contains target phoneme
+  if (cleanTrans.startsWith(cleanRef) || cleanTrans.includes(cleanRef)) {
+    return 85;
+  }
+
+  return levenshteinRatio(cleanTrans, cleanRef);
+}
+
 export function calculatePronunciationScore(
   transcribed: string,
   reference: string,
+  language?: string,
 ): number {
   if (!transcribed || !reference) return 0;
 
-  const transClean = transcribed.toLowerCase().trim();
-  const refClean = reference.toLowerCase().trim();
+  const refCleanRaw = reference.toLowerCase().trim();
+  const transCleanRaw = transcribed.toLowerCase().trim();
 
-  if (!refClean.includes(" ")) {
-    return Math.round(levenshteinRatio(transClean, refClean));
+  // Check if this is a single phoneme / sound drill
+  if (!refCleanRaw.includes(" ") && refCleanRaw.length <= 4) {
+    return Math.round(scorePhonemeMatch(transCleanRaw, refCleanRaw));
   }
 
-  const transWords = transClean.split(/\s+/).filter(Boolean);
-  const refWords = refClean.split(/\s+/).filter(Boolean);
+  const normTrans = normalizeText(transcribed, language);
+  const normRef = normalizeText(reference, language);
+
+  if (normTrans === normRef) return 100;
+
+  if (!normRef.includes(" ")) {
+    const rawRatio = levenshteinRatio(transCleanRaw, refCleanRaw);
+    const normRatio = levenshteinRatio(normTrans, normRef);
+    return Math.round(Math.max(rawRatio, normRatio));
+  }
+
+  const transWords = normTrans.split(/\s+/).filter(Boolean);
+  const refWords = normRef.split(/\s+/).filter(Boolean);
+
   const wordScores = refWords.map((refWord, i) =>
     levenshteinRatio(transWords[i] ?? "", refWord),
   );
@@ -84,18 +175,19 @@ export function calculateWeakSounds(
   transcribed: string,
   reference: string,
   threshold = 70,
+  language?: string,
 ): string[] {
-  const transClean = transcribed.toLowerCase().trim();
-  const refClean = reference.toLowerCase().trim();
-  const refWords = refClean.split(/\s+/).filter(Boolean);
+  const normTrans = normalizeText(transcribed, language);
+  const normRef = normalizeText(reference, language);
+  const refWords = normRef.split(/\s+/).filter(Boolean);
 
   if (!refWords.length) return [];
   if (refWords.length === 1 && refWords[0].length <= 6) {
-    const score = levenshteinRatio(transClean, refClean);
+    const score = calculatePronunciationScore(transcribed, reference, language);
     return score < threshold ? [reference] : [];
   }
 
-  const transWords = transClean.split(/\s+/).filter(Boolean);
+  const transWords = normTrans.split(/\s+/).filter(Boolean);
   return refWords.filter((refWord, i) => {
     const transWord = transWords[i] ?? "";
     return levenshteinRatio(transWord, refWord) < threshold;
@@ -112,6 +204,7 @@ export function calculateOverallRating(score: number): string {
 export function scoreLocally(
   transcription: string,
   referenceText: string,
+  language?: string,
 ): {
   transcription: string;
   reference: string;
@@ -120,9 +213,18 @@ export function scoreLocally(
   overall: string;
   weak_sounds: string[];
 } {
-  const pronunciation = calculatePronunciationScore(transcription, referenceText);
+  const pronunciation = calculatePronunciationScore(
+    transcription,
+    referenceText,
+    language,
+  );
   const fluency = calculateFluencyScore(transcription, referenceText);
-  const overallScore = (pronunciation + fluency) / 2;
+  
+  const isSingleWordOrPhoneme = !referenceText.trim().includes(" ");
+  // For single words or poor pronunciation (< 50%), pronunciation accuracy governs overall score
+  const overallScore = (isSingleWordOrPhoneme || pronunciation < 50)
+    ? pronunciation
+    : Math.round((pronunciation * 0.7) + (fluency * 0.3));
 
   return {
     transcription,
@@ -130,6 +232,11 @@ export function scoreLocally(
     pronunciation,
     fluency,
     overall: calculateOverallRating(overallScore),
-    weak_sounds: calculateWeakSounds(transcription, referenceText),
+    weak_sounds: calculateWeakSounds(
+      transcription,
+      referenceText,
+      70,
+      language,
+    ),
   };
 }

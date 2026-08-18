@@ -12,7 +12,7 @@ import { useLang } from "../contexts/LanguageContext";
 export const LANGUAGES = [
   { code: "EN", name: "English", native: "English", icon: "earth" },
   { code: "LG", name: "Luganda", native: "Oluganda", icon: "map-marker-radius" },
-  { code: "SW", name: "Kiswahili", native: "Kiswahili", icon: "compass" },
+  { code: "SW", name: "East African Kiswahili", native: "Kiswahili", icon: "earth-box" },
   { code: "NK", name: "Runyankole", native: "Orunyankore", icon: "tree", disabled: true },
   { code: "ACH", name: "Acholi / Luo", native: "Lwo", icon: "shield-star", disabled: true },
 ];
