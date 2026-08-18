@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DEV_AUTH_BYPASS, IS_SUPABASE_CONFIGURED } from "../../constants/config";
 import { useLang } from "../../contexts/LanguageContext";
 import { useAuth } from "../../hooks/useAuth";
+import { LanguageDropdownModal } from "../../components/LanguageDropdownModal";
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useLang();
@@ -57,6 +58,11 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          {/* Language selector — top right */}
+          <View style={styles.langRow}>
+            <LanguageDropdownModal />
+          </View>
+
           <Text style={styles.brandTitle}>TUWAYE AI</Text>
 
           <View style={styles.logoBox}>
@@ -162,6 +168,12 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F0F9FF" },
+  langRow: {
+    width: "100%",
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: 4,
+  },
   scrollContent: {
     alignItems: "center",
     paddingHorizontal: 35,

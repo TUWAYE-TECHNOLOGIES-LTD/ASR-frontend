@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { languageStore, BackendLanguage } from "../store/language.store";
+import { useTranslation } from "react-i18next";
 
 // Import and initialise i18n once for the whole app.
 import i18n from "../lib/i18n";
@@ -34,7 +35,6 @@ type LanguageContextType = {
   lang: Lang;
   language: string; // alias used by some screens
   setLang: (l: Lang) => void;
-  t: (key: TranslationKey) => string;
 };
 
 // ─── Context ─────────────────────────────────────────────────────────────────
@@ -43,7 +43,6 @@ const LanguageContext = createContext<LanguageContextType>({
   lang: "EN",
   language: "EN",
   setLang: () => {},
-  t: (key) => i18n.t(key),
 });
 
 // ─── Provider ────────────────────────────────────────────────────────────────
@@ -106,13 +105,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   /** Called by UI controls (LanguageToggle, LanguageDropdownModal, etc.) */
   const setLang = (l: Lang) => applyLang(l, true);
 
-  /** Translate a key using i18next (current language is managed by i18n). */
-  const t = (key: TranslationKey): string => i18n.t(key);
-
-  const contextValue: LanguageContextType = { lang, language: lang, setLang, t };
-
   return (
-    <LanguageContext.Provider value={contextValue}>
+    <LanguageContext.Provider value={{ lang, language: lang, setLang }}>
       {children}
     </LanguageContext.Provider>
   );
@@ -125,5 +119,10 @@ export function useLang() {
   if (!context) {
     throw new Error("useLang must be used within a LanguageProvider");
   }
-  return context;
+  // useTranslation subscribes to i18next language-change events, so every
+  // component calling useLang() will re-render automatically when the language
+  // is switched — this is what was missing and caused SW/LG not to update.
+  const { t: rawT } = useTranslation();
+  const t = (key: TranslationKey): string => rawT(key);
+  return { ...context, t };
 }
