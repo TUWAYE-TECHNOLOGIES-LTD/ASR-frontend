@@ -12,21 +12,21 @@ const RECORDING_OPTIONS = {
   extension: ".m4a",
   sampleRate: 16000,
   numberOfChannels: 1,
-  bitRate: 128000,
+  bitRate: 48000, // Optimized for Whisper speech recognition: 62% smaller upload size & faster transfer
   android: {
     outputFormat: "mpeg4" as const,
     audioEncoder: "aac" as const,
   },
   ios: {
     outputFormat: IOSOutputFormat.MPEG4AAC,
-    audioQuality: AudioQuality.MAX,
+    audioQuality: AudioQuality.MEDIUM,
     linearPCMBitDepth: 16,
     linearPCMIsBigEndian: false,
     linearPCMIsFloat: false,
   },
   web: {
     mimeType: "audio/webm",
-    bitsPerSecond: 128000,
+    bitsPerSecond: 48000,
   },
 };
 

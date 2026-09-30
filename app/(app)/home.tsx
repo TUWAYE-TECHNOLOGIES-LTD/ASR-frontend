@@ -19,6 +19,7 @@ import { useLang } from "../../contexts/LanguageContext";
 import { getSupabase } from "../../lib/supabase";
 import { fetchUserNotifications } from "../../services/notifications.service";
 import { useAuthStore } from "../../store/auth.store";
+import { openFeedbackForm } from "../../services/feedback_config.service";
 
 const USER_NAME_KEY = "onboarding_user_name";
 
@@ -376,6 +377,24 @@ export default function HomeScreen() {
             <Text style={styles.gridCardSub}>{t("home_breathing_sub")}</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Beta Feedback Card */}
+        <TouchableOpacity
+          style={styles.feedbackBanner}
+          onPress={() => openFeedbackForm()}
+          activeOpacity={0.85}
+        >
+          <View style={styles.feedbackIconBox}>
+            <MaterialCommunityIcons name="comment-quote-outline" size={24} color="#0284C7" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.feedbackBannerTitle}>Testing Tuwaye AI?</Text>
+            <Text style={styles.feedbackBannerSub}>
+              Share your views, suggestions, or report any issues in our quick beta survey.
+            </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+        </TouchableOpacity>
 
         <View style={{ height: 100 }} />
       </ScrollView>
@@ -938,5 +957,40 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "800",
     color: "#64748B",
+  },
+  feedbackBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 16,
+    marginTop: 20,
+    borderWidth: 1.5,
+    borderColor: "#BAE6FD",
+    gap: 14,
+    shadowColor: "#0284C7",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  feedbackIconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: "#F0F9FF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  feedbackBannerTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#0369A1",
+    marginBottom: 2,
+  },
+  feedbackBannerSub: {
+    fontSize: 12,
+    color: "#64748B",
+    lineHeight: 16,
   },
 });

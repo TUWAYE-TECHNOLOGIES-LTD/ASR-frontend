@@ -2,15 +2,16 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../hooks/useAuth";
 import { getProfile, UserProfile } from "../../utils/profile";
+import { openFeedbackForm } from "../../services/feedback_config.service";
 
 export default function TherapistProfileScreen() {
   const router = useRouter();
@@ -81,6 +82,28 @@ export default function TherapistProfileScreen() {
             isLast
             onPress={() => navigateToEdit("password", "Password")}
           />
+        </View>
+
+        {/* Feedback Section for Therapist */}
+        <View style={styles.feedbackCard}>
+          <TouchableOpacity
+            style={styles.feedbackItem}
+            onPress={() => openFeedbackForm()}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.detailIconBox, { backgroundColor: "#E0F2FE" }]}>
+              <MaterialCommunityIcons name="comment-quote-outline" size={22} color="#0284C7" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: "#1E293B" }}>
+                Give Feedback / Share Your Views
+              </Text>
+              <Text style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
+                Share clinical observations, views, or suggestions for Tuwaye AI
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="open-in-new" size={18} color="#0284C7" />
+          </TouchableOpacity>
         </View>
 
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
@@ -166,6 +189,20 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#1E293B",
     marginTop: 2,
+  },
+
+  feedbackCard: {
+    backgroundColor: "white",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    overflow: "hidden",
+    marginBottom: 30,
+  },
+  feedbackItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 15,
   },
 
   logoutBtn: {

@@ -24,6 +24,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useASR } from "../../../hooks/useASR";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 import { useRealtimeTranscription } from "../../../hooks/useRealtimeTranscription";
+import { warmupASR } from "../../../services/asr.service";
 import { synthesizeSpeech } from "../../../services/tts.service";
 import { translateText } from "../../../services/translation.service";
 import { useLang, langToBackend } from "../../../contexts/LanguageContext";
@@ -302,6 +303,7 @@ export default function CommunicationScreen() {
   }, [displayText, cachedText, lang, cachedLanguage]);
 
   useEffect(() => {
+    warmupASR();
     loadPhrases();
   }, []);
 

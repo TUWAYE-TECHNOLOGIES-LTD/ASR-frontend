@@ -8,6 +8,50 @@ const MODAL_ASR_URL = ENDPOINTS.transcribe;
 
 const TIMEOUT_MS = 300_000;
 
+let lastWarmupTime = 0;
+const WARMUP_THROTTLE_MS = 60_000; // Throttle to avoid duplicate pings within 60s
+
+/**
+ * Pre-warms all Modal serverless containers in the background (ASR, TTS, Scoring, Translation).
+ * Fires non-blockingly so screen transitions and app launch are never delayed.
+ */
+export function warmupASR(): void {
+  const now = Date.now();
+  if (now - lastWarmupTime < WARMUP_THROTTLE_MS) {
+    return;
+  }
+  lastWarmupTime = now;
+
+  (async () => {
+    try {
+      console.log("🔥 [Pre-warm] Waking up all Modal backend containers (ASR, TTS, Score, Translate)...");
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+
+      const urls = [
+        ENDPOINTS.transcribe,
+        ENDPOINTS.tts,
+        ENDPOINTS.score,
+        ENDPOINTS.translate,
+      ];
+
+      await Promise.allSettled(
+        urls.map((url) =>
+          fetch(url, {
+            method: "OPTIONS",
+            signal: controller.signal,
+          }).catch(() => {})
+        )
+      );
+
+      clearTimeout(timer);
+      console.log("⚡ [Pre-warm] All Modal containers pinged");
+    } catch {
+      // Background pre-warm errors are safely ignored
+    }
+  })();
+}
+
 export async function testASRConnectivity(): Promise<{
   available: boolean;
   status?: number;

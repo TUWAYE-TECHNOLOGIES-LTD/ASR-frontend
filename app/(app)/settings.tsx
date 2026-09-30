@@ -26,6 +26,7 @@ import {
 } from "../../services/organization.service";
 import { fetchActiveSubscription, subscriptionToPremiumDetails } from "../../services/subscription.service";
 import { usePaymentStore } from "../../store/payment.store";
+import { openFeedbackForm } from "../../services/feedback_config.service";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -455,6 +456,31 @@ export default function SettingsScreen() {
           <MaterialCommunityIcons name="content-save" size={22} color="white" />
           <Text style={styles.saveBtnText}>{t("settings_save")}</Text>
         </TouchableOpacity>
+
+        <SectionHeader
+          title="Beta Feedback & Support"
+          icon="message-draw"
+        />
+        <View style={styles.detailsCard}>
+          <TouchableOpacity
+            style={styles.detailItem}
+            onPress={() => openFeedbackForm()}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.detailIconBox, { backgroundColor: "#E0F2FE" }]}>
+              <MaterialCommunityIcons name="comment-text-outline" size={20} color="#0284C7" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: "#1E293B" }}>
+                Give Feedback / Share Your Views
+              </Text>
+              <Text style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
+                Help us improve Tuwaye AI during beta testing
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="open-in-new" size={18} color="#0284C7" />
+          </TouchableOpacity>
+        </View>
 
         <SectionHeader
           title={t("settings_security")}
