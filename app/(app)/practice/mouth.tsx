@@ -1,8 +1,11 @@
+import { captureAccount } from "../../../services/account-storage";
+import { newAttemptId } from '../../../services/practice-attempts.repository';
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -35,6 +38,7 @@ export interface PhysicalExercise {
 }
 
 export default function MouthExercisesScreen() {
+  const [sessionOwner] = useState(captureAccount);
   const router = useRouter();
   const { t, lang } = useLang();
   const supabase = getSupabase();
@@ -43,7 +47,8 @@ export default function MouthExercisesScreen() {
   const [loading, setLoading] = useState(true);
 
   const [completedExercises, setCompletedExercises] = useState<string[]>([]);
-  const [sessionStartTime, setSessionStartTime] = useState(Date.now());
+  const [sessionStartTime] = useState(Date.now);
+  const [attemptId] = useState(newAttemptId);
 
   // Modal states
   const [practiceMode, setPracticeMode] = useState<PracticeMode>("list");
@@ -235,6 +240,7 @@ export default function MouthExercisesScreen() {
         .join(", ");
 
       await saveSession({
+        ownerId: sessionOwner.owner, attemptId, language: lang,
         exerciseType: "mouth",
         exerciseName: "Mouth Exercises",
         date: new Date().toISOString(),
@@ -252,6 +258,7 @@ export default function MouthExercisesScreen() {
     progress,
     router,
     exercises,
+    sessionOwner.owner, attemptId, lang,
   ]);
 
   const handleSummaryClose = useCallback(async () => {
@@ -268,6 +275,7 @@ export default function MouthExercisesScreen() {
         .join(", ");
 
       await saveSession({
+        ownerId: sessionOwner.owner, attemptId, language: lang,
         exerciseType: "mouth",
         exerciseName: "Mouth Exercises",
         date: new Date().toISOString(),
@@ -285,6 +293,7 @@ export default function MouthExercisesScreen() {
     progress,
     router,
     exercises,
+    sessionOwner.owner, attemptId, lang,
   ]);
 
   const activeExercise =
@@ -331,13 +340,13 @@ export default function MouthExercisesScreen() {
         completedExercises={completedExerciseObjects as any}
         totalExercises={exercises.length}
         totalDuration={totalDuration}
-        onClose={handleSummaryClose}
+        onClose={() => { void handleSummaryClose().catch(() => Alert.alert('Not saved', 'Your activity could not be saved. Please retry.')); }}
       />
 
       {/* Header Bar */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={handleBack}
+          onPress={() => { void handleBack().catch(() => Alert.alert('Not saved', 'Your activity could not be saved. Please retry.')); }}
           style={styles.backBtn}
           accessibilityRole="button"
           accessibilityLabel="Go back"
@@ -467,7 +476,7 @@ export default function MouthExercisesScreen() {
           {completedExercises.length > 0 && (
             <TouchableOpacity
               style={styles.completeBtn}
-              onPress={handleSaveAndContinue}
+              onPress={() => { void handleSaveAndContinue().catch(() => Alert.alert('Not saved', 'Your activity could not be saved. Please retry.')); }}
               activeOpacity={0.85}
             >
               <Text style={styles.completeBtnText}>{t("practice_complete_btn")}</Text>
@@ -500,7 +509,7 @@ const styles = StyleSheet.create({
   headerTitleWrap: { alignItems: "center" },
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
   headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
-  scrollContent: { padding: 20, gap: 18 },
+  scrollContent: { padding: 20, gap: 18, width: '100%', maxWidth: 800, alignSelf: 'center' },
 
   /* Hero Card */
   heroCard: {

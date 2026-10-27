@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { accountStorage } from '../services/account-storage';
 import { ExerciseType, getExerciseName } from "./therapy-sessions";
 
 const ASSIGNMENTS_KEY = "therapy_assignments";
@@ -16,6 +16,7 @@ export type ExerciseAssignment = {
 
 // Get all assignments
 export async function getAssignments(): Promise<ExerciseAssignment[]> {
+  const AsyncStorage = accountStorage();
   try {
     const data = await AsyncStorage.getItem(ASSIGNMENTS_KEY);
     return data ? JSON.parse(data) : [];
@@ -31,6 +32,7 @@ export async function addAssignment(
   dueDate: string,
   goal?: string,
 ): Promise<void> {
+  const AsyncStorage = accountStorage();
   try {
     const assignments = await getAssignments();
     const newAssignment: ExerciseAssignment = {
@@ -51,6 +53,7 @@ export async function addAssignment(
 
 // Mark assignment as completed
 export async function completeAssignment(assignmentId: string): Promise<void> {
+  const AsyncStorage = accountStorage();
   try {
     const assignments = await getAssignments();
     const updated = assignments.map((a) =>
@@ -107,6 +110,7 @@ export async function initializeDefaultAssignments(): Promise<void> {
 
 // Delete an assignment
 export async function deleteAssignment(assignmentId: string): Promise<void> {
+  const AsyncStorage = accountStorage();
   try {
     const assignments = await getAssignments();
     const filtered = assignments.filter((a) => a.id !== assignmentId);

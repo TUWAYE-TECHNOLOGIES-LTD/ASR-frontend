@@ -31,9 +31,19 @@ export type SpeechRecording = {
   createdAt: number;
   syncedAt?: number;
   syncError?: string;
+  deletedAt?: number;
+  retryCount?: number;
+  nextRetryAt?: number;
+  scoreVersion?: string;
+  measurement?: string;
+  transcriptAccuracy?: number;
+  fluencyMeasured?: boolean;
 };
 
 export type SaveRecordingInput = {
+  id?: string;
+  /** Owner of the screen/attempt that created this audio. */
+  ownerId: string;
   audioUri: string;
   transcription: string;
   source: RecordingSource;
@@ -45,4 +55,8 @@ export type SaveRecordingInput = {
   overallLabel?: string;
   rating?: number;
   weakSounds?: string[];
+  scoreVersion?: string;
+  measurement?: string;
+  transcriptAccuracy?: number;
+  fluencyMeasured?: boolean;
 };

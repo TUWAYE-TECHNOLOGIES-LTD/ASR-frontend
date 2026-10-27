@@ -1,5 +1,25 @@
 import { getSupabase } from "../lib/supabase";
 import { useAuthStore } from "../store/auth.store";
+import { captureAccount } from '../services/account-storage';
+import type { PracticeAttempt } from '../types/practice-attempt.types';
+
+/** Reads the exact metadata used by patient progress; assigned-patient RLS is authoritative. */
+export async function getPatientPracticeAttempts(patientId: string): Promise<PracticeAttempt[]> {
+  const account = captureAccount();
+  const client = getSupabase();
+  if (!client) throw new Error('Practice history is not configured');
+  const attempts: PracticeAttempt[] = [];
+  for (let offset=0; ; offset+=500) {
+    const { data, error } = await client.from('practice_attempts').select('attempt')
+      .eq('user_id',patientId).is('deleted_at',null).order('id',{ ascending:true }).range(offset,offset+499);
+    account.assertCurrent();
+    if (error) throw new Error('Patient practice history could not be loaded');
+    attempts.push(...(data ?? []).map(row => row.attempt as PracticeAttempt)
+      .filter(a => a.ownerId === patientId && a.activity === 'practice' && a.schemaVersion === 1));
+    if ((data?.length ?? 0)<500) break;
+  }
+  return attempts.sort((a,b) => b.createdAt-a.createdAt);
+}
 
 export type AssignedTask = {
   id: string;
@@ -152,8 +172,9 @@ export async function getPatientDetails(patientId: string) {
 }
 
 export async function getPatientRecordings(patientId: string): Promise<any[]> {
+  const account = captureAccount();
   const supabase = getSupabase();
-  if (!supabase) return [];
+  if (!supabase) throw new Error('Recording service is not configured');
 
   try {
     const { data, error } = await supabase
@@ -161,9 +182,9 @@ export async function getPatientRecordings(patientId: string): Promise<any[]> {
       .select("*")
       .eq("user_id", patientId)
       .order("created_at", { ascending: false });
+    account.assertCurrent();
 
     if (error) {
-      if (error.code === '42P01') return [];
       throw error;
     }
     
@@ -186,7 +207,7 @@ export async function getPatientRecordings(patientId: string): Promise<any[]> {
     
     return data;
   } catch (e) {
-    console.error("Error fetching patient recordings:", e);
-    return [];
+    account.assertCurrent();
+    throw new Error('Patient recordings could not be loaded. Please retry.');
   }
 }

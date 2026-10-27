@@ -24,8 +24,7 @@ import {
   joinOrganizationByCode,
   OrganizationInfo,
 } from "../../services/organization.service";
-import { fetchActiveSubscription, subscriptionToPremiumDetails } from "../../services/subscription.service";
-import { usePaymentStore } from "../../store/payment.store";
+import { refreshAccess } from "../../services/subscription.service";
 import { openFeedbackForm } from "../../services/feedback_config.service";
 
 export default function SettingsScreen() {
@@ -36,7 +35,7 @@ export default function SettingsScreen() {
   const [voiceOutput, setVoiceOutput] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
-  const { isPremium, premiumDetails, planType, isHydrated } = usePayment();
+  const { isPremium, planType, premiumDetails, isHydrated, isSyncing, accessError } = usePayment();
 
   // Organization state
   const [orgInfo, setOrgInfo] = useState<OrganizationInfo | null>(null);
@@ -83,11 +82,7 @@ export default function SettingsScreen() {
     useCallback(() => {
       getProfile().then(setProfile);
       getMyOrganizationDetails().then(setOrgInfo);
-      fetchActiveSubscription().then(sub => {
-        if (sub) {
-          usePaymentStore.getState().unlock(subscriptionToPremiumDetails(sub));
-        }
-      });
+      void refreshAccess().catch(() => undefined);
     }, [])
   );
 
@@ -156,15 +151,22 @@ export default function SettingsScreen() {
         <View style={styles.profileSection}>
 
           <Text style={styles.userName}>{profile.name || "Your Name"}</Text>
+          <TouchableOpacity accessibilityRole="button" style={{padding:12}} onPress={()=>router.push('/(app)/intake')}>
+            <Text style={{color:'#0284C7',fontWeight:'700'}}>Learner setup & communication preferences</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Premium Section */}
         <SectionHeader title="Premium Access" icon="crown-outline" color="#F59E0B" />
-        {!isHydrated ? (
+        {!isHydrated || isSyncing && !isPremium ? (
           <View style={styles.premiumCard}>
             <ActivityIndicator color="#F59E0B" />
           </View>
-        ) : (orgInfo && orgInfo.status === 'active') ? (
+        ) : accessError ? (
+          <View style={styles.premiumCard}><Text>{accessError}</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={() => { void refreshAccess().catch(() => undefined); }}><Text>Retry access check</Text></TouchableOpacity>
+          </View>
+        ) : (isPremium && planType === 'organisation') ? (
           <View style={styles.orgSponsoredCard}>
             <View style={styles.cardHeaderRow}>
               <MaterialCommunityIcons name="office-building" size={26} color="#0284C7" />
@@ -177,10 +179,10 @@ export default function SettingsScreen() {
             </View>
             <View style={{ marginTop: 8 }}>
               <Text style={styles.orgSponsoredSub}>
-                Full Access Sponsored by <Text style={{ fontWeight: '700', color: '#0369A1' }}>{orgInfo.name}</Text>
+                Full Access Sponsored by <Text style={{ fontWeight: '700', color: '#0369A1' }}>{orgInfo?.name || 'your organization'}</Text>
               </Text>
               <Text style={styles.orgSponsoredSub}>
-                Code: {orgInfo.orgCode} · Status: Active
+                {orgInfo ? `Code: ${orgInfo.orgCode} · ` : ''}Status: Active
               </Text>
             </View>
           </View>
@@ -578,7 +580,7 @@ const styles = StyleSheet.create({
   headerTitleWrap: { alignItems: "center" },
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
   headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
-  scrollContent: { padding: 20 },
+  scrollContent: { padding: 20, width: '100%', maxWidth: 800, alignSelf: 'center' },
   profileSection: { alignItems: "center", marginBottom: 25 },
 
   userName: {

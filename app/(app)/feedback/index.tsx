@@ -7,12 +7,15 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Circle, Svg } from "react-native-svg";
 import { SubscriptionGuard } from "../../../components/payment/SubscriptionGuard";
 import { sessionsRepository } from "../../../services/sessions.repository";
 import type { PracticeSession } from "../../../utils/sessions";
+import { attemptToSession } from '../../../utils/sessions';
+import { PracticeSyncStatus } from '../../../components/therapy/PracticeSyncStatus';
 import { cleanTranscription } from "../../../utils/text-cleanup";
 
 function feedbackMessage(overall: string, pronunciation: number): string {
@@ -24,8 +27,10 @@ function feedbackMessage(overall: string, pronunciation: number): string {
 
 export default function FeedbackScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const [session, setSession] = useState<PracticeSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -34,8 +39,9 @@ export default function FeedbackScreen() {
       sessionsRepository
         .getLatest()
         .then((latest) => {
-          if (active) setSession(latest);
+          if (active) { setSession(latest); setLoadError(null); }
         })
+        .catch(() => { if (active) setLoadError('Practice history could not be loaded. Please retry.'); })
         .finally(() => {
           if (active) setLoading(false);
         });
@@ -45,9 +51,8 @@ export default function FeedbackScreen() {
     }, []),
   );
 
-  const score = session?.pronunciation ?? 0;
-  const fluency = session?.fluency ?? 0;
-  const fluencyProgress = fluency / 100;
+  const measured = Number.isFinite(session?.pronunciation);
+  const score = measured ? session!.pronunciation : 0;
   const weakSounds = session?.weak_sounds ?? [];
 
   const radius = 70;
@@ -78,6 +83,11 @@ export default function FeedbackScreen() {
         </View>
 
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+          <PracticeSyncStatus onRefreshed={history => {
+            const latest = history.attempts.find(a => a.activity === 'practice');
+            setSession(latest ? attemptToSession(latest) : null);
+          }} />
+          {!!loadError && <Text accessibilityRole="alert">{loadError}</Text>}
           {!session ? (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>No practice session yet</Text>
@@ -94,7 +104,8 @@ export default function FeedbackScreen() {
           ) : (
             <>
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>Pronunciation Score</Text>
+                <Text style={styles.cardTitle}>Experimental transcript match</Text>
+                <Text>{session.scoreVersion} · This is not a clinical speech assessment.</Text>
                 <View style={styles.circleContainer}>
                   <Svg width={160} height={160}>
                     <Circle
@@ -120,38 +131,30 @@ export default function FeedbackScreen() {
                     />
                   </Svg>
                   <View style={styles.scoreTextContainer}>
-                    <Text style={styles.scoreText}>{score}%</Text>
+                    <Text style={styles.scoreText}>{measured ? `${score}%` : '—'}</Text>
                   </View>
                 </View>
                 <Text style={styles.feedbackText}>
-                  {feedbackMessage(session.overall, score)}
+                  {measured ? feedbackMessage(session.overall, score) : 'No comparable transcript score for this activity.'}
                 </Text>
                 <Text style={styles.referenceText}>
-                  Target: "{session.reference}"
+                  Target: &quot;{session.reference}&quot;
                 </Text>
                 <Text style={styles.referenceText}>
-                  You said: "{cleanTranscription(session.transcription)}"
+                  You said: &quot;{cleanTranscription(session.transcription)}&quot;
                 </Text>
               </View>
 
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Fluency</Text>
-                <View style={styles.progressBarContainer}>
-                  <View
-                    style={[
-                      styles.progressBarFill,
-                      { width: `${fluencyProgress * 100}%` },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.fluencyText}>{fluency}% — {session.overall}</Text>
+                <Text style={styles.fluencyText}>Not measured by the transcript scorer.</Text>
               </View>
 
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Weak Sounds Detected</Text>
                 {weakSounds.length === 0 ? (
                   <Text style={styles.feedbackText}>
-                    No weak sounds flagged — nice work!
+                    No sound-level measurement is available for this activity.
                   </Text>
                 ) : (
                   <View style={styles.soundsContainer}>
@@ -184,7 +187,7 @@ export default function FeedbackScreen() {
         </View>
 
         <TouchableOpacity
-          style={styles.floatingButton}
+          style={[styles.floatingButton, { right: Math.max(20, (width - 900) / 2 + 20) }]}
           onPress={() => router.push("/(app)/therapy/guardian" as any)}
           activeOpacity={0.8}
         >
@@ -209,7 +212,7 @@ const styles = StyleSheet.create({
   },
   backButton: { width: 40, height: 40, justifyContent: "center", alignItems: "center" },
   headerTitle: { fontSize: 18, fontWeight: "600", color: "#1A1A1A" },
-  content: { flex: 1, paddingHorizontal: 20, paddingTop: 20 },
+  content: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 20 },
   card: {
     backgroundColor: "#fff",
     borderRadius: 16,
@@ -275,6 +278,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   finishButton: {
+    width: '100%',
+    maxWidth: 860,
+    alignSelf: 'center',
     flexDirection: "row",
     backgroundColor: "#00A8E8",
     paddingVertical: 18,
@@ -292,7 +298,6 @@ const styles = StyleSheet.create({
   floatingButton: {
     position: "absolute",
     bottom: 120,
-    right: 20,
     width: 60,
     height: 60,
     backgroundColor: "#E91E63",

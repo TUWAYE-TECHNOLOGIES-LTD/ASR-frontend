@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
   },
   headerTitle: { fontSize: 24, fontWeight: "800", color: "#1E293B" },
-  content: { paddingHorizontal: 20, paddingBottom: 40 },
+  content: { paddingHorizontal: 20, paddingBottom: 40, width: '100%', maxWidth: 800, alignSelf: 'center' },
   
   profileCard: {
     backgroundColor: "white",

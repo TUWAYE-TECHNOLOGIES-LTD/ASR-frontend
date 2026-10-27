@@ -1,14 +1,16 @@
-import React, { useEffect, useState, useMemo, useRef } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, Modal, RefreshControl, Alert, TextInput } from "react-native";
+import { useAuthStore } from '../../../store/auth.store';
+import React, { useCallback, useEffect, useState, useMemo, useRef } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, Modal, RefreshControl, Alert, TextInput, AppState } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Audio } from "expo-av";
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSpring } from "react-native-reanimated";
 import { supabase } from "../../../services/supabase";
 import { useLang, langToBackend } from "../../../contexts/LanguageContext";
 import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
 import { recordingsRepository } from "../../../services/recordings.repository";
+import { newAttemptId } from '../../../services/practice-attempts.repository';
 
 type Track = {
   id: string;
@@ -21,6 +23,7 @@ type Track = {
 type Category = "all" | "rhythmic" | "pitch" | "sing-along" | "ambient";
 
 export default function MusicTherapyScreen() {
+  const recordingOwnerId = useAuthStore(s => s.user?.id);
   const router = useRouter();
   const { lang, t } = useLang();
   
@@ -46,12 +49,35 @@ export default function MusicTherapyScreen() {
   const [recordMode, setRecordMode] = useState(false);
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
   const recordingRef = useRef<Audio.Recording | null>(null);
+  const recordingAttempt = useRef({ id: newAttemptId(), startedAt: 0, duration: 0 });
   
   const [completedRecordingUri, setCompletedRecordingUri] = useState<string | null>(null);
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [playbackRecordingSound, setPlaybackRecordingSound] = useState<Audio.Sound | null>(null);
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const nativeAudio = useRef({ sound,playbackRecordingSound });
+  nativeAudio.current={sound,playbackRecordingSound};
+  const playbackRevision = useRef(0);
+  const activeScreen = useRef(true);
+  const interruptAudio = useCallback(() => {
+    playbackRevision.current++;
+    void nativeAudio.current.sound?.pauseAsync().catch(() => undefined);
+    void nativeAudio.current.playbackRecordingSound?.pauseAsync().catch(() => undefined);
+    const current=recordingRef.current; recordingRef.current=null;
+    if (current) void current.stopAndUnloadAsync().catch(() => undefined);
+    setRecording(null); setRecordMode(false); setIsPlaying(false); setIsPlayingRecording(false);
+  },[]);
+  useFocusEffect(useCallback(() => {
+    activeScreen.current=true;
+    return () => { activeScreen.current=false; interruptAudio(); };
+  },[interruptAudio]));
+  useEffect(() => {
+    const listener=AppState.addEventListener('change',state => { if (state !== 'active') interruptAudio(); });
+    return () => listener.remove();
+  },[interruptAudio]);
+  useEffect(() => () => { void sound?.unloadAsync().catch(() => undefined); },[sound]);
+  useEffect(() => () => { void playbackRecordingSound?.unloadAsync().catch(() => undefined); },[playbackRecordingSound]);
 
   // Lyrics states
   type ParsedLyric = { time: number; text: string };
@@ -68,9 +94,8 @@ export default function MusicTherapyScreen() {
   useEffect(() => {
     fetchTracks();
     return () => {
-      if (sound) sound.unloadAsync();
-      if (recordingRef.current) recordingRef.current.stopAndUnloadAsync();
-      if (playbackRecordingSound) playbackRecordingSound.unloadAsync();
+      const current=recordingRef.current; recordingRef.current=null;
+      if (current) void current.stopAndUnloadAsync().catch(() => undefined);
     };
   }, []);
 
@@ -233,6 +258,8 @@ export default function MusicTherapyScreen() {
   };
 
   const startPlaying = async (track: Track, shouldRecord: boolean) => {
+    if (!activeScreen.current || AppState.currentState !== 'active') return;
+    const ticket=++playbackRevision.current;
     try {
       setActiveTrack(track);
       setRecordMode(shouldRecord);
@@ -249,8 +276,10 @@ export default function MusicTherapyScreen() {
           playsInSilentModeIOS: true,
         });
         const { recording: newRec } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+        if (!activeScreen.current || ticket !== playbackRevision.current || AppState.currentState !== 'active') { await newRec.stopAndUnloadAsync(); return; }
         setRecording(newRec);
         recordingRef.current = newRec;
+        recordingAttempt.current = { id: newAttemptId(), startedAt: Date.now(), duration: 0 };
       } else {
         await Audio.setAudioModeAsync({
           allowsRecordingIOS: false,
@@ -261,12 +290,13 @@ export default function MusicTherapyScreen() {
       const { sound: newSound } = await Audio.Sound.createAsync(
         { uri: track.audio_url },
         { 
-          shouldPlay: true, 
+          shouldPlay: false,
           isLooping: isLooping, 
           rate: playbackRate, 
           shouldCorrectPitch: true 
         },
         (status) => {
+          if (ticket !== playbackRevision.current) return;
           if (status.isLoaded) {
             setPositionMillis(status.positionMillis);
             setDurationMillis(status.durationMillis || 0);
@@ -277,7 +307,9 @@ export default function MusicTherapyScreen() {
           }
         }
       );
+      if (!activeScreen.current || ticket !== playbackRevision.current || AppState.currentState !== 'active') { await newSound.unloadAsync(); return; }
       setSound(newSound);
+      await newSound.playAsync();
     } catch (err) {
       console.error("Error playing sound", err);
       setActiveTrack(null);
@@ -313,6 +345,7 @@ export default function MusicTherapyScreen() {
     if (recordingRef.current) {
       try {
         await recordingRef.current.stopAndUnloadAsync();
+        recordingAttempt.current.duration = Math.max(0, (Date.now()-recordingAttempt.current.startedAt)/1000);
         const uri = recordingRef.current.getURI();
         setCompletedRecordingUri(uri);
         setShowCompleteModal(true);
@@ -690,9 +723,12 @@ export default function MusicTherapyScreen() {
                     try {
                        if (completedRecordingUri) {
                          await recordingsRepository.save({
+                           id: recordingAttempt.current.id,
+                           ownerId: recordingOwnerId ?? "",
                            audioUri: completedRecordingUri,
                            transcription: `Music Therapy: ${activeTrack?.title || 'Unknown Track'}`,
                            source: "practice_music",
+                           durationSeconds: recordingAttempt.current.duration,
                            language: langToBackend(lang)
                          });
                        }
@@ -777,7 +813,7 @@ const styles = StyleSheet.create({
     color: "white",
   },
 
-  scrollContent: { padding: 20, paddingBottom: 40 },
+  scrollContent: { padding: 20, paddingBottom: 40, width: '100%', maxWidth: 900, alignSelf: 'center' },
   playerContainer: {
     backgroundColor: "white",
     borderRadius: 24,

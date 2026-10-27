@@ -132,6 +132,7 @@ const styles = StyleSheet.create({
 
   card: {
     width: "100%",
+    maxWidth: 640,
     backgroundColor: "#FFFFFF",
     borderRadius: 24,
     padding: 28,

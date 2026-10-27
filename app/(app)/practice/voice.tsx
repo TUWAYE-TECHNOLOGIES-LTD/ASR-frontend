@@ -1,3 +1,5 @@
+import { captureAccount } from "../../../services/account-storage";
+import { newAttemptId } from '../../../services/practice-attempts.repository';
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer } from "expo-audio";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -21,8 +23,10 @@ import type { SpeechRecording } from "../../../types/recordings.types";
 import { saveSession } from "../../../utils/therapy-sessions";
 
 export default function VoiceRecordingScreen() {
+  const [sessionOwner] = useState(captureAccount);
+  const [attemptId] = useState(newAttemptId);
   const router = useRouter();
-  const { t } = useLang();
+  const { t, lang } = useLang();
 
   const [recordings, setRecordings] = useState<SpeechRecording[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -106,14 +110,15 @@ export default function VoiceRecordingScreen() {
                 setRecordings((prev) => prev.filter((r) => r.id !== id));
               } catch (error) {
                 console.error("Error deleting recording:", error);
-                Alert.alert("Error", "Failed to delete recording");
+                Alert.alert("Deletion pending", "The recording is retained until deletion is confirmed. Retry when connected.");
+                await loadRecordings();
               }
             },
           },
         ]
       );
     },
-    [playingId, currentPlayer]
+    [playingId, currentPlayer, loadRecordings]
   );
 
   // Compute speech progress analytics
@@ -165,6 +170,7 @@ export default function VoiceRecordingScreen() {
       const score = Math.min(100, Math.round(avgRating * 20));
 
       await saveSession({
+        ownerId: sessionOwner.owner, attemptId, language: lang,
         exerciseType: "voice",
         exerciseName: "Voice Recording Practice",
         date: new Date().toISOString(),
@@ -178,7 +184,7 @@ export default function VoiceRecordingScreen() {
     }
 
     router.back();
-  }, [recordings.length, sessionStartTime, analytics, router]);
+  }, [recordings.length, sessionStartTime, analytics, router, sessionOwner.owner, attemptId, lang]);
 
   const getRatingColor = (rating: number): string => {
     if (rating >= 4) return "#10B981";
@@ -191,7 +197,7 @@ export default function VoiceRecordingScreen() {
       {/* Header aligned on single line */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={handleBack}
+          onPress={() => { void handleBack().catch(() => Alert.alert('Not saved', 'Your activity could not be saved. Please retry.')); }}
           style={styles.backBtn}
           hitSlop={10}
         >
@@ -230,7 +236,7 @@ export default function VoiceRecordingScreen() {
           </View>
           <View style={styles.ctaTextWrap}>
             <Text style={styles.ctaTitle}>Record New Voice Sample</Text>
-            <Text style={styles.ctaSub}>Go to Let's Talk communication board</Text>
+            <Text style={styles.ctaSub}>Go to Let&apos;s Talk communication board</Text>
           </View>
           <Ionicons name="chevron-forward" size={22} color="#FFFFFF" />
         </TouchableOpacity>
@@ -244,7 +250,7 @@ export default function VoiceRecordingScreen() {
             <Ionicons name="mic-off" size={48} color="#94A3B8" />
             <Text style={styles.emptyStateTitle}>No Voice Samples Yet</Text>
             <Text style={styles.emptyStateText}>
-              Go to "Let's Talk" board and record your voice. Your samples will automatically appear here!
+              Go to &quot;Let&apos;s Talk&quot; board and record your voice. Your samples will automatically appear here!
             </Text>
           </View>
         ) : (
@@ -287,6 +293,10 @@ export default function VoiceRecordingScreen() {
               <Text style={styles.sectionTitle}>Recorded Voice Samples</Text>
               <Text style={styles.sectionCount}>{recordings.length} Saved</Text>
             </View>
+            <TouchableOpacity onPress={async () => {
+              try { await recordingsRepository.retrySync(); await loadRecordings(); }
+              catch { Alert.alert('Sync unavailable', 'Device recordings are retained. Please retry.'); }
+            }}><Text>Refresh / retry uploads and deletions</Text></TouchableOpacity>
 
             {/* Recordings List */}
             <View style={styles.recordingsList}>
@@ -296,6 +306,7 @@ export default function VoiceRecordingScreen() {
 
                 return (
                   <View key={recording.id} style={styles.recordingCard}>
+                    <Text>{recording.deletedAt ? 'Deletion pending' : recording.syncError || (recording.syncedAt ? 'Synced' : 'Saved on device; upload pending')}</Text>
                     <TouchableOpacity
                       style={[
                         styles.playBtn,
@@ -384,7 +395,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
   headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
 
-  content: { padding: 20, paddingBottom: 40, gap: 16 },
+  content: { padding: 20, paddingBottom: 40, gap: 16, width: '100%', maxWidth: 800, alignSelf: 'center' },
 
   /* Hero Banner */
   heroCard: {

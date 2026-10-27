@@ -12,6 +12,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { sessionsRepository } from "../../../services/sessions.repository";
 import type { PracticeSession } from "../../../utils/sessions";
+import { attemptToSession } from '../../../utils/sessions';
+import { PracticeSyncStatus } from '../../../components/therapy/PracticeSyncStatus';
+import { deletePracticeAttempt } from '../../../services/practice-attempts.repository';
 
 function scoreColor(val: number) {
   if (val >= 80) return "#10B981";
@@ -24,6 +27,8 @@ export default function SessionReviewScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId?: string }>();
   const [session, setSession] = useState<PracticeSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     async function loadSession() {
@@ -32,12 +37,12 @@ export default function SessionReviewScreen() {
         const allSessions = await sessionsRepository.list();
         if (sessionId) {
           const match = allSessions.find((s) => s.id === sessionId);
-          setSession(match || allSessions[0] || null);
+          setSession(match || null);
         } else {
           setSession(allSessions[0] || null);
         }
       } catch (err) {
-        console.error("Failed to load session review:", err);
+        setLoadError('Practice history could not be loaded. Please retry.');
       } finally {
         setLoading(false);
       }
@@ -45,9 +50,9 @@ export default function SessionReviewScreen() {
     loadSession();
   }, [sessionId]);
 
-  const pronScore = session?.pronunciation ?? 0;
-  const fluencyScore = session?.fluency ?? 0;
-  const avgScore = Math.round((pronScore + fluencyScore) / 2);
+  const measured = Number.isFinite(session?.pronunciation);
+  const pronScore = measured ? session!.pronunciation : 0;
+  const avgScore = pronScore;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -63,6 +68,17 @@ export default function SessionReviewScreen() {
         <Text style={styles.headerTitle}>Session Review</Text>
         <View style={{ width: 28 }} />
       </View>
+      <PracticeSyncStatus onRefreshed={history => {
+        const match = sessionId ? history.attempts.find(a => a.id === sessionId) : history.attempts.find(a => a.activity === 'practice');
+        setSession(match ? attemptToSession(match) : null);
+      }} />
+      {!!session && <TouchableOpacity disabled={deleting} onPress={async () => {
+        setDeleting(true);
+        try { await deletePracticeAttempt(session.id); router.replace('/(app)/therapy'); }
+        catch { setLoadError('Deletion could not be queued. Your activity is retained.'); }
+        finally { setDeleting(false); }
+      }}><Text>{deleting ? 'Queuing deletion…' : 'Delete this activity (syncs when online)'}</Text></TouchableOpacity>}
+      {!!loadError && <Text accessibilityRole="alert">{loadError}</Text>}
 
       {loading ? (
         <View style={styles.centerContainer}>
@@ -72,7 +88,7 @@ export default function SessionReviewScreen() {
       ) : !session ? (
         <View style={styles.centerContainer}>
           <MaterialCommunityIcons name="clipboard-text-outline" size={64} color="#94A3B8" />
-          <Text style={styles.emptyTitle}>No Session Found</Text>
+          <Text style={styles.emptyTitle}>{loadError || 'No Session Found'}</Text>
           <Text style={styles.emptySub}>
             Complete your first speech practice session to view detailed review and insights here.
           </Text>
@@ -135,21 +151,21 @@ export default function SessionReviewScreen() {
           <Text style={styles.sectionTitle}>Target & Response</Text>
           <View style={styles.card}>
             <Text style={styles.cardSubTitle}>Target Reference</Text>
-            <Text style={styles.topicText}>"{session.reference}"</Text>
+            <Text style={styles.topicText}>&quot;{session.reference}&quot;</Text>
 
             <View style={styles.divider} />
 
             <Text style={styles.cardSubTitle}>Transcribed Speech</Text>
             <Text style={styles.topicDescription}>
-              "{session.transcription || "No audio transcription captured"}"
+              &quot;{session.transcription || "No audio transcription captured"}&quot;
             </Text>
           </View>
 
           {/* Performance Score */}
-          <Text style={styles.sectionTitle}>Performance Score</Text>
+          <Text style={styles.sectionTitle}>Experimental transcript match · {session.scoreVersion}</Text>
           <View style={styles.scoreCard}>
             <View style={[styles.scoreCircle, { backgroundColor: scoreColor(avgScore) + "1A" }]}>
-              <Text style={[styles.scoreNumber, { color: scoreColor(avgScore) }]}>{avgScore}</Text>
+              <Text style={[styles.scoreNumber, { color: scoreColor(avgScore) }]}>{measured ? avgScore : '—'}</Text>
               <Text style={[styles.scorePercent, { color: scoreColor(avgScore) }]}>%</Text>
             </View>
             <View style={styles.scoreDetails}>
@@ -159,15 +175,15 @@ export default function SessionReviewScreen() {
                   size={18}
                   color={scoreColor(pronScore)}
                 />
-                <Text style={styles.scoreLabel}>Pronunciation: {pronScore}%</Text>
+                <Text style={styles.scoreLabel}>{measured ? `Transcript match: ${pronScore}%` : 'No comparable speech score'}</Text>
               </View>
               <View style={styles.scoreItem}>
                 <MaterialCommunityIcons
                   name="speedometer"
                   size={18}
-                  color={scoreColor(fluencyScore)}
+                  color="#64748B"
                 />
-                <Text style={styles.scoreLabel}>Fluency: {fluencyScore}%</Text>
+                <Text style={styles.scoreLabel}>Fluency: not measured</Text>
               </View>
               {session.overall && (
                 <View style={styles.scoreItem}>
@@ -211,9 +227,7 @@ export default function SessionReviewScreen() {
                 color="#00A8E8"
               />
               <Text style={styles.nextStepText}>
-                {avgScore >= 80
-                  ? "Great accuracy! Advance to sentence level exercises."
-                  : "Practice weak sound targets in daily 5-minute warmups."}
+                Follow your therapist&apos;s practice plan. Transcript matching alone does not determine clinical progress.
               </Text>
             </View>
             <View style={styles.nextStepItem}>
@@ -272,7 +286,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     lineHeight: 20,
   },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 20 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 20, width: '100%', maxWidth: 900, alignSelf: 'center' },
   infoCard: {
     backgroundColor: "white",
     borderRadius: 16,

@@ -1,20 +1,15 @@
 import { Tabs } from "expo-router";
 import React from "react";
-import { StyleSheet } from "react-native";
-import { useAuthStore } from "../../store/auth.store";
-import { Redirect } from "expo-router";
+import { StyleSheet, useWindowDimensions } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthGuard } from "../../components/auth/AuthGuard";
 
 export default function TherapistLayout() {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const insets = useSafeAreaInsets();
-  const tabBarHeight = 60 + insets.bottom;
-
-  if (!isAuthenticated) {
-    return <Redirect href="/(auth)/login" />;
-  }
+  const { width } = useWindowDimensions();
+  const tablet = width >= 768;
+  const tabBarHeight = (tablet ? 72 : 60) + insets.bottom;
 
   return (
     <AuthGuard>
@@ -27,7 +22,8 @@ export default function TherapistLayout() {
             styles.tabBar,
             { height: tabBarHeight, paddingBottom: insets.bottom + 6 },
           ],
-          tabBarLabelStyle: styles.tabLabel,
+          tabBarItemStyle: tablet ? { maxWidth: 220 } : undefined,
+          tabBarLabelStyle: [styles.tabLabel, tablet && styles.tabletTabLabel],
         }}
       >
         <Tabs.Screen
@@ -61,6 +57,7 @@ export default function TherapistLayout() {
         />
 
         <Tabs.Screen name="assign-task" options={{ href: null }} />
+        <Tabs.Screen name="guided-learning" options={{ href: null }} />
         <Tabs.Screen name="edit-details" options={{ href: null }} />
         <Tabs.Screen name="patient/[id]" options={{ href: null }} />
       </Tabs>
@@ -79,4 +76,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "600",
   },
+  tabletTabLabel: { fontSize: 14 },
 });

@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "#E2E8F0",
   },
   headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
-  content: { padding: 20 },
+  content: { padding: 20, width: '100%', maxWidth: 900, alignSelf: 'center' },
   banner: {
     flexDirection: "row",
     alignItems: "center",

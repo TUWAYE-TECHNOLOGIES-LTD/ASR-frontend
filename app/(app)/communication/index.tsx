@@ -1,13 +1,14 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { accountStorage } from '../../../services/account-storage';
 import { Ionicons } from "@expo/vector-icons";
-import { useAudioPlayer } from "expo-audio";
-import * as Speech from "expo-speech";
-import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { LearningProfileContext } from '../../../src/features/learning/components/ExperienceBoundary';
 import {
   ActivityIndicator,
+  AppState,
+  Alert,
   Animated,
-  Dimensions,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -18,14 +19,15 @@ import {
   Switch,
   TouchableOpacity,
   TouchableWithoutFeedback,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useASR } from "../../../hooks/useASR";
 import { useAudioRecorder } from "../../../hooks/useAudioRecorder";
 import { useRealtimeTranscription } from "../../../hooks/useRealtimeTranscription";
-import { warmupASR } from "../../../services/asr.service";
-import { synthesizeSpeech } from "../../../services/tts.service";
+import { speakText as playSpeech, stopSpeech } from '../../../utils/tts';
+import { SPEECH_POLICY } from '../../../services/speech-policy';
 import { translateText } from "../../../services/translation.service";
 import { useLang, langToBackend } from "../../../contexts/LanguageContext";
 import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
@@ -39,8 +41,6 @@ import { useFreemium, FREE_PHRASE_LIMIT } from "../../../hooks/useFreemium";
 import { formatUserFriendlyError } from "../../../utils/error-formatter";
 import { SymbolBoard } from "../../../components/communication/SymbolBoard";
 
-const { width } = Dimensions.get("window");
-const DRAWER_WIDTH = width * 0.78;
 const PHRASES_KEY = "quick_phrases";
 const VOICE_RECORDINGS_KEY = "voice_recordings";
 const GREEN = "#3DC896";
@@ -58,13 +58,19 @@ interface VoiceRecording {
 }
 
 export default function CommunicationScreen() {
+  const { width } = useWindowDimensions();
+  const drawerWidth = Math.min(400, width * 0.78);
+  const AsyncStorage = accountStorage();
   const router = useRouter();
+  const {mode}=useLocalSearchParams<{mode?:string}>();
+  const learner=useContext(LearningProfileContext);
+  const preferredMode=mode??(learner?.intake?.status==='complete'?learner.intake.communication:'speech');
   const { t, lang } = useLang();
   const { hasFullAccess, canSavePhrase, status, reason, orgName, trialDaysLeft } = useFreemium();
   const lastLangRef = useRef(lang);
-  const { isRecording, audioUri, startRecording, stopRecording } =
+  const { isRecording, audioUri, recordingNotice, startRecording, stopRecording } =
     useAudioRecorder();
-  const { isProcessing, result, error, processAudio } = useASR();
+  const { isProcessing, result, error, processAudio, reset: resetASR } = useASR();
   const realtime = useRealtimeTranscription({
     isRecording,
     startRecording,
@@ -72,6 +78,10 @@ export default function CommunicationScreen() {
   });
 
   const [screenState, setScreenState] = useState<ScreenState>("idle");
+  useEffect(()=>{
+    if(preferredMode==='typing'){setScreenState('typing');setIsEditing(true);}
+    else if(preferredMode==='symbols'){setScreenState('symbols');setIsEditing(false);}
+  },[preferredMode]);
   const [displayText, setDisplayText] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [realtimeMode, setRealtimeMode] = useState(false);
@@ -85,9 +95,6 @@ export default function CommunicationScreen() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
-  const [cachedAudioUri, setCachedAudioUri] = useState<string | null>(null);
-  const [cachedText, setCachedText] = useState<string>("");
-  const [cachedLanguage, setCachedLanguage] = useState<"en" | "lug" | "sw">("en");
 
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -102,7 +109,8 @@ export default function CommunicationScreen() {
   const sessionStartRef = useRef<number | null>(null);
   const skipNextBatchTranscriptionRef = useRef(false);
 
-  const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const drawerAnim = useRef(new Animated.Value(-drawerWidth)).current;
+  useEffect(() => { if (!drawerOpen) drawerAnim.setValue(-drawerWidth); }, [drawerAnim, drawerOpen, drawerWidth]);
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const ring1 = useRef(new Animated.Value(1)).current;
   const ring2 = useRef(new Animated.Value(1)).current;
@@ -110,8 +118,17 @@ export default function CommunicationScreen() {
   const ringOpacity2 = useRef(new Animated.Value(0.35)).current;
   const rippleAnim = useRef<Animated.CompositeAnimation | null>(null);
 
-  const ttsPlayer = useAudioPlayer(undefined);
-  const player = useAudioPlayer(audioUri ?? undefined);
+  // A source passed to useAudioPlayer recreates/releases the native player when
+  // the recording URI changes. Keep one player and replace its source instead,
+  // so focus cleanup never captures a player released during the next render.
+  const player = useAudioPlayer(null);
+  useEffect(() => {
+    player.pause();
+    // Android builds can reject replace(null), despite the JS type allowing it.
+    // Pause when cleared; load a new source only once a recording exists.
+    if (audioUri) player.replace({ uri: audioUri });
+    setIsPlayingRecording(false);
+  }, [audioUri, player]);
 
   // Drawer
   const openDrawer = () => {
@@ -133,7 +150,7 @@ export default function CommunicationScreen() {
   const closeDrawer = () => {
     Animated.parallel([
       Animated.timing(drawerAnim, {
-        toValue: -DRAWER_WIDTH,
+        toValue: -drawerWidth,
         duration: 240,
         useNativeDriver: true,
       }),
@@ -181,78 +198,32 @@ export default function CommunicationScreen() {
     [phrases],
   );
 
-  // TTS — called only when user explicitly requests audio
-  const speakText = useCallback(
-    async (text: string, language: "en" | "lug" | "sw" = langToBackend(lang)) => {
-      if (!text.trim()) return;
-      try {
-        setTtsError(null);
-        let uri: string;
-        const trimmed = text.trim();
-
-        // Reuse cached audio only if same text AND same TTS language
-        if (
-          cachedText === trimmed &&
-          cachedLanguage === language &&
-          cachedAudioUri
-        ) {
-          uri = cachedAudioUri;
-        } else {
-          setIsLoadingAudio(true);
-          const ttsResult = await synthesizeSpeech(trimmed, language);
-          uri = ttsResult.uri;
-          setIsLoadingAudio(false);
-          setCachedText(trimmed);
-          setCachedLanguage(language);
-          setCachedAudioUri(uri);
-        }
-
-        // Switch audio mode back to playback (recording mode routes to earpiece)
-        const { setAudioModeAsync } = await import("expo-audio");
-        await setAudioModeAsync({
-          allowsRecording: false,
-          playsInSilentMode: true,
-        });
-        ttsPlayer.replace({ uri });
-        ttsPlayer.play();
-        setIsSpeaking(true);
-      } catch (e: any) {
-        setIsLoadingAudio(false);
-        console.error("TTS error:", e);
-        setTtsError(e?.message ?? "Failed to play audio.");
-        setIsSpeaking(false);
-      }
-    },
-    [ttsPlayer, cachedText, cachedAudioUri],
-  );
-
-  // Reset speaking state when playback ends
-  useEffect(() => {
-    if (!isSpeaking) return;
-
-    const updateListener = ttsPlayer.playing
-      ? () => {
-        if (!ttsPlayer.playing) {
-          setIsSpeaking(false);
-        }
-      }
-      : null;
-
-    // Properly handle playback completion
-    const checkPlayback = setInterval(() => {
-      if (isSpeaking && !ttsPlayer.playing) {
-        setIsSpeaking(false);
-        clearInterval(checkPlayback);
-      }
-    }, 100);
-
-    return () => clearInterval(checkPlayback);
-  }, [isSpeaking, ttsPlayer]);
-
-  useEffect(() => {
-    if (!player.playing && isPlayingRecording) setIsPlayingRecording(false);
-  }, [player.playing]);
-
+  // One playback owner handles model audio, cache and cancellation; no device voice substitution.
+  const speechRevision = useRef(0);
+  const screenActive = useRef(true);
+  const speakText = useCallback(async (text: string, language: "en" | "lug" | "sw" = langToBackend(lang)) => {
+    const ticket = ++speechRevision.current;
+    let completed = false;
+    setTtsError(null); setIsLoadingAudio(true);
+    await playSpeech(text,language,{
+      scope:'private',
+      onDone:() => { completed=true; if (ticket===speechRevision.current) { setIsSpeaking(false); setIsLoadingAudio(false); } },
+      onError:error => { completed=true; if (ticket===speechRevision.current) setTtsError(error.message); },
+    });
+    if (ticket===speechRevision.current) { setIsLoadingAudio(false); setIsSpeaking(!completed); }
+  },[lang]);
+  useFocusEffect(useCallback(() => {
+    screenActive.current=true;
+    return () => {
+      screenActive.current=false; speechRevision.current++; stopSpeech();
+      // expo-audio owns release. On unmount its cleanup may run before ours;
+      // pausing an already released player must not turn navigation into a crash.
+      try { player.pause(); } catch { /* Native player is already disposed. */ }
+    };
+  },[player]));
+  useEffect(() => { speechRevision.current++; stopSpeech(); setIsSpeaking(false); setIsLoadingAudio(false); },[lang]);
+  const playbackStatus = useAudioPlayerStatus(player);
+  useEffect(() => { if (!playbackStatus.playing) setIsPlayingRecording(false); },[playbackStatus.playing]);
   // Ripple animation
   useEffect(() => {
     if (isRecording) {
@@ -293,17 +264,7 @@ export default function CommunicationScreen() {
     return () => rippleAnim.current?.stop();
   }, [isRecording]);
 
-  // Clear TTS cache when message text or UI language changes
   useEffect(() => {
-    const ttsLang = langToBackend(lang);
-    if (displayText.trim() !== cachedText || ttsLang !== cachedLanguage) {
-      setCachedAudioUri(null);
-      setCachedText("");
-    }
-  }, [displayText, cachedText, lang, cachedLanguage]);
-
-  useEffect(() => {
-    warmupASR();
     loadPhrases();
   }, []);
 
@@ -340,8 +301,6 @@ export default function CommunicationScreen() {
         setIsEditing(false);
         setScreenState("idle");
         sessionStartRef.current = null;
-        setCachedAudioUri(null);
-        setCachedText("");
       }
     };
 
@@ -418,7 +377,7 @@ export default function CommunicationScreen() {
 
   const sourceLanguage = langToBackend(lang);
   // Translation is only available between EN and LUG for now
-  const translationAvailable = lang === "EN" || lang === "LG";
+  const translationAvailable = SPEECH_POLICY.translationEnabled && (lang === "EN" || lang === "LG");
   const targetLanguage: "en" | "lug" = lang === "LG" ? "en" : "lug";
   const translateLabel =
     lang === "LG" ? "Translate to English" : "Translate to Luganda";
@@ -431,6 +390,8 @@ export default function CommunicationScreen() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    setTranslatedText('');
 
     if (!translateEnabled || !translationAvailable) {
       setIsTranslating(false);
@@ -455,6 +416,7 @@ export default function CommunicationScreen() {
           inputText,
           sourceLanguage,
           targetLanguage,
+          controller.signal,
         );
         if (cancelled) return;
         setTranslatedText(translated);
@@ -472,15 +434,18 @@ export default function CommunicationScreen() {
       }
     };
 
-    void runTranslation();
+    const timer = setTimeout(() => { void runTranslation(); },SPEECH_POLICY.translationDebounceMs);
     return () => {
       cancelled = true;
+      clearTimeout(timer); controller.abort();
     };
-  }, [displayText, sourceLanguage, targetLanguage, translateEnabled]);
+  }, [displayText, sourceLanguage, targetLanguage, translateEnabled, translationAvailable]);
 
   const isBlockedFromRecording = !hasFullAccess && (phrases.length >= FREE_PHRASE_LIMIT || reason === 'org_expired' || reason === 'individual_expired');
 
   const handleMicPress = async () => {
+    stopSpeech(); player.pause();
+    if (!isRecording) resetASR();
     if (!isRecording && isBlockedFromRecording) {
       setShowPaywallModal(true);
       return;
@@ -502,6 +467,7 @@ export default function CommunicationScreen() {
         const started = await realtime.startRealtime({
           language: langToBackend(lang),
         });
+        if (!screenActive.current || AppState.currentState !== 'active') return;
         if (!started) {
           setRealtimeMode(false);
           await startRecording();
@@ -527,6 +493,7 @@ export default function CommunicationScreen() {
   };
 
   const handleReSpeak = async () => {
+    stopSpeech(); player.pause();
     setDisplayText("");
     setTtsError(null);
     setTranslationError(null);
@@ -545,6 +512,7 @@ export default function CommunicationScreen() {
       const started = await realtime.startRealtime({
         language: langToBackend(lang),
       });
+      if (!screenActive.current || AppState.currentState !== 'active') return;
       if (!started) {
         setRealtimeMode(false);
         await startRecording();
@@ -580,6 +548,9 @@ export default function CommunicationScreen() {
         ? Math.max(1, Math.floor((Date.now() - sessionStartRef.current) / 1000))
         : 0;
       await saveSession({
+        ownerId: AsyncStorage.owner,
+        activity: 'communication',
+        language: langToBackend(lang),
         exerciseType: "voice",
         exerciseName: "Let's Talk",
         date: new Date().toISOString(),
@@ -589,9 +560,10 @@ export default function CommunicationScreen() {
         completed: true,
       });
 
-      if (audioUri) {
+      if (audioUri && !realtimeMode) {
         recordingsRepository
           .save({
+            ownerId: AsyncStorage.owner,
             audioUri,
             transcription: displayText.trim(),
             source: "lets_talk",
@@ -621,7 +593,7 @@ export default function CommunicationScreen() {
     if (!textForPlayback) return;
     const ttsLanguage = langToBackend(lang);
     if (isSpeaking) {
-      ttsPlayer.pause();
+      stopSpeech();
       setIsSpeaking(false);
     } else {
       await speakText(textForPlayback, ttsLanguage);
@@ -654,7 +626,7 @@ export default function CommunicationScreen() {
     realtime.status === "finalizing" ||
     realtime.status === "ended";
 
-  const micSize = width * 0.35;
+  const micSize = Math.min(180, width * 0.35);
   const isActive = realtimeMode
     ? realtime.status === "streaming"
     : screenState === "recording";
@@ -684,6 +656,7 @@ export default function CommunicationScreen() {
       {/* Dynamic Context-Aware Freemium / Paywall Banner */}
       {!hasFullAccess && (
         <FreemiumPaywall
+          compact
           reason={reason}
           phrasesCount={phrases.length}
           maxPhrases={FREE_PHRASE_LIMIT}
@@ -763,11 +736,12 @@ export default function CommunicationScreen() {
           )}
 
           {/* Mic */}
-          <View style={styles.micArea}>
+          <View style={[styles.micArea, { width: Math.min(320, width * 0.68), height: Math.min(320, width * 0.68) }]}>
             <Animated.View
               style={[
                 styles.ring,
                 styles.ring2,
+                { width: Math.min(280, width * 0.58), height: Math.min(280, width * 0.58) },
                 { transform: [{ scale: ring2 }], opacity: ringOpacity2 },
               ]}
             />
@@ -775,6 +749,7 @@ export default function CommunicationScreen() {
               style={[
                 styles.ring,
                 styles.ring1,
+                { width: Math.min(220, width * 0.46), height: Math.min(220, width * 0.46) },
                 { transform: [{ scale: ring1 }], opacity: ringOpacity1 },
               ]}
             />
@@ -785,7 +760,7 @@ export default function CommunicationScreen() {
                 { width: micSize, height: micSize, borderRadius: micSize / 2 },
                 isActive && styles.micButtonActive,
               ]}
-              onPress={handleMicPress}
+              onPress={() => { void handleMicPress().catch(() => undefined); }}
               disabled={screenState === "processing"}
             >
               {screenState === "processing" ? (
@@ -828,15 +803,16 @@ export default function CommunicationScreen() {
             />
           )}
 
-          {/* Text display */}
-          <View style={styles.textCard}>
+          {/* Feature status stays outside the user's message. */}
             <View style={styles.translateRow}>
               <Text style={styles.translateLabel}>{translateLabel}</Text>
               <View style={styles.translateControls}>
                 {isTranslating && (
                   <ActivityIndicator size="small" color="#00A8E8" />
                 )}
+                {!translationAvailable && <Text style={styles.unavailableBadge} accessibilityLabel="Translation unavailable">Unavailable</Text>}
                 <Switch
+                  accessibilityLabel={translateLabel}
                   value={translateEnabled && translationAvailable}
                   disabled={!translationAvailable}
                   onValueChange={(value) => {
@@ -853,13 +829,6 @@ export default function CommunicationScreen() {
                 />
               </View>
             </View>
-            {lang === "SW" && (
-              <View style={styles.swBetaBadge}>
-                <Text style={styles.swBetaText}>
-                  🇰🇪 Kiswahili (Beta) — translation not yet available
-                </Text>
-              </View>
-            )}
             {translateEnabled && (
               <View style={styles.translationMetaRow}>
                 <Text style={styles.translationMetaText}>
@@ -876,6 +845,8 @@ export default function CommunicationScreen() {
                 </Text>
               </View>
             )}
+          {/* The transcript card contains only the message and its edit/play controls. */}
+          <View style={styles.textCard}>
             {isEditing ? (
               <TextInput
                 style={styles.textInput}
@@ -898,7 +869,7 @@ export default function CommunicationScreen() {
               </Text>
             )}
             <View style={styles.textCardActions}>
-              {audioUri && screenState === "review" && (
+              {audioUri && !realtimeMode && screenState === "review" && (
                 <TouchableOpacity
                   style={styles.cardActionBtn}
                   onPress={handlePlayRecording}
@@ -925,6 +896,9 @@ export default function CommunicationScreen() {
               )}
             </View>
           </View>
+          <Text accessibilityRole={recordingNotice ? 'alert' : undefined} style={styles.recordingHint}>
+            {recordingNotice || 'Up to 29 seconds per recording'}
+          </Text>
           {displayOutputText.length > 0 && (
             <Text style={styles.wordCount}>
               {displayOutputText.trim().split(/\s+/).filter(Boolean).length}{" "}
@@ -948,7 +922,7 @@ export default function CommunicationScreen() {
                 <TouchableOpacity
                   style={[styles.reviewBtn, styles.respeakBtn]}
                   activeOpacity={0.8}
-                  onPress={handleReSpeak}
+                  onPress={() => { void handleReSpeak().catch(() => undefined); }}
                 >
                   <Ionicons name="mic" size={20} color="white" />
                   <Text style={styles.reviewBtnText}>{t("comm_respeak")}</Text>
@@ -1044,7 +1018,7 @@ export default function CommunicationScreen() {
       )}
 
       <Animated.View
-        style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}
+        style={[styles.drawer, { width: drawerWidth, transform: [{ translateX: drawerAnim }] }]}
       >
         <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
           <View style={styles.drawerHeader}>
@@ -1108,7 +1082,7 @@ export default function CommunicationScreen() {
       {/* Rating Modal */}
       {showRatingModal && (
         <View style={styles.modalOverlay}>
-          <View style={styles.modalBox}>
+          <View style={[styles.modalBox, { width: Math.min(420, width * 0.82) }]}>
             <Text style={styles.modalTitle}>{t("comm_rate_speech")}</Text>
             <Text style={styles.modalSub}>{t("comm_rate_sub")}</Text>
             <View style={styles.modalStars}>
@@ -1131,7 +1105,7 @@ export default function CommunicationScreen() {
                 styles.modalBtn,
                 tempRating === 0 && styles.modalBtnDisabled,
               ]}
-              onPress={handleRatingSubmit}
+              onPress={() => { void handleRatingSubmit().catch(() => Alert.alert('Not saved', 'Your message activity could not be saved. Please retry.')); }}
               disabled={tempRating === 0}
               activeOpacity={0.8}
             >
@@ -1170,6 +1144,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 16,
+    width: '100%',
+    maxWidth: 900,
+    alignSelf: 'center',
   },
   realtimeRow: {
     width: "100%",
@@ -1218,8 +1195,6 @@ const styles = StyleSheet.create({
   },
   tapLabelActive: { color: "#EF4444" },
   micArea: {
-    width: width * 0.68,
-    height: width * 0.68,
     alignItems: "center",
     justifyContent: "center",
     marginVertical: 12,
@@ -1231,8 +1206,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: GREEN,
   },
-  ring1: { width: width * 0.46, height: width * 0.46 },
-  ring2: { width: width * 0.58, height: width * 0.58 },
+  ring1: {},
+  ring2: {},
   micButton: {
     backgroundColor: "white",
     borderWidth: 2,
@@ -1275,6 +1250,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#475569",
   },
+  unavailableBadge: { fontSize: 11, fontWeight: '600', color: '#64748B',
+    backgroundColor: '#E2E8F0', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 },
+  recordingHint: { fontSize: 11, lineHeight: 17, color: '#64748B', marginTop: -8, marginBottom: 8 },
   swBetaBadge: {
     backgroundColor: "#FFF7ED",
     borderRadius: 8,
@@ -1462,7 +1440,6 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     bottom: 0,
-    width: DRAWER_WIDTH,
     backgroundColor: "white",
     zIndex: 20,
     elevation: 16,
@@ -1563,7 +1540,6 @@ const styles = StyleSheet.create({
     backgroundColor: "white",
     borderRadius: 24,
     padding: 28,
-    width: width * 0.82,
     alignItems: "center",
     elevation: 20,
   },

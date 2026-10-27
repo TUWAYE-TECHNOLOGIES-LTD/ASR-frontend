@@ -1,136 +1,59 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import {
-  initiatePayment,
-  MobileMoneyProvider,
-  PaymentStatus,
-  PlanType,
-  pollPaymentStatus,
-  PremiumDetails,
-} from '../services/payment.service';
-import {
-  fetchActiveSubscription,
-  revokeSubscription,
-  subscriptionToPremiumDetails,
-} from '../services/subscription.service';
+import { initiatePayment, pollPaymentStatus } from '../services/payment.service';
+import type { MobileMoneyProvider, PlanType, PaymentStatus } from '../services/payment.service';
+import { refreshAccess } from '../services/subscription.service';
+import { captureAccount } from '../services/account-storage';
 import { useAuthStore } from '../store/auth.store';
 import { usePaymentStore } from '../store/payment.store';
+import { useFocusEffect } from 'expo-router';
 
-interface UsePaymentReturn {
-  isPremium: boolean;
-  planType: PlanType | null;
-  premiumDetails: PremiumDetails | null;
-  isHydrated: boolean;
-  isSyncing: boolean;
-  status: PaymentStatus;
-  error: string | null;
-  initiateAndPoll: (provider: MobileMoneyProvider, phone: string, amount: number, plan: PlanType) => Promise<void>;
-  revoke: () => void;
-  reset: () => void;
-}
-
-export function usePayment(): UsePaymentReturn {
-  const isPremium = usePaymentStore((s) => s.isPremium);
-  const planType = usePaymentStore((s) => s.planType);
-  const premiumDetails = usePaymentStore((s) => s.premiumDetails);
-  const isHydrated = usePaymentStore((s) => s.isHydrated);
-  const unlock = usePaymentStore((s) => s.unlock);
-  const revokeStore = usePaymentStore((s) => s.revoke);
-
-  const userId = useAuthStore((s) => s.user?.id);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-
+export function usePayment() {
+  const userId = useAuthStore(s => s.user?.id);
+  const ready = useAuthStore(s => s.isReady);
+  const access = usePaymentStore();
   const [status, setStatus] = useState<PaymentStatus>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const syncedRef = useRef(false);
-
-  // On mount (after hydration): sync subscription status from Supabase.
-  // This ensures premium state is restored even after a reinstall.
+  // Organization renewal/membership changes must reach every feature screen,
+  // not only Settings or the next full login. Concurrent callers share one RPC.
+  useFocusEffect(useCallback(() => {
+    if (ready && userId) void refreshAccess().catch(() => undefined);
+  }, [ready, userId]));
   useEffect(() => {
-    if (!isHydrated || !isAuthenticated || syncedRef.current) return;
-    syncedRef.current = true;
-
-    (async () => {
-      setIsSyncing(true);
-      try {
-        const sub = await fetchActiveSubscription();
-        if (sub) {
-          unlock(subscriptionToPremiumDetails(sub));
-        } else if (isPremium) {
-          // Local says premium but cloud has no record — revoke locally
-          revokeStore();
-        }
-      } catch {
-        // Network unavailable — trust local cache
-      } finally {
-        setIsSyncing(false);
-      }
-    })();
-  }, [isHydrated, isAuthenticated, isPremium, unlock, revokeStore]);
-
-  const initiateAndPoll = useCallback(
-    async (provider: MobileMoneyProvider, phone: string, amount: number, plan: PlanType) => {
-      setError(null);
-      setStatus('initiating');
-      try {
-        if (!userId) {
-          throw new Error('Please sign in before starting a payment.');
-        }
-
-        const { transactionId, redirectUrl } = await initiatePayment(provider, phone, amount, userId, plan);
-        if (redirectUrl) {
-          await WebBrowser.openBrowserAsync(redirectUrl);
-        }
-        setStatus('pending');
-        const result = await pollPaymentStatus(transactionId);
-
-        if (result === 'success') {
-          const sub = await fetchActiveSubscription();
-          const details: PremiumDetails = sub
-            ? subscriptionToPremiumDetails(sub)
-            : {
-                provider: 'flutterwave',
-                planType: plan,
-                unlockedAt: new Date().toISOString(),
-                transactionId,
-              };
-
-          // The Edge Function/webhook owns DB writes; local state mirrors Supabase.
-          unlock(details);
-          setStatus('success');
-        } else {
-          setStatus('failed');
-          setError('Payment was not confirmed. Please try again.');
-        }
-      } catch (err) {
-        setStatus('error');
-        setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
-      }
-    },
-    [unlock, userId],
-  );
-
-  const revoke = useCallback(async () => {
-    revokeStore();
-    setStatus('idle');
-    setError(null);
-
-    // Also revoke in Supabase
-    if (userId) {
-      try {
-        const sub = await fetchActiveSubscription();
-        if (sub) await revokeSubscription(sub.id);
-      } catch {
-        console.warn('[subscription] remote revoke failed');
-      }
+    if (ready && userId && !access.snapshot && !access.isSyncing && !access.accessError) {
+      void refreshAccess().catch(() => undefined);
     }
-  }, [revokeStore, userId]);
-
-  const reset = useCallback(() => {
-    setStatus('idle');
-    setError(null);
+  }, [ready, userId, access.snapshot, access.isSyncing, access.accessError]);
+  const initiateAndPoll = useCallback(async (provider: MobileMoneyProvider, phone: string, amount: number, plan: PlanType) => {
+    const account = captureAccount();
+    setError(null); setStatus('initiating');
+    try {
+      const { transactionId, redirectUrl } = await initiatePayment(provider, phone, amount, account.owner, plan);
+      account.assertCurrent();
+      if (redirectUrl) await WebBrowser.openBrowserAsync(redirectUrl);
+      account.assertCurrent(); setStatus('pending');
+      const result = await pollPaymentStatus(transactionId);
+      account.assertCurrent();
+      if (result !== 'success') throw new Error('Payment was not confirmed. Check its status before retrying.');
+      await refreshAccess();
+      account.assertCurrent();
+      if (!usePaymentStore.getState().isPremium) {
+        setStatus('pending'); setError('Payment confirmed; access is updating. Refresh your subscription before making another payment.');
+        return;
+      }
+      setStatus('success');
+    } catch (e) {
+      try { account.assertCurrent(); } catch { return; }
+      setStatus('error'); setError(e instanceof Error ? e.message : 'Payment failed');
+    }
   }, []);
-
-  return { isPremium, planType, premiumDetails, isHydrated, isSyncing, status, error, initiateAndPoll, revoke, reset };
+  const owned = access.ownerId === userId;
+  const valid = owned && access.isPremium && !!access.snapshot?.expiresAt &&
+    new Date(access.snapshot.expiresAt).getTime() > Date.now();
+  const revoke = useCallback(() => { usePaymentStore.getState().revoke(); }, []);
+  const reset = useCallback(() => { setStatus('idle'); setError(null); }, []);
+  return { isPremium: valid, planType: valid ? access.planType : null,
+    premiumDetails: valid ? access.premiumDetails : null, isHydrated: ready,
+    isSyncing: access.isSyncing, accessError: access.accessError,
+    status, error, initiateAndPoll, revoke, reset };
 }

@@ -1,7 +1,10 @@
+import { accountStorage } from '../../../services/account-storage';
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useMemo, useState } from "react";
+import { refreshPracticeAttempts } from '../../../services/practice-attempts.repository';
+import { practiceStreak } from '../../../services/practice-progress';
+import { PracticeSyncStatus } from '../../../components/therapy/PracticeSyncStatus';
 import {
   ScrollView,
   StyleSheet,
@@ -23,6 +26,7 @@ import {
 } from "../../../utils/ratings";
 import {
   PracticeSession,
+  attemptToSession,
   avgScore,
   getSessions,
 } from "../../../utils/sessions";
@@ -47,7 +51,7 @@ function ScoreBar({ value, color }: { value: number; color: string }) {
         style={[
           styles.scoreBarFill,
           {
-            width: `${Math.min(value, 100)}%` as any,
+            width: `${Number.isFinite(value) ? Math.min(value, 100) : 0}%` as any,
             backgroundColor: color,
           },
         ]}
@@ -65,20 +69,23 @@ export default function TherapyDashboard() {
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
   const [totalPhrases, setTotalPhrases] = useState(0);
   const [assignedTasks, setAssignedTasks] = useState<AssignedTask[]>([]);
+  const [historyStatus, setHistoryStatus] = useState('Loading practice history…');
+  const [streak, setStreak] = useState(0);
 
-  const loadData = () => {
-    getRatings().then(setRatings);
-    getSessions().then(setSessions);
-    AsyncStorage.getItem(PHRASES_KEY).then((raw) => {
-      const list = raw ? JSON.parse(raw) : [];
-      setTotalPhrases(list.length);
-    });
-    getPatientTasks().then(setAssignedTasks);
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const storage = accountStorage();
+    void Promise.all([getRatings(), storage.getItem(PHRASES_KEY), getPatientTasks(), refreshPracticeAttempts()])
+      .then(async ([rs, raw, tasks, history]) => {
+        const current = await getSessions();
+        storage.assertCurrent();
+        if (!active) return;
+        setRatings(rs); setTotalPhrases(raw ? JSON.parse(raw).length : 0); setAssignedTasks(tasks); setSessions(current);
+        setStreak(practiceStreak(history.attempts));
+        setHistoryStatus(history.syncError ?? (history.pendingCount ? `${history.pendingCount} practice update(s) waiting to sync.` : 'Practice history is up to date.'));
+      }).catch(() => { if (active) setHistoryStatus('Practice history could not be loaded. Please retry.'); });
+    return () => { active = false; };
+  }, []));
 
   const handleCompleteTask = async (taskId: string) => {
     const success = await markTaskCompleted(taskId);
@@ -90,36 +97,12 @@ export default function TherapyDashboard() {
   const avg = averageRating(ratings);
   const scores = avgScore(sessions);
 
-  const streak = useMemo(() => {
-    if (!sessions.length) return 0;
-    const sorted = [...sessions].sort(
-      (a, b) =>
-        new Date(b.savedAt).getTime() - new Date(a.savedAt).getTime(),
-    );
-    let count = 0;
-    let checkDate = new Date();
-    checkDate.setHours(0, 0, 0, 0);
-
-    for (const s of sorted) {
-      const sDate = new Date(s.savedAt);
-      sDate.setHours(0, 0, 0, 0);
-      const diffDays = Math.round(
-        (checkDate.getTime() - sDate.getTime()) / 86400000,
-      );
-      if (diffDays === 0 || diffDays === 1) {
-        count++;
-        checkDate = sDate;
-      } else break;
-    }
-    return count;
-  }, [sessions]);
-
   const thisWeek = useMemo(() => {
     const now = new Date();
     const startOfWeek = new Date(now);
     startOfWeek.setDate(now.getDate() - now.getDay());
     startOfWeek.setHours(0, 0, 0, 0);
-    return sessions.filter((s) => new Date(s.savedAt) >= startOfWeek).length;
+    return sessions.filter((s) => s.completed && new Date(s.savedAt) >= startOfWeek).length;
   }, [sessions]);
 
   const weeklyTrend = useMemo(() => {
@@ -128,9 +111,10 @@ export default function TherapyDashboard() {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const dayStr = d.toDateString();
+      const latestVersion = sessions.find(s => s.measurement === 'transcript_match')?.scoreVersion;
       const ds = sessions.filter(
         (s) => new Date(s.savedAt).toDateString() === dayStr,
-      );
+      ).filter(s => s.measurement === 'transcript_match' && s.scoreVersion === latestVersion && Number.isFinite(s.pronunciation));
       const dayAvg = ds.length
         ? Math.round(
             ds.reduce((sum, s) => sum + (s.pronunciation ?? 0), 0) / ds.length,
@@ -172,6 +156,9 @@ export default function TherapyDashboard() {
         showsVerticalScrollIndicator={false}
       >
         {/* Freemium Paywall Warning Banner */}
+        <TouchableOpacity accessibilityRole="button" style={styles.startBtn} onPress={()=>router.push('/(app)/learning-care')}>
+          <Text style={styles.startBtnText}>Guided care, feedback and sharing</Text>
+        </TouchableOpacity>
         {!hasFullAccess && (
           <FreemiumPaywall
             reason={reason}
@@ -227,7 +214,7 @@ export default function TherapyDashboard() {
 
           <View style={styles.statCard}>
             <Text style={styles.statEmoji}>🎯</Text>
-            <Text style={styles.statVal}>{sessions.length}</Text>
+            <Text style={styles.statVal}>{sessions.filter(s => s.completed).length}</Text>
             <Text style={styles.statLab}>{t("therapy_sessions")}</Text>
           </View>
 
@@ -336,12 +323,18 @@ export default function TherapyDashboard() {
             </View>
             <Text style={styles.cardHeaderTitle}>{t("therapy_progress")}</Text>
           </View>
+          <Text>{historyStatus}</Text>
+          <PracticeSyncStatus onRefreshed={history => {
+            setSessions(history.attempts.filter(a => a.activity === 'practice').map(attemptToSession));
+            setStreak(practiceStreak(history.attempts)); setHistoryStatus(history.syncError ?? 'Practice history refreshed.');
+          }} />
+          <Text>Only matching score versions are averaged. Self-ratings and older scores are excluded.</Text>
 
           {sessions.length > 0 ? (
             <View style={{ gap: 14, marginTop: 6 }}>
               <View style={styles.scoreRow}>
                 <Text style={styles.scoreLabel}>
-                  {t("practice_pronunciation")}
+                  Experimental transcript match
                 </Text>
                 <ScoreBar
                   value={scores.pronunciation}
@@ -353,7 +346,7 @@ export default function TherapyDashboard() {
                     { color: scoreColor(scores.pronunciation) },
                   ]}
                 >
-                  {scores.pronunciation}%
+                  {Number.isFinite(scores.pronunciation) ? `${scores.pronunciation}%` : 'Not measured'}
                 </Text>
               </View>
 
@@ -369,7 +362,7 @@ export default function TherapyDashboard() {
                     { color: scoreColor(scores.fluency) },
                   ]}
                 >
-                  {scores.fluency}%
+                  Not measured
                 </Text>
               </View>
             </View>
@@ -435,6 +428,15 @@ export default function TherapyDashboard() {
             </View>
           </View>
         )}
+        <View style={styles.card}>
+          <Text style={styles.cardHeaderTitle}>Recent practice activity</Text>
+          {sessions.slice(0, 20).map(session => <TouchableOpacity key={session.id}
+            onPress={() => router.push({ pathname: '/(app)/therapy/session-review', params: { sessionId: session.id } })}
+            style={{ paddingVertical: 12 }}>
+            <Text>{session.reference} · {new Date(session.savedAt).toLocaleDateString()} · {session.completed ? 'Completed' : 'Unscored attempt'}</Text>
+            <Text>{session.measurement === 'transcript_match' ? `${session.transcriptAccuracy ?? '—'}% transcript match` : session.measurement} · {session.scoreVersion}</Text>
+          </TouchableOpacity>)}
+        </View>
       </ScrollView>
 
       {/* Paywall Modal */}
@@ -464,7 +466,7 @@ const styles = StyleSheet.create({
   headerTitleWrap: { alignItems: "center" },
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
   headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
-  scrollContent: { padding: 20, gap: 18 },
+  scrollContent: { padding: 20, gap: 18, width: '100%', maxWidth: 900, alignSelf: 'center' },
 
   /* Hero Card */
   heroCard: {

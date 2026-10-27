@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 40, width: '100%', maxWidth: 900, alignSelf: 'center' },
   sectionHeader: { marginBottom: 16, paddingHorizontal: 4 },
   sectionTitle: { fontSize: 18, fontWeight: "700", color: "#334155" },
   patientCard: {

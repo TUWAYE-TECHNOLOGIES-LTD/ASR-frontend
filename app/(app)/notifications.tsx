@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   filterChipTextActive: {
     color: "#FFFFFF",
   },
-  listContent: { padding: 16, gap: 12 },
+  listContent: { padding: 16, gap: 12, width: '100%', maxWidth: 800, alignSelf: 'center' },
   centerBox: { flex: 1, justifyContent: "center", alignItems: "center", padding: 30 },
   emptyTitle: { fontSize: 18, fontWeight: "800", color: "#1E293B", marginTop: 12 },
   emptySub: { fontSize: 13, color: "#64748B", textAlign: "center", marginTop: 6, lineHeight: 18 },

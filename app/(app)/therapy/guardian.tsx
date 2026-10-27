@@ -258,7 +258,7 @@ export default function GuardianScreen() {
               </View>
               <Text style={styles.emptyTitle}>No Emergency Contact</Text>
               <Text style={styles.emptyDescription}>
-                Please add your guardian's contact information in your profile
+                Please add your guardian&apos;s contact information in your profile
                 to set up emergency calling.
               </Text>
 
@@ -310,6 +310,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
     gap: spacing.lg,
+    width: '100%',
+    maxWidth: 900,
+    alignSelf: 'center',
   },
   centerContent: {
     flex: 1,

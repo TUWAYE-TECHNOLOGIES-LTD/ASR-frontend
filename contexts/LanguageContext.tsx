@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { languageStore, BackendLanguage } from "../store/language.store";
 import { useTranslation } from "react-i18next";
@@ -35,6 +35,8 @@ type LanguageContextType = {
   lang: Lang;
   language: string; // alias used by some screens
   setLang: (l: Lang) => void;
+  interfaceLang: Lang;
+  applyPreferences: (interfaceLanguage:Lang,speechLanguage:Lang)=>void;
 };
 
 // ─── Context ─────────────────────────────────────────────────────────────────
@@ -43,16 +45,27 @@ const LanguageContext = createContext<LanguageContextType>({
   lang: "EN",
   language: "EN",
   setLang: () => {},
+  interfaceLang:'EN',applyPreferences:()=>{},
 });
 
 // ─── Provider ────────────────────────────────────────────────────────────────
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("EN");
+  const [interfaceLang,setInterfaceLang]=useState<Lang>('EN');
+  const accountPreferencesApplied=useRef(false);
+  const applyPreferences=useCallback((uiLanguage:Lang,speechLanguage:Lang)=>{
+    accountPreferencesApplied.current=true;
+    setLangState(speechLanguage);setInterfaceLang(uiLanguage);
+    void i18n.changeLanguage(langToI18n(uiLanguage));
+    const backend=langToBackend(speechLanguage);
+    if(languageStore.getState().language!==backend)languageStore.getState().setLanguage(backend);
+  },[]);
 
   // On mount: read persisted language from AsyncStorage, then sync everything.
   useEffect(() => {
     AsyncStorage.getItem("app_language").then((saved) => {
+      if(accountPreferencesApplied.current)return;
       if (saved === "EN" || saved === "LG" || saved === "SW") {
         applyLang(saved);
         return;
@@ -72,11 +85,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = languageStore.subscribe((state) => {
       const next: Lang =
         state.language === "lug" ? "LG" : state.language === "sw" ? "SW" : "EN";
-      setLangState((prev) => {
-        if (prev === next) return prev; // no change — skip re-render
-        i18n.changeLanguage(langToI18n(next));
-        return next;
-      });
+      // Speech/content language can differ from the interface preference.
+      setLangState(next);
     });
 
     return unsubscribe;
@@ -91,6 +101,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
    *  cause an infinite recursion / stack overflow. */
   function applyLang(l: Lang, persist = false) {
     setLangState(l);
+    setInterfaceLang(l);
     i18n.changeLanguage(langToI18n(l));
     const backendLang: BackendLanguage =
       l === "LG" ? "lug" : l === "SW" ? "sw" : "en";
@@ -106,7 +117,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const setLang = (l: Lang) => applyLang(l, true);
 
   return (
-    <LanguageContext.Provider value={{ lang, language: lang, setLang }}>
+    <LanguageContext.Provider value={{ lang, language: lang, setLang, interfaceLang, applyPreferences }}>
       {children}
     </LanguageContext.Provider>
   );

@@ -29,6 +29,10 @@ type AuthState = {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isHydrated: boolean;
+  isReady: boolean;
+  role: string | null;
+  authError: string | null;
+  generation: number;
   setUser: (user: AuthUser | null) => void;
   setHydrated: (value: boolean) => void;
   logout: () => void;
@@ -40,18 +44,26 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       isAuthenticated: false,
       isHydrated: false,
-      setUser: (user) =>
-        set({ user, isAuthenticated: user !== null }),
+      isReady: false,
+      role: null,
+      authError: null,
+      generation: 0,
+      setUser: (user) => set((state) => ({
+        user, isAuthenticated: user !== null,
+        ...(state.user?.id !== user?.id ? {
+          generation: state.generation + 1, role: null, isReady: false, authError: null,
+        } : {}),
+      })),
       setHydrated: (value) => set({ isHydrated: value }),
-      logout: () => set({ user: null, isAuthenticated: false }),
+      logout: () => set((state) => ({ user: null, isAuthenticated: false, role: null,
+        isReady: true, authError: null, generation: state.generation + 1 })),
     }),
     {
       name: AUTH_STORAGE_KEY,
       storage: createJSONStorage(() => safeStorage),
-      partialize: (state) => ({
-        user: state.user,
-        isAuthenticated: state.isAuthenticated,
-      }),
+      // Supabase owns persisted credentials. An old UI snapshot is never authentication.
+      partialize: () => ({}),
+      merge: (_persisted, current) => current,
       onRehydrateStorage: () => (state, _error) => {
         if (state) {
           state.setHydrated(true);

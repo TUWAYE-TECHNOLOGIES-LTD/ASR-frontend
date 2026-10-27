@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
-import { setAudioModeAsync } from "expo-audio";
+import { captureAccount } from "../services/account-storage";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   scoreAttempt,
   ScoreResult,
@@ -7,7 +7,7 @@ import {
 } from "../services/scoring.service";
 import { useLang } from "../contexts/LanguageContext";
 import { useAudioRecorder } from "./useAudioRecorder";
-import { saveSession } from "../utils/sessions";
+import { newAttemptId, savePracticeAttempt } from '../services/practice-attempts.repository';
 import { supabase } from "../services/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { prefetchBatch } from "../utils/tts";
@@ -146,7 +146,7 @@ const CONTENT = {
 
 export function usePractice(contentType: "sounds" | "words" | "sentences") {
   const { lang } = useLang();
-  const { isRecording, audioUri, startRecording, stopRecording } =
+  const { isRecording, audioUri, recordingNotice, startRecording, stopRecording } =
     useAudioRecorder();
 
   const [items, setItems] = useState<PracticeItem[]>([]);
@@ -158,6 +158,13 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
   const [scoreError, setScoreError] = useState<string | null>(null);
 
   const current = items[currentIndex] ?? null;
+  const attemptRef = useRef<{
+    account: ReturnType<typeof captureAccount>; id: string; reference: string;
+    language: string; exercise: 'sound' | 'word' | 'sentence'; startedAt: number;
+  } | null>(null);
+  const processedUri = useRef<string | null>(null);
+  const scoringController = useRef<AbortController | null>(null);
+  useEffect(() => { setScore(null); setScoreError(null); setIsScoring(false); }, [lang, current?.id]);
 
   // Load content based on current language
   useEffect(() => {
@@ -235,19 +242,17 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
       try {
         subscription.unsubscribe();
         supabase.removeChannel(subscription);
-      } catch (err) {
+      } catch {
         // ignore cleanup errors if already closed
       }
     };
   }, [contentType, lang]);
 
-  // Pre-fetch TTS audio for current item and next 2 items in the background
+  // Optional prefetch is capped at the current public exercise and cancelled on change.
   useEffect(() => {
     if (!items.length) return;
     const upcoming = [
       items[currentIndex],
-      items[(currentIndex + 1) % items.length],
-      items[(currentIndex + 2) % items.length],
     ]
       .filter(Boolean)
       .map((item: any) => {
@@ -256,56 +261,87 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
         return raw.replace(/[/]/g, "").trim();
       });
 
-    prefetchBatch(upcoming, lang);
+    return prefetchBatch(upcoming, lang);
   }, [items, currentIndex, lang]);
 
 
 
   // Toggle recording
   const toggleRecording = useCallback(async () => {
+    try {
     if (isRecording) {
       await stopRecording();
     } else {
+      if (!current) return;
+      scoringController.current?.abort();
+      attemptRef.current = { account: captureAccount(), id: newAttemptId(), reference: current.text,
+        language: lang, exercise: contentType.slice(0, -1) as 'sound' | 'word' | 'sentence', startedAt: Date.now() };
       setScore(null);
       setScoreError(null);
       await startRecording();
     }
-  }, [isRecording, startRecording, stopRecording]);
+    } catch (failure) { setScoreError(failure instanceof Error ? failure.message : 'Recording could not start. Please retry.'); }
+  }, [isRecording, startRecording, stopRecording, current, lang, contentType]);
 
   // Score when recording stops
   useEffect(() => {
-    if (!audioUri || !current) return;
+    const attempt = attemptRef.current;
+    if (!audioUri || !attempt || processedUri.current === audioUri) return;
+    processedUri.current = audioUri;
+    if (attempt.reference !== current?.text || attempt.language !== lang) { setIsScoring(false); return; }
+    const { account } = attempt;
+    const controller = new AbortController();
+    scoringController.current = controller;
+    const stoppedAt = Date.now();
+    let cancelled = false;
     setIsScoring(true);
     setScoreError(null);
-    scoreAttempt(audioUri, current.text, lang)
-      .then((result) => {
+    scoreAttempt(audioUri, attempt.reference, attempt.language, controller.signal)
+      .then(async (result) => {
+        if (cancelled) return;
+        account.assertCurrent();
         const scored = { ...result, weak_sounds: result.weak_sounds ?? [] };
-        setScore(scored);
-        // Save to sessions for therapy dashboard
-        saveSession({
-          type: contentType,
-          reference: current.text,
-          transcription: scored.transcription,
-          pronunciation: scored.pronunciation,
-          fluency: scored.fluency,
-          overall: String(scored.overall || ""),
-          weak_sounds: scored.weak_sounds,
-          language: lang,
-        }).catch(() => {});
+        await savePracticeAttempt({ schemaVersion: 1, id: attempt.id, ownerId: account.owner,
+          activity: 'practice', exercise: attempt.exercise, reference: attempt.reference,
+          transcription: scored.transcription, language: attempt.language, createdAt: attempt.startedAt,
+          durationSeconds: Math.max(0, (stoppedAt - attempt.startedAt) / 1000), completed: true,
+          measurement: { version: scored.score_version ?? 'legacy-unversioned',
+            kind: scored.measurement === 'experimental_transcript_match' ? 'transcript_match' : 'legacy_unversioned',
+            value: scored.transcript_accuracy ?? null, fluencyMeasured: scored.fluency_measured === true },
+          weakSounds: scored.weak_sounds });
+        if (!cancelled) { account.assertCurrent(); setScore(scored); }
       })
-      .catch((e) => {
+      .catch(async (e) => {
+        if (cancelled) return;
+        try { account.assertCurrent(); } catch { return; }
+        try {
+          await savePracticeAttempt({ schemaVersion: 1, id: attempt.id, ownerId: account.owner,
+            activity: 'practice', exercise: attempt.exercise, reference: attempt.reference,
+            transcription: '', language: attempt.language, createdAt: attempt.startedAt,
+            durationSeconds: Math.max(0, (stoppedAt-attempt.startedAt)/1000), completed: false,
+            measurement: { version: 'unscored-v1', kind: 'unscored', value: null, fluencyMeasured: false }, weakSounds: [] });
+        } catch {
+          if (!cancelled) setScoreError('Your attempt could not be saved. Please retry.');
+          return;
+        }
+        if (cancelled) return;
         setScoreError(e?.message ?? "Scoring failed. Please try again.");
       })
-      .finally(() => setIsScoring(false));
-  }, [audioUri]);
+      .finally(() => { if (!cancelled) setIsScoring(false); });
+    return () => { cancelled = true; controller.abort(); };
+  }, [audioUri, current?.id, current?.text, lang]);
 
   const next = useCallback(() => {
+    scoringController.current?.abort();
+    setIsScoring(false);
     setScore(null);
     setScoreError(null);
     setCurrentIndex((i) => (i + 1) % Math.max(items.length, 1));
   }, [items.length]);
 
   const prev = useCallback(() => {
+    scoringController.current?.abort();
+    setIsScoring(false);
     setScore(null);
     setScoreError(null);
     setCurrentIndex((i) => (i - 1 + items.length) % Math.max(items.length, 1));
@@ -317,6 +353,7 @@ export function usePractice(contentType: "sounds" | "words" | "sentences") {
     currentIndex,
     isLoadingContent,
     isRecording,
+    recordingNotice,
     isScoring,
     score,
     scoreError,

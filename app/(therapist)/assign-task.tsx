@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
   backBtn: { padding: 4 },
-  scrollContent: { paddingHorizontal: 24, paddingBottom: 40, paddingTop: 20 },
+  scrollContent: { paddingHorizontal: 24, paddingBottom: 40, paddingTop: 20, width: '100%', maxWidth: 800, alignSelf: 'center' },
   label: { fontSize: 14, fontWeight: "700", color: "#475569", marginBottom: 10, marginTop: 20 },
   typeRow: { flexDirection: "row", gap: 12 },
   typeBtn: {

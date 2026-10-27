@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { accountStorage } from '../services/account-storage';
 
 export const RATINGS_KEY = "speech_ratings";
 
@@ -10,6 +10,7 @@ export type SpeechRating = {
 };
 
 export async function saveRating(text: string, rating: number): Promise<void> {
+  const AsyncStorage = accountStorage();
   const raw = await AsyncStorage.getItem(RATINGS_KEY);
   const existing: SpeechRating[] = raw ? JSON.parse(raw) : [];
   const entry: SpeechRating = {
@@ -23,6 +24,7 @@ export async function saveRating(text: string, rating: number): Promise<void> {
 }
 
 export async function getRatings(): Promise<SpeechRating[]> {
+  const AsyncStorage = accountStorage();
   const raw = await AsyncStorage.getItem(RATINGS_KEY);
   return raw ? JSON.parse(raw) : [];
 }

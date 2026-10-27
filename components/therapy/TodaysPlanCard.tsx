@@ -79,7 +79,7 @@ export function TodaysPlanCard({ sessions }: TodaysPlanCardProps) {
         <Text style={styles.totalTime}>~15 min total</Text>
       </View>
 
-      <Text style={styles.title}>Today's Personalized Plan</Text>
+      <Text style={styles.title}>Today&apos;s Personalized Plan</Text>
       <Text style={styles.subtitle}>
         Guided daily sequence designed to build muscle control, clarity, and real-world confidence.
       </Text>
@@ -112,7 +112,7 @@ export function TodaysPlanCard({ sessions }: TodaysPlanCardProps) {
         accessibilityLabel="Start Today's Plan"
         accessibilityRole="button"
       >
-        <Text style={styles.startBtnText}>Start Today's Plan</Text>
+        <Text style={styles.startBtnText}>Start Today&apos;s Plan</Text>
         <Ionicons name="play" size={18} color="#FFFFFF" />
       </TouchableOpacity>
     </View>

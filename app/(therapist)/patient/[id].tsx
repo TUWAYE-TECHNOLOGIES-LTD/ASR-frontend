@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Audio } from "expo-av";
-import { getPatientDetails, getPatientRecordings } from "../../../utils/therapist";
+import { getPatientDetails, getPatientRecordings, getPatientPracticeAttempts } from "../../../utils/therapist";
+import type { PracticeAttempt } from '../../../types/practice-attempt.types';
 
 export default function PatientViewScreen() {
   const router = useRouter();
@@ -20,23 +21,34 @@ export default function PatientViewScreen() {
   const [patient, setPatient] = useState<any>(null);
   const [recordings, setRecordings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   // Audio Playback State
   const [sound, setSound] = useState<Audio.Sound | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    let active = true;
     async function loadData() {
-      const [details, recs] = await Promise.all([
+      setLoading(true); setLoadError(null);
+      try {
+      const [details, recs, practice] = await Promise.all([
         getPatientDetails(id),
         getPatientRecordings(id),
+        getPatientPracticeAttempts(id),
       ]);
+      if (!active) return;
       setPatient(details);
       setRecordings(recs);
-      setLoading(false);
+      setAttempts(practice);
+      } catch { if (active) setLoadError('Patient history could not be refreshed. Please retry.'); }
+      finally { if (active) setLoading(false); }
     }
     loadData();
-  }, [id]);
+    return () => { active = false; };
+  }, [id,reload]));
 
   useEffect(() => {
     return sound
@@ -93,9 +105,11 @@ export default function PatientViewScreen() {
         <View style={{ width: 32 }} />
       </View>
 
+      {loadError && <View style={{ padding: 20 }}><Text accessibilityRole="alert">{loadError}</Text>
+        <TouchableOpacity onPress={() => setReload(n => n+1)}><Text>Retry</Text></TouchableOpacity></View>}
       {loading ? (
         <ActivityIndicator size="large" color="#29B6F6" style={{ marginTop: 40 }} />
-      ) : (
+      ) : loadError ? null : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           
           <View style={styles.profileCard}>
@@ -112,8 +126,21 @@ export default function PatientViewScreen() {
               <MaterialCommunityIcons name="plus" size={20} color="white" />
               <Text style={styles.assignBtnText}>Assign New Task</Text>
             </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={styles.assignBtn} onPress={()=>router.push({pathname:'/(therapist)/guided-learning',params:{patientId:id}})}>
+              <Text style={styles.assignBtnText}>Guided practice and feedback</Text>
+            </TouchableOpacity>
           </View>
 
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Practice activity ({attempts.length})</Text>
+            <Text>Synced activity only. Device-only pending work appears after synchronization.</Text>
+          </View>
+          {attempts.map(attempt => <View key={attempt.id} style={styles.recordingCard}>
+            <Text>{attempt.reference} · {attempt.exercise}</Text>
+            <Text>{new Date(attempt.createdAt).toLocaleString()} · {attempt.language}</Text>
+            <Text>{attempt.measurement.kind === 'transcript_match' ? `${attempt.measurement.value ?? '—'}% experimental transcript match` : attempt.measurement.kind}</Text>
+            <Text>{attempt.measurement.version} · Fluency not measured</Text>
+          </View>)}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Speech Recordings ({recordings.length})</Text>
           </View>
@@ -122,7 +149,7 @@ export default function PatientViewScreen() {
             <View style={styles.emptyState}>
               <MaterialCommunityIcons name="microphone-off" size={48} color="#CBD5E1" />
               <Text style={styles.emptyTitle}>No Recordings Yet</Text>
-              <Text style={styles.emptySub}>This patient hasn't submitted any speech recordings.</Text>
+              <Text style={styles.emptySub}>This patient hasn&apos;t submitted any speech recordings.</Text>
             </View>
           ) : (
             recordings.map((rec) => (
@@ -134,7 +161,7 @@ export default function PatientViewScreen() {
                   </Text>
                 </View>
                 
-                <Text style={styles.recordingText}>"{rec.transcription || rec.reference_text || "Unrecognized text"}"</Text>
+                <Text style={styles.recordingText}>&quot;{rec.transcription || rec.reference_text || "Unrecognized text"}&quot;</Text>
                 
                 <View style={styles.recordingFooter}>
                   <Text style={styles.duration}>
@@ -175,7 +202,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 18, fontWeight: "700", color: "#1E293B" },
   backBtn: { padding: 4 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 40, width: '100%', maxWidth: 900, alignSelf: 'center' },
   
   profileCard: {
     backgroundColor: "white",

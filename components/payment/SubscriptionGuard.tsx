@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { usePayment } from '../../hooks/usePayment';
 import PaymentModal from './PaymentModal';
+import { refreshAccess } from '../../services/subscription.service';
 
 interface SubscriptionGuardProps {
     /** Content shown only to premium users */
@@ -34,11 +35,15 @@ export function SubscriptionGuard({
     message,
     featureName,
 }: SubscriptionGuardProps) {
-    const { isPremium, planType, isHydrated, isSyncing } = usePayment();
+    const { isPremium, planType, isHydrated, isSyncing, accessError } = usePayment();
     const [modalVisible, setModalVisible] = useState(false);
 
     // While store is hydrating or syncing from Supabase, render nothing (avoids flicker)
-    if (!isHydrated || isSyncing) return null;
+    if (!isHydrated || isSyncing) return <View style={styles.container}><Text>Checking your access…</Text></View>;
+    if (accessError) return <View style={styles.container}>
+        <Text>{accessError}</Text>
+        <TouchableOpacity onPress={() => { void refreshAccess().catch(() => undefined); }}><Text>Retry</Text></TouchableOpacity>
+    </View>;
 
     // Organisation features require the organisation plan specifically
     const hasAccess =

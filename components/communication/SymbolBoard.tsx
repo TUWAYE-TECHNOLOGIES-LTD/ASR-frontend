@@ -1,14 +1,16 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
+import { useFocusEffect } from 'expo-router';
 import {
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useLang } from "../../contexts/LanguageContext";
-import { synthesizeSpeech } from "../../services/tts.service";
+import { speakText, stopSpeech } from '../../utils/tts';
 
 export type AACSymbol = {
   id: string;
@@ -79,10 +81,14 @@ interface SymbolBoardProps {
 }
 
 export function SymbolBoard({ onComposeMessage, onSavePhrase }: SymbolBoardProps) {
+  const { width } = useWindowDimensions();
+  const tablet = width >= 768;
   const { lang } = useLang();
   const [activeCategory, setActiveCategory] = useState<string>("needs");
   const [composedItems, setComposedItems] = useState<AACSymbol[]>([]);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => () => stopSpeech(),[]));
 
   const getLabel = (item: AACSymbol) => {
     if (lang === "LG") return item.labelLug;
@@ -112,12 +118,12 @@ export function SymbolBoard({ onComposeMessage, onSavePhrase }: SymbolBoardProps
   const handleSpeak = async () => {
     if (!fullText) return;
     setIsSpeaking(true);
+    setSpeechError(null);
     try {
       const backendLang = lang === "LG" ? "lug" : lang === "SW" ? "sw" : "en";
-      await synthesizeSpeech(fullText, backendLang);
-    } catch (err) {
-      console.error("Symbol board TTS error:", err);
-    } finally {
+      await speakText(fullText, backendLang,{ onDone:() => setIsSpeaking(false),onError:error => setSpeechError(error.message) });
+    } catch {
+      setSpeechError('Audio could not play. Please retry.');
       setIsSpeaking(false);
     }
   };
@@ -126,6 +132,7 @@ export function SymbolBoard({ onComposeMessage, onSavePhrase }: SymbolBoardProps
 
   return (
     <View style={styles.container}>
+      {!!speechError && <Text accessibilityRole="alert">{speechError}</Text>}
       {/* Output Bar */}
       <View style={styles.outputBar}>
         <ScrollView horizontal style={styles.outputScroll} contentContainerStyle={styles.outputContent}>
@@ -203,13 +210,13 @@ export function SymbolBoard({ onComposeMessage, onSavePhrase }: SymbolBoardProps
         })}
       </ScrollView>
 
-      {/* Symbol Grid — Exactly 3 Cards Per Row */}
+      {/* Symbol Grid */}
       <ScrollView contentContainerStyle={styles.gridContent} showsVerticalScrollIndicator={false}>
         <View style={styles.grid}>
           {filteredSymbols.map((item) => (
             <TouchableOpacity
               key={item.id}
-              style={[styles.symbolCard, { borderColor: item.color + "40" }]}
+              style={[styles.symbolCard, tablet && styles.tabletSymbolCard, { borderColor: item.color + "40" }]}
               onPress={() => handleSelectSymbol(item)}
               activeOpacity={0.7}
               accessibilityLabel={`Symbol ${getLabel(item)}`}
@@ -318,6 +325,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 8,
   },
+  tabletSymbolCard: { width: '23%' },
   iconContainer: {
     width: 40,
     height: 40,

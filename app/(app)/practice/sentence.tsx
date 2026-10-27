@@ -32,6 +32,7 @@ export default function SentencePracticeScreen() {
     items,
     isLoadingContent,
     isRecording,
+    recordingNotice,
     isScoring,
     score,
     scoreError,
@@ -44,6 +45,8 @@ export default function SentencePracticeScreen() {
   const [cueLevel, setCueLevel] = useState<CueLevel>(1);
   const [consecutiveSuccessCount, setConsecutiveSuccessCount] = useState(0);
   const [isPlayingExample, setIsPlayingExample] = useState(false);
+  const [exampleError, setExampleError] = useState<string | null>(null);
+  useEffect(() => { stopSpeech(); setIsPlayingExample(false); setExampleError(null); },[lang,current?.id,current?.text]);
   const [revealedMemory, setRevealedMemory] = useState(false);
 
   // Reset memory reveal on sentence change
@@ -76,10 +79,12 @@ export default function SentencePracticeScreen() {
       return;
     }
     setIsPlayingExample(true);
+    setExampleError(null);
     speakText(text, lang, {
+      scope: 'exercise',
       onStart: () => setIsPlayingExample(true),
       onDone: () => setIsPlayingExample(false),
-      onError: () => setIsPlayingExample(false),
+      onError: error => { setIsPlayingExample(false); setExampleError(error.message); },
     });
   };
 
@@ -170,7 +175,7 @@ export default function SentencePracticeScreen() {
               </Text>
 
               {current.translation && (
-                <Text style={styles.translationText}>Translation: "{current.translation}"</Text>
+                <Text style={styles.translationText}>Translation: &quot;{current.translation}&quot;</Text>
               )}
 
               {/* Level 4 Memory Peek Option */}
@@ -228,6 +233,8 @@ export default function SentencePracticeScreen() {
 
             {/* Microphone & Recording Section */}
             <View style={styles.micSection}>
+              {!!exampleError && <Text accessibilityRole="alert">{exampleError}</Text>}
+              <Text>{recordingNotice || 'Record up to 29 seconds.'}</Text>
               <RecordButton
                 isRecording={isRecording}
                 onPress={toggleRecording}
@@ -288,7 +295,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
   headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
 
-  content: { padding: 20, paddingBottom: 40, gap: 16 },
+  content: { padding: 20, paddingBottom: 40, gap: 16, width: '100%', maxWidth: 800, alignSelf: 'center' },
 
   /* Hero Banner */
   heroCard: {

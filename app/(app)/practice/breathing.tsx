@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
   headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
 
-  content: { padding: 20, paddingBottom: 40, gap: 16 },
+  content: { padding: 20, paddingBottom: 40, gap: 16, width: '100%', maxWidth: 800, alignSelf: 'center' },
 
   /* Hero Banner */
   heroCard: {

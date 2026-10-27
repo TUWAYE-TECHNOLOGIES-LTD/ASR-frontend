@@ -1,139 +1,38 @@
-# ASR Frontend — Folder Structure
+# Mobile folder conventions
 
-## Framework
+Migration is incremental. Authentication was the first extracted feature. The
+adult/child foundation now adds `src/features/learning/` and
+`src/features/communication/`; see `../docs/PRODUCT_STAGE_1.md`. Existing
+practice, communication, therapy and profile screens remain in their current
+locations until their individual migration is reviewed and checked.
 
-React Native + Expo (file-based routing via `expo-router`)
-
----
-
-## Project Root
-
-```
-ASR-frontend/
-├── app/                    # All screens (expo-router file-based routing)
-│   ├── _layout.tsx         # Root layout (auth guard, providers)
-│   ├── (auth)/             # Unauthenticated screens
-│   │   ├── _layout.tsx
-│   │   ├── index.tsx       # Splash / landing
-│   │   ├── login.tsx
-│   │   └── signup.tsx
-│   └── (app)/              # Authenticated screens (tab navigator)
-│       ├── _layout.tsx     # Tab bar: Home, Let's Talk, Therapy, Settings, Logout
-│       ├── home.tsx
-│       ├── logout.tsx
-│       ├── settings.tsx    # (hidden from nav — legacy)
-│       ├── talk.tsx        # (hidden from nav — legacy)
-│       ├── communication/
-│       │   └── index.tsx   # ★ Let's Talk — mic, ASR, TTS, Quick Phrases
-│       ├── exercise/
-│       │   ├── _layout.tsx
-│       │   └── index.tsx   # Exercise category picker
-│       ├── practice/
-│       │   ├── _layout.tsx
-│       │   ├── index.tsx   # Practice home
-│       │   ├── mouth.tsx
-│       │   ├── sound.tsx
-│       │   ├── word.tsx
-│       │   ├── sentence.tsx
-│       │   ├── breathing.tsx
-│       │   └── voice.tsx
-│       ├── therapy/
-│       │   ├── index.tsx
-│       │   ├── guardian.tsx
-│       │   └── session-review.tsx
-│       ├── profile/
-│       │   ├── index.tsx       # Settings page
-│       │   └── edit-details.tsx
-│       ├── feedback/
-│       │   └── index.tsx
-│       └── community/
-│           └── index.tsx
-│
-├── components/
-│   ├── audio/              # Audio playback / waveform UI
-│   ├── layout/             # Shared layout wrappers
-│   ├── practice/           # Practice exercise components
-│   ├── therapy/            # Therapy session components
-│   └── ui/                 # Generic UI (buttons, cards, etc.)
-│
-├── hooks/
-│   ├── useASR.ts           # Wraps transcribeAudio — exposes processAudio, result, isProcessing
-│   ├── useAudioRecorder.ts # expo-av recording — startRecording, stopRecording, audioUri
-│   ├── useAuth.ts          # Auth state from store
-│   ├── useBreathing.ts     # Breathing exercise timer logic
-│   └── usePracticeSession.ts
-│
-├── services/
-│   ├── api.ts              # Axios/fetch base client
-│   ├── asr.service.ts      # Calls Modal Whisper endpoint (120s timeout, MIME detection)
-│   ├── auth.service.ts     # Login / signup API calls
-│   └── session.service.ts  # Therapy session CRUD
-│
-├── store/
-│   ├── auth.store.ts       # Zustand auth state
-│   └── session.store.ts    # Zustand session state
-│
-├── types/
-│   ├── asr.types.ts        # TranscriptionResult, RecordingStatus
-│   ├── images.d.ts         # PNG/JPG module declarations
-│   ├── session.types.ts
-│   └── user.types.ts
-│
-├── constants/
-│   ├── colors.ts
-│   ├── config.ts           # ENDPOINTS (Modal ASR URL, API base)
-│   ├── spacing.ts
-│   └── typography.ts
-│
-├── utils/
-│   ├── audio.utils.ts
-│   ├── format.utils.ts
-│   └── score.utils.ts
-│
-├── contexts/               # (empty — LanguageContext removed)
-├── assets/                 # Images, fonts, icons
-└── android/                # Native Android project (Expo bare/managed)
+```text
+app/                         Expo Router routes/layouts; retain stable public paths
+src/
+  config/                    Runtime/build validation and public target pins
+  features/
+    auth/
+      screens/               Login, signup, confirmation and recovery UI
+      hooks/                 useAuth
+      services/              Auth API, email actions and callback parsing
+      store/                 In-memory email/recovery state
+  shared/
+    components/              Root error boundary
+services/                    Existing repositories, account coordinator and speech services
+components/                  Established shared UI and auth/navigation guards
+hooks/                       Established hooks; useAuth compatibility export
+store/                       Shared auth/access/session state
+utils/                       Established helpers and owner-scoped persistence
+scripts/                     Configuration, inventory, route types and build smoke check
+tests/                       Offline behavior/regression tests
 ```
 
----
+New feature behavior belongs under its feature directory. Keep business logic out
+of new route wrappers. Import within a feature directly rather than through an
+old compatibility export. Keep cross-feature account/session authority in the
+shared coordinator; do not create a second persistent Supabase client.
 
-## Navigation Flow
-
-```
-Splash (auth/index)
-  ├── Login  → /(app)/home
-  └── Signup → /(app)/home
-
-Tab Bar (app/_layout.tsx)
-  ├── Home          → home.tsx
-  ├── Let's Talk    → communication/index.tsx  ★ ASR mic screen
-  ├── Therapy       → therapy/index.tsx
-  ├── Settings      → settings.tsx
-  └── Logout        → logout.tsx
-```
-
----
-
-## ASR Pipeline
-
-```
-User taps mic
-  → useAudioRecorder.startRecording()   (expo-av, HIGH_QUALITY preset)
-  → useAudioRecorder.stopRecording()    (returns URI, 300ms delay)
-  → useASR.processAudio(uri)
-  → asr.service.transcribeAudio(uri)    (FormData POST, 120s timeout)
-  → Modal Whisper endpoint              (FasterWhisper large-v3, Ugandan English)
-  → result displayed in text card
-  → user confirms → expo-speech TTS plays it back
-```
-
----
-
-## Backend (whisper_endpoint.py)
-
-- Deployed on Modal as `acam-kagimu-whisper-endpoint`
-- Model: `cdli/whisper-large-v3_finetuned_ugandan_english_nonstandard_speech_v1.0`
-- GPU: L4, `min_containers=1` (always warm)
-- Feature extractor patched to 128 mel bins (large-v3 requirement)
-- ffmpeg installed for Android audio decoding (m4a/aac)
-- Endpoint: `https://chirumatic--acam-kagimu-whisper-endpoint-transcriber-transcribe.modal.run`
+For each move, preserve route and asset references, run inventory and typecheck,
+then exercise the affected flows. Keep the old import path as a small export while
+callers migrate. Do not delete a route just because no source file imports it.
+The module inventory is a review aid and does not prove dynamic code is unused.

@@ -3,6 +3,19 @@ import { getMimeType } from "./audio-file";
 
 const RECORDINGS_DIR = `${FileSystem.documentDirectory}speech-recordings/`;
 
+/** Include retained orphan/legacy audio in the budget without deleting unowned files. */
+export async function getArchivedRecordingBytes(): Promise<number> {
+  const directory = await FileSystem.getInfoAsync(RECORDINGS_DIR);
+  if (!directory.exists) return 0;
+  const names = await FileSystem.readDirectoryAsync(RECORDINGS_DIR);
+  let bytes = 0;
+  for (const name of names) {
+    const info = await FileSystem.getInfoAsync(`${RECORDINGS_DIR}${name}`);
+    if (info.exists && !info.isDirectory) bytes += info.size;
+  }
+  return bytes;
+}
+
 function extensionForMime(mimeType: string): string {
   switch (mimeType) {
     case "audio/wav":
@@ -45,12 +58,8 @@ export async function archiveRecordingFile(
 }
 
 export async function deleteArchivedRecording(localUri: string): Promise<void> {
-  try {
     const info = await FileSystem.getInfoAsync(localUri);
     if (info.exists) {
       await FileSystem.deleteAsync(localUri, { idempotent: true });
     }
-  } catch {
-    // Best-effort cleanup
-  }
 }

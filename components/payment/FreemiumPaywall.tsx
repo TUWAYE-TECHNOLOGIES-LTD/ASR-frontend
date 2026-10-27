@@ -5,6 +5,8 @@ import PaymentModal from './PaymentModal';
 import { FreemiumReason } from '../../hooks/useFreemium';
 
 interface FreemiumPaywallProps {
+    /** Small inline notice for screens where communication controls take priority. */
+    compact?: boolean;
     reason?: FreemiumReason;
     phrasesCount?: number;
     maxPhrases?: number;
@@ -21,6 +23,7 @@ interface FreemiumPaywallProps {
  * Dynamic, context-aware paywall banner — adapts message, title, and theme to exact user scenario.
  */
 export function FreemiumPaywall({
+    compact = false,
     reason,
     phrasesCount = 0,
     maxPhrases = 5,
@@ -94,6 +97,29 @@ export function FreemiumPaywall({
         btnText = 'Unlock Premium';
     }
 
+    if (compact) {
+        const label = reason === 'org_expired' ? 'Sponsorship expired'
+            : reason === 'individual_expired' ? 'Pro plan expired'
+            : reason === 'phrase_limit_reached' || phrasesCount >= maxPhrases
+                ? `Phrase limit · ${phrasesCount}/${maxPhrases} saved`
+                : `Free plan · ${phrasesCount}/${maxPhrases} phrases saved`;
+        return <>
+            <View style={[styles.compact, theme.container]}>
+                <MaterialCommunityIcons name={iconName} size={19} color={theme.iconColor} />
+                <Text style={[styles.compactText, { color: theme.titleColor }]}>{label}</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="View subscription plans"
+                    style={styles.compactButton} onPress={() => setModalVisible(true)}>
+                    <Text style={[styles.compactButtonText, { color: theme.titleColor }]}>
+                        {reason === 'individual_expired' ? 'Renew' : 'View plans'}
+                    </Text>
+                    <MaterialCommunityIcons name="chevron-right" size={17} color={theme.iconColor}/>
+                </TouchableOpacity>
+            </View>
+            <PaymentModal visible={modalVisible} onClose={() => setModalVisible(false)}
+                onSuccess={() => { setModalVisible(false); onUnlocked?.(); }}/>
+        </>;
+    }
+
     return (
         <>
             <View style={[styles.container, theme.container]}>
@@ -142,6 +168,13 @@ const THEMES = {
 };
 
 const styles = StyleSheet.create({
+    compact: { marginHorizontal: 16, marginVertical: 8, paddingHorizontal: 12,
+        paddingVertical: 4, borderRadius: 12, borderWidth: 1,
+        flexDirection: 'row', alignItems: 'center', gap: 8 },
+    compactText: { flex: 1, fontSize: 12, lineHeight: 18, fontWeight: '600' },
+    compactButton: { minHeight: 44, paddingHorizontal: 4, flexDirection: 'row',
+        alignItems: 'center', justifyContent: 'center', gap: 2 },
+    compactButtonText: { fontSize: 12, fontWeight: '800' },
     container: {
         margin: 16,
         borderRadius: 20,

@@ -126,7 +126,7 @@ export default function SessionSummary({
           {/* Success Message */}
           <Text style={styles.title}>Session Complete! 🎉</Text>
           <Text style={styles.subtitle}>
-            You've completed your mouth exercises
+            You&apos;ve completed your mouth exercises
           </Text>
 
           {/* Stats Cards */}

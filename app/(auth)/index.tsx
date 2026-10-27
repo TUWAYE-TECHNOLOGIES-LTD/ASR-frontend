@@ -1,7 +1,6 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import {
     Image,
     Platform,
@@ -20,21 +19,17 @@ import { LanguageToggle } from "../../components/LanguageToggle";
 export default function WelcomeScreen() {
   const router = useRouter();
   const { t } = useLang();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const tablet = windowWidth >= 768;
   const heroMaxHeight = Math.min(270, Math.round(windowHeight * 0.32));
 
   const handleGetStarted = async () => {
-    const done = await AsyncStorage.getItem("onboarding_complete");
-    if (done === "true") {
-      router.push("/(auth)/login");
-    } else {
-      router.push("/(onboarding)/name" as any);
-    }
+    router.push("/(auth)/signup");
   };
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <View style={styles.content}>
+      <View style={[styles.content, tablet && styles.tabletContent]}>
         {/* 1. Header Section */}
         <View style={styles.headerSection}>
           <Text style={styles.brandName}>
@@ -47,7 +42,7 @@ export default function WelcomeScreen() {
 
         {/* 2. Hero Visual Card */}
         <View style={styles.heroContainer}>
-          <View style={[styles.imageCard, { maxHeight: heroMaxHeight }]}>
+          <View style={[styles.imageCard, tablet && styles.tabletImageCard, { maxHeight: heroMaxHeight }]}>
             <Image
               source={WelcomeRobot}
               style={styles.heroImage}
@@ -57,7 +52,7 @@ export default function WelcomeScreen() {
         </View>
 
         {/* 3. Feature Highlights */}
-        <View style={styles.featuresGrid}>
+        <View style={[styles.featuresGrid, tablet && styles.tabletFeatures]}>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#E0F2FE" }]}>
               <MaterialCommunityIcons
@@ -91,13 +86,13 @@ export default function WelcomeScreen() {
         </View>
 
         {/* 4. Footer CTA */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, tablet && styles.tabletFooter]}>
           <View style={styles.textWrapper}>
             <Text style={styles.missionText}>{t("welcome_mission")}</Text>
             <Text style={styles.subText}>{t("welcome_sub")}</Text>
           </View>
           <TouchableOpacity
-            style={styles.getStartedBtn}
+            style={[styles.getStartedBtn, tablet && styles.tabletButton]}
             onPress={handleGetStarted}
             activeOpacity={0.8}
           >
@@ -122,6 +117,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 25,
     justifyContent: "space-between",
   },
+  tabletContent: { width: '100%', maxWidth: 1000, alignSelf: 'center' },
   headerSection: { alignItems: "center", marginTop: 8 },
   brandName: {
     fontSize: 40,
@@ -168,12 +164,14 @@ const styles = StyleSheet.create({
       web: { boxShadow: "0px 8px 20px rgba(0, 0, 0, 0.08)" },
     }),
   },
+  tabletImageCard: { maxWidth: 680, alignSelf: 'center', borderRadius: 24 },
   heroImage: { width: "94%", height: "94%" },
   featuresGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginVertical: 8,
   },
+  tabletFeatures: { width: '100%', maxWidth: 700, alignSelf: 'center' },
   featureItem: { alignItems: "center", flex: 1 },
   featIcon: {
     width: 50,
@@ -185,6 +183,7 @@ const styles = StyleSheet.create({
   },
   featLabel: { fontSize: 12, fontWeight: "700", color: "#64748B" },
   footer: { paddingBottom: 4 },
+  tabletFooter: { width: '100%', maxWidth: 700, alignSelf: 'center' },
   textWrapper: { alignItems: "center", marginBottom: 12 },
   missionText: {
     fontSize: 22,
@@ -210,6 +209,7 @@ const styles = StyleSheet.create({
     elevation: 6,
     boxShadow: "0px 6px 20px rgba(14, 165, 233, 0.3)",
   },
+  tabletButton: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   btnText: { color: "white", fontSize: 22, fontWeight: "800" },
   trustMarks: {
     fontSize: 10,

@@ -4,12 +4,12 @@ import { useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import {
     Animated,
-    Dimensions,
     FlatList,
     Platform,
     StyleSheet,
     Text,
     TouchableOpacity,
+    useWindowDimensions,
     View,
     ViewToken,
 } from 'react-native';
@@ -17,8 +17,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProgressDots } from '../../components/onboarding/ProgressDots';
 
 export const ONBOARDING_COMPLETE_KEY = 'onboarding_complete';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 type Slide = {
   id: string;
@@ -75,7 +73,7 @@ const SLIDES: Slide[] = [
   },
 ];
 
-function SlideItem({ slide, onGetStarted, isLast }: { slide: Slide; onGetStarted: () => void; isLast: boolean }) {
+function SlideItem({ slide, onGetStarted, isLast, width }: { slide: Slide; onGetStarted: () => void; isLast: boolean; width: number }) {
   const IconComponent =
     slide.iconLib === 'ionicons' ? (
       <Ionicons name={slide.icon as any} size={40} color={slide.iconColor} />
@@ -84,7 +82,7 @@ function SlideItem({ slide, onGetStarted, isLast }: { slide: Slide; onGetStarted
     );
 
   return (
-    <View style={[styles.slide, { width: SCREEN_WIDTH, backgroundColor: slide.bgColor }]}>
+    <View style={[styles.slide, { width, backgroundColor: slide.bgColor }]}>
       <View style={styles.slideContent}>
         {/* Icon */}
         <View style={[styles.iconCircle, { backgroundColor: slide.iconBg }]}>
@@ -130,6 +128,7 @@ function SlideItem({ slide, onGetStarted, isLast }: { slide: Slide; onGetStarted
 
 export default function OnboardingWalkthrough() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const [currentSlide, setCurrentSlide] = useState(0);
   const flatListRef = useRef<FlatList>(null);
 
@@ -143,12 +142,12 @@ export default function OnboardingWalkthrough() {
 
   const handleGetStarted = async () => {
     await AsyncStorage.setItem(ONBOARDING_COMPLETE_KEY, 'true');
-    router.replace('/(onboarding)/assessment' as any);
+    router.replace('/(auth)/signup');
   };
 
   const handleSkip = async () => {
     await AsyncStorage.setItem(ONBOARDING_COMPLETE_KEY, 'true');
-    router.replace('/(onboarding)/assessment' as any);
+    router.replace('/(auth)/signup');
   };
 
   const handleNext = () => {
@@ -176,11 +175,14 @@ export default function OnboardingWalkthrough() {
 
       {/* Slides */}
       <FlatList
+        key={width}
         ref={flatListRef}
         data={SLIDES}
         keyExtractor={(item) => item.id}
         horizontal
         pagingEnabled
+        initialScrollIndex={currentSlide}
+        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
         showsHorizontalScrollIndicator={false}
         onViewableItemsChanged={handleViewableChange}
         viewabilityConfig={{ viewAreaCoveragePercentThreshold: 50 }}
@@ -189,6 +191,7 @@ export default function OnboardingWalkthrough() {
             slide={item}
             onGetStarted={handleGetStarted}
             isLast={index === SLIDES.length - 1}
+            width={width}
           />
         )}
       />
@@ -260,6 +263,7 @@ const styles = StyleSheet.create({
   slideContent: {
     alignItems: 'center',
     width: '100%',
+    maxWidth: 620,
   },
   iconCircle: {
     width: 80,
@@ -280,6 +284,7 @@ const styles = StyleSheet.create({
   },
   mockup: {
     width: '80%',
+    maxWidth: 380,
     backgroundColor: 'white',
     borderRadius: 20,
     padding: 16,

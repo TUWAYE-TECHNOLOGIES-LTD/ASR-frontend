@@ -1,9 +1,12 @@
 import { ENDPOINTS } from "../constants/config";
 import { readAudioAsBase64, getMimeType } from "../utils/audio-file";
-import { scoreLocally } from "../utils/scoring-local";
+import { backendAuthHeaders } from "./backend-auth";
+import { captureAccount } from './account-storage';
+import { measureSpeech } from './speech-diagnostics';
+import { speechFailureMessage } from './speech-policy';
 
 const SCORE_URL = ENDPOINTS.score;
-const TIMEOUT_MS = 120_000;
+const TIMEOUT_MS = 240_000; // Bounded allowance for admission, queueing and cold inference.
 
 export type ScoreResult = {
   transcription: string;
@@ -12,7 +15,11 @@ export type ScoreResult = {
   fluency: number;
   overall: string;
   weak_sounds: string[];
-  /** True when Modal Scorer was used; false when local fallback ran */
+  transcript_accuracy?: number;
+  score_version?: string;
+  measurement?: string;
+  fluency_measured?: boolean;
+  /** True when the authenticated server scorer completed successfully. */
   usedServerScorer?: boolean;
 };
 
@@ -29,6 +36,7 @@ export type PracticeItem = {
 
 export function getAccuracyScore(score: ScoreResult | null | undefined): number {
   if (!score) return 0;
+  if (Number.isFinite(score.transcript_accuracy)) return Math.round(score.transcript_accuracy!);
 
   if (typeof score.overall === "number" && !isNaN(score.overall)) {
     return Math.round(score.overall);
@@ -66,6 +74,10 @@ type ServerScoreResponse = {
   fluency?: number;
   overall?: string;
   weak_sounds?: string[];
+  transcript_accuracy?: number;
+  score_version?: string;
+  measurement?: string;
+  fluency_measured?: boolean;
 };
 
 function normalizeServerScore(
@@ -83,6 +95,10 @@ function normalizeServerScore(
     overall: data.overall ?? "Try again",
     weak_sounds: Array.isArray(data.weak_sounds) ? data.weak_sounds : [],
     usedServerScorer: true,
+    transcript_accuracy: data.transcript_accuracy,
+    score_version: data.score_version,
+    measurement: data.measurement,
+    fluency_measured: data.fluency_measured,
   };
 }
 
@@ -92,14 +108,18 @@ async function scoreWithModal(
   backendLanguage: "en" | "lug" | "sw",
   signal: AbortSignal,
 ): Promise<ScoreResult> {
+  const account = captureAccount();
   const base64Audio = await readAudioAsBase64(audioUri);
   const mimeType = getMimeType(audioUri);
 
+  const auth = await backendAuthHeaders();
+  account.assertCurrent();
   const response = await fetch(SCORE_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...auth,
     },
     body: JSON.stringify({
       audio_base64: base64Audio,
@@ -109,87 +129,51 @@ async function scoreWithModal(
     }),
     signal,
   });
+  account.assertCurrent();
 
   if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(
-      `Scoring failed (${response.status}): ${body || response.statusText}`,
-    );
+    throw new Error(speechFailureMessage(response.status));
   }
 
   const data = (await response.json()) as ServerScoreResponse;
+  account.assertCurrent();
+  if (signal.aborted) throw new Error('Scoring cancelled');
   return normalizeServerScore(data, referenceText);
 }
 
 /**
- * Score a practice attempt: Modal Scorer (transcribe + compare) with local fallback.
+ * Score a practice attempt: Authenticated Modal Scorer; failures remain unscored.
  */
 export async function scoreAttempt(
   audioUri: string,
   referenceText: string,
   language: string = "EN",
+  signal?: AbortSignal,
 ): Promise<ScoreResult> {
+  const finish = measureSpeech('scoring');
   const backendLanguage = mapUiLanguageToBackend(language);
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel, { once: true });
+  if (signal?.aborted) controller.abort();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
-  console.log("=== scoreAttempt ===", {
-    reference: referenceText,
-    language: backendLanguage,
-    scoreUrl: SCORE_URL,
-  });
-
   try {
-    return await scoreWithModal(
+    const result = await scoreWithModal(
       audioUri,
       referenceText,
       backendLanguage,
       controller.signal,
     );
-  } catch (serverErr: unknown) {
-    const message =
-      serverErr instanceof Error ? serverErr.message : String(serverErr);
-    console.warn("Modal Scorer unavailable, using local fallback:", message);
-
-    if (controller.signal.aborted) {
-      throw new Error("Scoring timed out. Please try again.");
-    }
-
-    // Fallback: transcribe via same payload shape on transcribe endpoint, then score locally
-    try {
-      const base64Audio = await readAudioAsBase64(audioUri);
-      const transcribeResponse = await fetch(ENDPOINTS.transcribe, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          audio_base64: base64Audio,
-          language: backendLanguage,
-          mime_type: getMimeType(audioUri),
-        }),
-        signal: controller.signal,
-      });
-
-      if (!transcribeResponse.ok) {
-        throw serverErr;
-      }
-
-      const transcribeData = await transcribeResponse.json();
-      const transcription =
-        transcribeData.transcription ?? transcribeData.text ?? "";
-
-      return {
-        ...scoreLocally(transcription, referenceText, language),
-        usedServerScorer: false,
-      };
-    } catch {
-      throw serverErr instanceof Error
-        ? serverErr
-        : new Error("Scoring failed. Please try again.");
-    }
+    finish('ok'); return result;
+  } catch (error: unknown) {
+    finish(signal?.aborted ? 'cancelled' : 'failed');
+    // Authorization, usage and no-speech failures must remain unscored.
+    if (signal?.aborted) throw new Error("Scoring cancelled.");
+    if (controller.signal.aborted) throw new Error("Scoring timed out. Please try again.");
+    throw error;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
   }
 }

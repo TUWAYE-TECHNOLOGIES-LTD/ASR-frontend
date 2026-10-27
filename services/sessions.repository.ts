@@ -3,13 +3,15 @@ import {
   getSessions as getLocalSessions,
   saveSession as saveLocalSession,
 } from "../utils/sessions";
+import { refreshPracticeAttempts } from './practice-attempts.repository';
 
 /**
  * Session persistence layer.
- * Today: AsyncStorage. Tomorrow: Supabase `practice_sessions` table.
+ * Compatibility facade over the durable, owner-bound practice attempt repository.
  */
 export const sessionsRepository = {
   async list(): Promise<PracticeSession[]> {
+    await refreshPracticeAttempts();
     return getLocalSessions();
   },
 
@@ -17,10 +19,10 @@ export const sessionsRepository = {
     session: Omit<PracticeSession, "id" | "savedAt">,
   ): Promise<void> {
     await saveLocalSession(session);
-    // TODO(supabase): upsert into practice_sessions when user is authenticated
   },
 
   async getLatest(): Promise<PracticeSession | null> {
+    await refreshPracticeAttempts();
     const sessions = await getLocalSessions();
     return sessions[0] ?? null;
   },

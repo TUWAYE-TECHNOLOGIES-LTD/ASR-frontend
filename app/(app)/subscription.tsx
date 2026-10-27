@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
     Platform,
     ScrollView,
@@ -10,9 +10,11 @@ import {
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import PaymentModal from "../../components/payment/PaymentModal";
 
 export default function SubscriptionScreen() {
   const router = useRouter();
+  const [paymentVisible, setPaymentVisible] = useState(false);
 
   const trialFeatures = [
     "Full access to Let's Talk",
@@ -47,6 +49,7 @@ export default function SubscriptionScreen() {
   ];
 
   return (
+    <>
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       {/* Header */}
       <View style={styles.header}>
@@ -55,7 +58,7 @@ export default function SubscriptionScreen() {
         </TouchableOpacity>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>Choose Your Plan</Text>
-          <Text style={styles.headerSub}>Start free. Upgrade when you're ready.</Text>
+          <Text style={styles.headerSub}>Start free. Upgrade when you&apos;re ready.</Text>
         </View>
         <View style={{ width: 26 }} />
       </View>
@@ -90,12 +93,12 @@ export default function SubscriptionScreen() {
             ))}
           </View>
 
-          <TouchableOpacity style={styles.trialBtn} activeOpacity={0.85}>
-            <Text style={styles.trialBtnText}>Start Free Trial</Text>
+          <TouchableOpacity style={styles.trialBtn} activeOpacity={0.85} onPress={() => router.replace('/(app)/home')}>
+            <Text style={styles.trialBtnText}>Continue to App</Text>
           </TouchableOpacity>
 
           <Text style={styles.testimonial}>
-            "Tuwaye AI helped me find my voice when I felt silent.{"\n"}Highly recommended."
+            &quot;Tuwaye AI helped me find my voice when I felt silent.{"\n"}Highly recommended.&quot;
           </Text>
         </View>
 
@@ -134,7 +137,7 @@ export default function SubscriptionScreen() {
             ))}
           </View>
 
-          <TouchableOpacity style={styles.freeBtn} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.freeBtn} activeOpacity={0.85} onPress={() => router.replace('/(app)/home')}>
             <Text style={styles.freeBtnText}>Continue Free</Text>
           </TouchableOpacity>
         </View>
@@ -153,8 +156,7 @@ export default function SubscriptionScreen() {
 
           <Text style={styles.premiumName}>Premium</Text>
           <View style={styles.priceRow}>
-            <Text style={styles.premiumPrice}>UGX 10,000</Text>
-            <Text style={styles.premiumMonth}> / month</Text>
+            <Text style={styles.premiumPrice}>See current price</Text>
           </View>
           <Text style={styles.premiumSubtext}>Billed monthly. Cancel anytime.</Text>
 
@@ -168,18 +170,17 @@ export default function SubscriptionScreen() {
             </View>
           ))}
 
-          <TouchableOpacity style={styles.premiumBtn} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.premiumBtn} activeOpacity={0.85} onPress={() => setPaymentVisible(true)}>
             <Text style={styles.premiumBtnText}>Get Premium</Text>
           </TouchableOpacity>
         </View>
 
         {/* Footer */}
-        <Text style={styles.footerNote}>Cancel anytime. No hidden fees.</Text>
-        <TouchableOpacity style={{ marginBottom: 32 }}>
-          <Text style={styles.restoreText}>Already have a plan? Restore Purchase</Text>
-        </TouchableOpacity>
+        <Text style={styles.footerNote}>Your current plan and payment amount are confirmed before checkout.</Text>
       </ScrollView>
     </SafeAreaView>
+    <PaymentModal visible={paymentVisible} onClose={() => setPaymentVisible(false)} onSuccess={() => setPaymentVisible(false)} />
+    </>
   );
 }
 
@@ -201,6 +202,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 16,
     gap: 16,
+    width: '100%',
+    maxWidth: 800,
+    alignSelf: 'center',
   },
 
   // Shared

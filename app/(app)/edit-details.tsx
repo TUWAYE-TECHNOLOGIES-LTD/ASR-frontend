@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 17, fontWeight: "700" },
   saveText: { color: "#29B6F6", fontWeight: "700", fontSize: 16 },
   saveTextDisabled: { opacity: 0.5 },
-  content: { padding: 20 },
+  content: { padding: 20, width: '100%', maxWidth: 640, alignSelf: 'center' },
   label: {
     fontSize: 14,
     fontWeight: "600",

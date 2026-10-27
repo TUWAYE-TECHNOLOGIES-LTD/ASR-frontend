@@ -1,7 +1,7 @@
+import { accountStorage } from '../../../services/account-storage';
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
 import { useLang } from "../../../contexts/LanguageContext";
-import { synthesizeSpeech } from "../../../services/tts.service";
+import { speakText, stopSpeech } from '../../../utils/tts';
 
 const ANXIETY_KEY = "user_daily_anxiety";
 const FEAR_HIERARCHY_KEY = "user_fear_hierarchy";
@@ -57,6 +57,7 @@ const CHALLENGES = [
 ];
 
 export default function MindsetPracticeScreen() {
+  const AsyncStorage = accountStorage();
   const router = useRouter();
   const { lang } = useLang();
   const [activeTab, setActiveTab] = useState<MindsetTab>("anxiety");
@@ -66,6 +67,8 @@ export default function MindsetPracticeScreen() {
   const [completedChallengeIds, setCompletedChallengeIds] = useState<string[]>([]);
   const [currentAffirmationIdx, setCurrentAffirmationIdx] = useState<number>(0);
   const [isSpeakingAffirmation, setIsSpeakingAffirmation] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => () => stopSpeech(),[]));
 
   useEffect(() => {
     async function loadData() {
@@ -108,18 +111,19 @@ export default function MindsetPracticeScreen() {
 
   const handleSpeakAffirmation = async () => {
     setIsSpeakingAffirmation(true);
+    setSpeechError(null);
     try {
       const backendLang = lang === "LG" ? "lug" : lang === "SW" ? "sw" : "en";
-      await synthesizeSpeech(activeAffirmationText, backendLang);
-    } catch (err) {
-      console.error("Affirmation speech error:", err);
-    } finally {
+      await speakText(activeAffirmationText, backendLang,{ scope:'exercise',onDone:() => setIsSpeakingAffirmation(false),onError:error => setSpeechError(error.message) });
+    } catch {
+      setSpeechError('Audio could not play. Please retry.');
       setIsSpeakingAffirmation(false);
     }
   };
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      {!!speechError && <Text accessibilityRole="alert">{speechError}</Text>}
       {/* Header aligned on single line */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -275,7 +279,7 @@ export default function MindsetPracticeScreen() {
             </View>
 
             <View style={styles.affirmationBox}>
-              <Text style={styles.affirmationQuote}>"{activeAffirmationText}"</Text>
+              <Text style={styles.affirmationQuote}>&quot;{activeAffirmationText}&quot;</Text>
 
               <TouchableOpacity
                 style={styles.speakBtn}
@@ -383,7 +387,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
   headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
 
-  content: { padding: 20, paddingBottom: 40, gap: 16 },
+  content: { padding: 20, paddingBottom: 40, gap: 16, width: '100%', maxWidth: 800, alignSelf: 'center' },
 
   /* Hero Banner */
   heroCard: {

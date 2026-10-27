@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   headerTitleWrap: { alignItems: "center" },
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
   headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
-  scrollContent: { padding: 20, gap: 20 },
+  scrollContent: { padding: 20, gap: 20, width: '100%', maxWidth: 900, alignSelf: 'center' },
 
   /* Hero Card */
   heroCard: {

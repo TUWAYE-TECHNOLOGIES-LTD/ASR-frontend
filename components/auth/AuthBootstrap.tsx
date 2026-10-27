@@ -1,137 +1,88 @@
-import { useRouter, useSegments } from "expo-router";
-import React, { useEffect, useRef } from "react";
-import { ActivityIndicator, View } from "react-native";
-import { IS_SUPABASE_CONFIGURED } from "../../constants/config";
-import { getSupabase } from "../../lib/supabase";
-import { restoreSession } from "../../services/auth.service";
-import { recordingsRepository } from "../../services/recordings.repository";
-import {
-  fetchActiveSubscription,
-  subscriptionToPremiumDetails,
-} from "../../services/subscription.service";
-import { useAuthStore } from "../../store/auth.store";
-import { usePaymentStore } from "../../store/payment.store";
-import { useFreemium } from "../../hooks/useFreemium";
-import { clearProfileCache, refreshProfileFromServer } from "../../utils/profile";
+import React, { useEffect, useState } from 'react';
+import { Redirect, useRootNavigationState, useSegments } from 'expo-router';
+import { AppState, Text, TouchableOpacity, View } from 'react-native';
+import BrandedSplash from '../branding/BrandedSplash';
+import { getSupabase } from '../../lib/supabase';
+import { useAuthStore } from '../../store/auth.store';
+import { usePaymentStore } from '../../store/payment.store';
+import { observeSession, recordLogoutIntent, restoreApplicationSession } from '../../services/session-coordinator';
+import { refreshAccess } from '../../services/subscription.service';
+import { stopSpeech } from '../../utils/tts';
+import { cancelPendingSpeech } from '../../services/tts.service';
+import { clearSpeechDiagnostics } from '../../services/speech-diagnostics';
+import { refreshPracticeAttempts, syncPracticeAttempts } from '../../services/practice-attempts.repository';
+import { syncRecordingOutbox } from '../../services/recordings.repository';
+import { syncLearning } from '../../src/features/learning/services/learning.repository';
 
-/**
- * Root auth bootstrap: restore Supabase session, sync pending recordings,
- * and keep persisted login state in sync with the server.
- */
+/** Sole session restoration/listener owner. AuthGuard remounts protected trees. */
 export function AuthBootstrap({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
+  // Show the existing brand animation once per launch, including restored sessions.
+  const [brandReady, setBrandReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setBrandReady(true), 2200);
+    return () => clearTimeout(timer);
+  }, []);
   const segments = useSegments();
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const isHydrated = useAuthStore((s) => s.isHydrated);
-  const setUser = useAuthStore((s) => s.setUser);
-  const logout = useAuthStore((s) => s.logout);
-  const unlockPremium = usePaymentStore((s) => s.unlock);
-  const revokePremium = usePaymentStore((s) => s.revoke);
-  const { initTrial } = useFreemium();
-  const bootstrappedRef = useRef(false);
-
-  useEffect(() => {
-    if (!isHydrated || bootstrappedRef.current) return;
-    bootstrappedRef.current = true;
-
-    (async () => {
-      if (!IS_SUPABASE_CONFIGURED) return;
-
-      // Start 7-day trial clock on first launch
-      await initTrial();
-
-      try {
-        const user = await restoreSession();
-        if (user) {
-          setUser(user);
-          await refreshProfileFromServer().catch(() => {});
-          await recordingsRepository.syncPending().catch(() => { });
-
-          // Sync subscription status from Supabase (survives reinstalls)
-          try {
-            const sub = await fetchActiveSubscription();
-            if (sub) {
-              unlockPremium(subscriptionToPremiumDetails(sub));
-            } else {
-              revokePremium();
-            }
-          } catch {
-            // Network unavailable — keep local cache as fallback
-          }
-        } else if (isAuthenticated) {
-          await clearProfileCache().catch(() => {});
-          logout();
-        }
-      } catch {
-        if (isAuthenticated) {
-          await clearProfileCache().catch(() => {});
-          logout();
-        }
-      }
-    })();
-  }, [isHydrated, isAuthenticated, logout, setUser, unlockPremium, revokePremium]);
-
-  useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user?.email) {
-        setUser({
-          id: session.user.id,
-          email: session.user.email,
-          fullName:
-            typeof session.user.user_metadata?.full_name === "string"
-              ? session.user.user_metadata.full_name
-              : undefined,
-        });
-      } else {
-        clearProfileCache().catch(() => {});
-        logout();
-      }
-    });
-
-    return () => data.subscription.unsubscribe();
-  }, [logout, setUser]);
-
+  const navigation = useRootNavigationState();
+  const { user, isHydrated, isReady, isAuthenticated, generation, authError, role } = useAuthStore();
   useEffect(() => {
     if (!isHydrated) return;
-
-    const inOnboarding = segments[0] === "(onboarding)";
-    const inAuthGroup = segments[0] === "(auth)";
-    const onLoginOrSignup =
-      segments[1] === "login" || segments[1] === "signup";
-
-    // Never redirect away from onboarding — let it complete naturally
-    if (inOnboarding) return;
-
-    if (isAuthenticated && inAuthGroup && onLoginOrSignup) {
-      import("../../utils/profile").then(({ getProfile }) => {
-        getProfile().then((profile) => {
-          if (profile.role === "therapist") {
-            router.replace("/(therapist)/dashboard" as any);
-          } else {
-            router.replace("/(app)/home" as any);
-          }
-        }).catch(() => {
-          router.replace("/(app)/home" as any);
-        });
-      });
-    }
-  }, [isAuthenticated, isHydrated, router, segments]);
-
-  if (!isHydrated) {
-    // Don't block index or onboarding with a spinner — let them render
-    const inOnboarding = segments[0] === "(onboarding)";
-    const isIndex = (segments as string[]).length === 0 || (segments[0] as string) === "index";
-    if (inOnboarding || isIndex) return <>{children}</>;
-
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large" color="#29B6F6" />
-      </View>
-    );
+    const client = getSupabase();
+    const subscription = client?.auth.onAuthStateChange((_event, session) => observeSession(session));
+    void restoreApplicationSession();
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        client?.auth.startAutoRefresh();
+        void restoreApplicationSession({background:true});
+      } else client?.auth.stopAutoRefresh();
+    });
+    return () => { subscription?.data.subscription.unsubscribe(); appState.remove(); };
+  }, [isHydrated]);
+  useEffect(() => { stopSpeech(); cancelPendingSpeech(); clearSpeechDiagnostics();
+    return () => { stopSpeech(); cancelPendingSpeech(); }; }, [generation]);
+  useEffect(() => {
+    if (!isReady || !user) return;
+    void refreshPracticeAttempts().catch(() => undefined);
+    const retry = () => {
+      if (AppState.currentState !== 'active') return;
+      void syncPracticeAttempts().catch(() => undefined);
+      void syncRecordingOutbox().catch(() => undefined);
+      void syncLearning().catch(() => undefined);
+    };
+    const timer = setInterval(retry, 30000);
+    retry();
+    return () => clearInterval(timer);
+  }, [isReady, user, generation]);
+  const expiry = usePaymentStore(s => s.snapshot?.expiresAt);
+  const checkedAt = usePaymentStore(s => s.snapshot?.checkedAt);
+  useEffect(() => {
+    const raw = expiry;
+    if (!isReady || !user || !raw) return;
+    const timer = setTimeout(() => { void refreshAccess().catch(() => undefined); },
+      Math.max(1000, Math.min(2147483647, new Date(raw).getTime() - Date.now())));
+    return () => clearTimeout(timer);
+  }, [isReady, user, expiry, checkedAt]);
+  const overlay = authError ? <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16 }}>
+    <Text>{authError}</Text>
+    <TouchableOpacity onPress={() => { void restoreApplicationSession(); }}><Text>Retry</Text></TouchableOpacity>
+    <TouchableOpacity onPress={() => { void recordLogoutIntent(); }}><Text>Sign out</Text></TouchableOpacity>
+  </View> : !brandReady || !isHydrated || !isReady ? <BrandedSplash /> : null;
+  const group = segments[0];
+  const protectedGroup = group === '(app)' || group === '(therapist)' || String(group) === 'communication-card';
+  const entry = !group || (group as string) === 'index';
+  const emailAction = group === '(auth)' && (segments[1] === 'forgot-password' || segments[1] === 'confirm-email');
+  let redirect: React.ReactNode = null;
+  if (navigation?.key && !overlay) {
+    if (!isAuthenticated && protectedGroup) redirect = <Redirect href="/(auth)/login" />;
+    else if (isAuthenticated && (entry || group === '(auth)' && !emailAction)) {
+      redirect = <Redirect href={role === 'therapist' ? '/(therapist)/dashboard' : '/(app)/home'} />;
+    } else if (!isAuthenticated && entry) redirect = <Redirect href="/(auth)" />;
   }
-
-  return <>{children}</>;
+  // Keep the root navigator mounted on its first render. AuthGuard prevents
+  // protected screens mounting until verification; the overlay blocks public UI.
+  return <View style={{ flex: 1 }}>
+    {children}
+    {redirect}
+    {overlay && <View style={{ position: 'absolute', inset: 0, backgroundColor: '#fff' }}>{overlay}</View>}
+  </View>;
 }

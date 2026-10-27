@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { accountStorage } from '../services/account-storage';
 import * as FileSystem from "expo-file-system/legacy";
 import { Alert } from "react-native";
 import { getSupabase } from "../lib/supabase";
@@ -70,6 +70,7 @@ function mapRowToProfile(data: Record<string, unknown>): Partial<UserProfile> {
 }
 
 async function readLocalProfile(): Promise<UserProfile> {
+  const AsyncStorage = accountStorage();
   const raw = await AsyncStorage.getItem(PROFILE_KEY);
   if (!raw) return { ...DEFAULT_PROFILE };
 
@@ -150,6 +151,7 @@ async function fetchProfileFromSupabase(
 }
 
 export async function getProfile(): Promise<UserProfile> {
+  const AsyncStorage = accountStorage();
   let local = await readLocalProfile();
   const authState = useAuthStore.getState();
 
@@ -184,6 +186,7 @@ export async function getProfile(): Promise<UserProfile> {
 
 /** Pull latest profile from Supabase after login (remote wins for profile fields). */
 export async function refreshProfileFromServer(): Promise<UserProfile> {
+  const AsyncStorage = accountStorage();
   const authState = useAuthStore.getState();
   const local = await readLocalProfile();
   const remote = await fetchProfileFromSupabase();
@@ -199,6 +202,7 @@ export async function refreshProfileFromServer(): Promise<UserProfile> {
 }
 
 export async function clearProfileCache(): Promise<void> {
+  const AsyncStorage = accountStorage();
   await AsyncStorage.removeItem(PROFILE_KEY);
 }
 
@@ -322,45 +326,11 @@ async function persistProfileRow(
   return { error: "Profile sync failed after retries." };
 }
 
-async function syncAuthMetadata(
-  updated: UserProfile,
-  previous: UserProfile,
-): Promise<{ warning?: string }> {
-  const supabase = getSupabase();
-  if (!supabase) return {};
-
-  const nameChanged = updated.name !== previous.name;
-  const phoneChanged = updated.phone !== previous.phone;
-  if (!nameChanged && !phoneChanged) return {};
-
-  const { error } = await supabase.auth.updateUser({
-    data: {
-      full_name: updated.name,
-      phone: updated.phone,
-    },
-  });
-
-  if (error) {
-    console.warn("[Profile] Auth metadata sync warning:", error.message);
-    return { warning: error.message };
-  }
-
-  const authUser = useAuthStore.getState().user;
-  if (authUser) {
-    useAuthStore.getState().setUser({
-      ...authUser,
-      fullName: updated.name,
-      phone: updated.phone,
-    });
-  }
-
-  return {};
-}
-
 export async function saveProfile(
   profile: Partial<UserProfile>,
   options?: SaveProfileOptions,
 ): Promise<SaveProfileResult> {
+  const AsyncStorage = accountStorage();
   const current = await readLocalProfile();
   const authState = useAuthStore.getState();
   if (authState.user?.email && !profile.email) {
@@ -369,6 +339,7 @@ export async function saveProfile(
 
   const { userId, error: authError } = await resolveAuthenticatedUserId(options);
 
+  if (userId && userId !== AsyncStorage.owner) throw new Error("Profile account changed");
   const updated: UserProfile = { ...current, ...profile };
 
   await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(updated));
@@ -391,12 +362,11 @@ export async function saveProfile(
       };
     }
 
-    const authResult = await syncAuthMetadata(updated, current);
+    AsyncStorage.assertCurrent();
 
     return {
       localSaved: true,
       remoteSynced: true,
-      authMetadataWarning: authResult.warning,
     };
   } catch (e) {
     const message = e instanceof Error ? e.message : "Profile sync failed.";

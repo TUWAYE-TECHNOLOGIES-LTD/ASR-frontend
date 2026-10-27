@@ -3,6 +3,8 @@
  * Service logic for linking users to Enterprise & NGO packages via Organization Codes.
  */
 import { getSupabase } from "../lib/supabase";
+import { captureAccount } from './account-storage';
+import { refreshAccess } from './subscription.service';
 
 export interface OrganizationInfo {
   id: string;
@@ -28,12 +30,14 @@ export interface JoinOrgResult {
  */
 export async function joinOrganizationByCode(orgCode: string): Promise<JoinOrgResult> {
   try {
+    const account = captureAccount();
     const supabase = getSupabase();
     if (!supabase) {
       return { success: false, message: "Supabase client not initialized." };
     }
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
+    account.assertCurrent();
     if (userError || !userData?.user) {
       return { success: false, message: "User is not authenticated." };
     }
@@ -47,6 +51,7 @@ export async function joinOrganizationByCode(orgCode: string): Promise<JoinOrgRe
       p_user_id: userData.user.id,
       p_code: cleanCode,
     });
+    account.assertCurrent();
 
     if (error) {
       console.error("Error joining organization:", error);
@@ -54,6 +59,12 @@ export async function joinOrganizationByCode(orgCode: string): Promise<JoinOrgRe
     }
 
     const raw = data as Record<string, any>;
+    if (raw?.success) {
+      // Settings and the payment dialog share this path. Never set a local Pro
+      // flag: fetch the authoritative entitlement after the atomic server join.
+      await refreshAccess().catch(() => undefined);
+      account.assertCurrent();
+    }
     return {
       success: Boolean(raw?.success),
       message: raw?.message || "Processed organization code.",

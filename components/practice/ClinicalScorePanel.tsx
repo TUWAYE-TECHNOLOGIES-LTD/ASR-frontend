@@ -27,7 +27,7 @@ export const ClinicalScorePanel: React.FC<ClinicalScorePanelProps> = ({
 }) => {
   const accuracy = getAccuracyScore(score);
   const pron = Math.round(Number(score.pronunciation ?? 0));
-  const fluency = Math.round(Number(score.fluency ?? 0));
+
   const weakSounds = score.weak_sounds ?? [];
   const detected = cleanTranscription(score.transcription || "");
 
@@ -43,29 +43,30 @@ export const ClinicalScorePanel: React.FC<ClinicalScorePanelProps> = ({
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#00A8E8" />
-          <Text style={styles.title}>AI Clinical Speech Analysis</Text>
+          <Text style={styles.title}>Speech Practice Feedback</Text>
         </View>
 
         <View style={[styles.badge, { backgroundColor: badgeBg }]}>
           <Text style={[styles.badgeText, { color: badgeColor }]}>
-            {accuracy}% Accuracy
+            {accuracy}% Match
           </Text>
         </View>
       </View>
 
+      <Text>Experimental transcript comparison; pronunciation and fluency are not clinically assessed.</Text>
       {/* Detected Speech Row */}
       {detected ? (
         <View style={styles.detectedRow}>
           <Text style={styles.detectedLabel}>
             {type === "sounds" ? "Detected Sound:" : type === "sentences" ? "Detected Sentence:" : "Detected Word:"}
           </Text>
-          <Text style={styles.detectedVal}>"{detected}"</Text>
+          <Text style={styles.detectedVal}>{`“${detected}”`}</Text>
         </View>
       ) : null}
 
       {/* Clinical Metrics Breakdown */}
       <View style={styles.metricsContainer}>
-        <Text style={styles.sectionLabel}>CLINICAL METRICS BREAKDOWN</Text>
+        <Text style={styles.sectionLabel}>EXPERIMENTAL TEXT MATCH</Text>
 
         <View style={styles.metricsGrid}>
           {/* Pronunciation Metric */}
@@ -75,18 +76,7 @@ export const ClinicalScorePanel: React.FC<ClinicalScorePanelProps> = ({
             </View>
             <View>
               <Text style={styles.metricVal}>{pron}%</Text>
-              <Text style={styles.metricLab}>Pronunciation</Text>
-            </View>
-          </View>
-
-          {/* Fluency Metric */}
-          <View style={styles.metricCard}>
-            <View style={[styles.metricIconWrap, { backgroundColor: "#F3E8FF" }]}>
-              <MaterialCommunityIcons name="speedometer" size={16} color="#7C3AED" />
-            </View>
-            <View>
-              <Text style={styles.metricVal}>{fluency}%</Text>
-              <Text style={styles.metricLab}>Vocal Flow</Text>
+              <Text style={styles.metricLab}>Transcript match</Text>
             </View>
           </View>
 
@@ -107,20 +97,20 @@ export const ClinicalScorePanel: React.FC<ClinicalScorePanelProps> = ({
 
       {/* Phoneme Weakness & Error Analysis */}
       <View style={styles.phonemeSection}>
-        <Text style={styles.sectionLabel}>TARGETED PHONEME ANALYSIS</Text>
+        <Text style={styles.sectionLabel}>WORDS TO REVIEW</Text>
 
         {weakSounds.length > 0 ? (
           <View style={styles.weakPill}>
             <Ionicons name="warning-outline" size={16} color="#D97706" />
             <Text style={styles.weakPillText}>
-              Focus Phonemes: {weakSounds.map((s) => `/${s}/`).join(", ")}
+              Review: {weakSounds.join(", ")}
             </Text>
           </View>
         ) : (
           <View style={styles.clearPill}>
             <Ionicons name="checkmark-circle" size={16} color="#059669" />
             <Text style={styles.clearPillText}>
-              ✓ Clear Articulation (No distortion detected)
+              No text differences detected
             </Text>
           </View>
         )}

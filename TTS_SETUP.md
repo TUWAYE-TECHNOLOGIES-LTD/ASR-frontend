@@ -57,7 +57,7 @@ Access to model Sunbird/spark-tts-salt is restricted and you are not in the auth
 ## Test
 
 ```bash
-curl -L -o test.wav "https://ack-7--acam-kagimu-whisper-endpoint-tts-synthesize.modal.run?text=Hello&language=en"
+curl -L -o test.wav "https://noelaita03--acam-kagimu-whisper-endpoint-tts-synthesize.us-east.modal.run?text=Hello&language=en"
 ```
 
 The **first** request after a fresh deploy may take 5–15 minutes (model download to the Modal volume). Use a long client timeout; the app allows 10 minutes in `tts.service.ts`.

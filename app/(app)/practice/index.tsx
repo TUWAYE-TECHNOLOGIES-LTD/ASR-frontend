@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -18,6 +19,8 @@ import type { ExerciseType } from "../../../hooks/useFreemium";
 
 export default function PracticeHubScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const tablet = width >= 768;
   const { hasFullAccess, freeExerciseType, canAccessExercise, setFreeExercise, status, trialDaysLeft } = useFreemium();
   const [blockedPaywall, setBlockedPaywall] = useState(false);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
@@ -140,15 +143,15 @@ export default function PracticeHubScreen() {
           Choose an exercise to improve your speech skills
         </Text>
 
+        <View style={tablet && styles.cardGridTablet}>
         {exercises.map((exercise) => {
           const type = exercise.id as ExerciseType;
-          const accessible = hasFullAccess || canAccessExercise(type);
           const isLocked = !hasFullAccess && freeExerciseType !== null && freeExerciseType !== type;
 
           return (
             <TouchableOpacity
               key={exercise.id}
-              style={[styles.card, isLocked && styles.cardLocked]}
+              style={[styles.card, tablet && styles.cardTablet, isLocked && styles.cardLocked]}
               onPress={() => handleExercisePress(exercise)}
               activeOpacity={0.7}
             >
@@ -177,6 +180,7 @@ export default function PracticeHubScreen() {
             </TouchableOpacity>
           );
         })}
+        </View>
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -258,7 +262,11 @@ const styles = StyleSheet.create({
   upgradeLink: { fontSize: 12, fontWeight: '800', color: '#EF4444' },
   scrollContent: {
     padding: 20,
+    width: '100%',
+    maxWidth: 1000,
+    alignSelf: 'center',
   },
+  cardGridTablet: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   subtitle: {
     fontSize: 15,
     color: "#64748B",
@@ -286,6 +294,7 @@ const styles = StyleSheet.create({
       },
     }),
   },
+  cardTablet: { width: '48%', marginBottom: 0 },
   cardLocked: {
     opacity: 0.55,
     backgroundColor: '#F8FAFC',
@@ -320,6 +329,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     backgroundColor: 'white',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,

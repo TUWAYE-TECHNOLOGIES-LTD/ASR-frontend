@@ -1,10 +1,12 @@
+import { getBackendAccessToken } from "./backend-auth";
 import * as FileSystem from "expo-file-system/legacy";
 import { ENDPOINTS } from "../constants/config";
+import { captureAccount } from './account-storage';
 
 export type RealtimeLanguage = "en" | "lug" | "sw";
 
 export type RealtimeClientMessage =
-  | { type: "start"; language: RealtimeLanguage }
+  | { type: "start"; language: RealtimeLanguage; access_token: string }
   | { type: "chunk"; audio_base64: string; sequence: number; mime_type: string }
   | { type: "stop" };
 
@@ -75,15 +77,18 @@ async function readAudioAsBase64(audioUri: string): Promise<string> {
 }
 
 export class RealtimeTranscriptionSession {
+  private account = captureAccount();
   private socket: WebSocket | null = null;
   private sequence = 0;
+  private pendingChunks: Promise<void> = Promise.resolve();
   private transcript = "";
   private hasConnected = false;
   private isFinishing = false;
   private isAborting = false;
+  private receivedFinal = false;
   private readonly callbacks: RealtimeTranscriptionCallbacks;
   private readonly language: RealtimeLanguage;
-  private static readonly CONNECT_TIMEOUT_MS = 10000;
+  private static readonly CONNECT_TIMEOUT_MS = 20000;
 
   constructor(
     language: RealtimeLanguage,
@@ -104,7 +109,11 @@ export class RealtimeTranscriptionSession {
     this.hasConnected = false;
     this.isFinishing = false;
     this.isAborting = false;
+    this.receivedFinal = false;
 
+    const accessToken = await getBackendAccessToken();
+    this.account.assertCurrent();
+    if (this.isAborting) throw new Error('Realtime connection cancelled');
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(ENDPOINTS.realtimeTranscribe);
       this.socket = socket;
@@ -142,17 +151,20 @@ export class RealtimeTranscriptionSession {
       };
 
       socket.onopen = () => {
+        try { this.account.assertCurrent(); } catch { this.close(); settleError(new Error('Account changed')); return; }
         this.hasConnected = true;
         socket.send(
           JSON.stringify({
             type: "start",
             language: this.language,
+            access_token: accessToken,
           } satisfies RealtimeClientMessage),
         );
       };
 
       socket.onmessage = (event) => {
         try {
+          this.account.assertCurrent();
           const message = JSON.parse(
             event.data as string,
           ) as RealtimeServerMessage;
@@ -165,6 +177,7 @@ export class RealtimeTranscriptionSession {
             this.transcript = message.transcript;
             this.callbacks.onPartial?.(message.transcript);
           } else if (message.type === "final") {
+            this.receivedFinal = true;
             this.transcript = message.transcript;
             this.isFinishing = false;
             this.callbacks.onFinal?.(message.transcript);
@@ -175,6 +188,7 @@ export class RealtimeTranscriptionSession {
             this.callbacks.onError?.(error);
             this.callbacks.onStatus?.("error");
             settleError(error);
+            socket.close();
           }
         } catch (error: any) {
           const err = new Error(
@@ -210,6 +224,12 @@ export class RealtimeTranscriptionSession {
           clearTimeout(timeoutId);
           timeoutId = null;
         }
+        const error = new Error('Realtime connection closed before completion. Please retry.');
+        settleError(error);
+        if (!this.receivedFinal && !this.isAborting) {
+          this.callbacks.onError?.(error);
+          this.callbacks.onStatus?.('error');
+        }
         this.socket = null;
         this.hasConnected = false;
         this.isFinishing = false;
@@ -218,12 +238,14 @@ export class RealtimeTranscriptionSession {
     });
   }
 
-  async sendAudioChunk(audioUri: string): Promise<void> {
+  private async sendChunk(audioUri: string): Promise<void> {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
       throw new Error("Realtime session is not connected");
     }
 
     const audioBase64 = await readAudioAsBase64(audioUri);
+    this.account.assertCurrent();
+    if (!this.socket || this.isAborting) throw new Error('Realtime session was cancelled');
     if (audioBase64.length < 800) {
       // Skip near-empty chunks from very short rotations
       return;
@@ -242,14 +264,25 @@ export class RealtimeTranscriptionSession {
   }
 
   async finish(): Promise<void> {
-    if (!this.socket) return;
+    if (!this.socket) throw new Error('Realtime session is disconnected');
 
     this.isFinishing = true;
-    this.isAborting = false;
+    await this.pendingChunks;
+    this.account.assertCurrent();
+    if (!this.socket || this.isAborting) throw new Error('Realtime session was cancelled');
     this.callbacks.onStatus?.("finalizing");
     this.socket.send(
       JSON.stringify({ type: "stop" } satisfies RealtimeClientMessage),
     );
+  }
+
+  sendAudioChunk(audioUri: string): Promise<void> {
+    if (this.isFinishing || this.isAborting) return Promise.reject(new Error('Realtime session is finishing'));
+    const queued=this.pendingChunks.then(() => this.sendChunk(audioUri));
+    this.pendingChunks=queued;
+    // Failures still propagate to callers/finish, with a terminal background consumer.
+    void queued.catch(() => undefined);
+    return queued;
   }
 
   close(): void {

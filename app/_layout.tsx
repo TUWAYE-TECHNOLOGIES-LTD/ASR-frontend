@@ -1,9 +1,9 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Stack } from 'expo-router';
 import * as KeepAwake from 'expo-keep-awake';
 import { AuthBootstrap } from '../components/auth/AuthBootstrap';
 import { LanguageProvider } from '../contexts/LanguageContext';
-import { warmupASR } from '../services/asr.service';
+export { RootErrorBoundary as ErrorBoundary } from '../src/shared/components/RootErrorBoundary';
 
 // Safely intercept keepAwake promises so audio/speech native modules don't trigger unhandled rejections in Expo Go
 try {
@@ -24,10 +24,6 @@ try {
 }
 
 export default function RootLayout() {
-  useEffect(() => {
-    warmupASR();
-  }, []);
-
   return (
     <LanguageProvider>
       <AuthBootstrap>
