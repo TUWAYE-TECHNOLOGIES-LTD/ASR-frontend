@@ -13,7 +13,7 @@ export async function getPatientPracticeAttempts(patientId: string): Promise<Pra
     const { data, error } = await client.from('practice_attempts').select('attempt')
       .eq('user_id',patientId).is('deleted_at',null).order('id',{ ascending:true }).range(offset,offset+499);
     account.assertCurrent();
-    if (error) throw new Error('Patient practice history could not be loaded');
+    if (error) throw new Error('User practice history could not be loaded');
     attempts.push(...(data ?? []).map(row => row.attempt as PracticeAttempt)
       .filter(a => a.ownerId === patientId && a.activity === 'practice' && a.schemaVersion === 1));
     if ((data?.length ?? 0)<500) break;
@@ -208,6 +208,6 @@ export async function getPatientRecordings(patientId: string): Promise<any[]> {
     return data;
   } catch (e) {
     account.assertCurrent();
-    throw new Error('Patient recordings could not be loaded. Please retry.');
+    throw new Error('User recordings could not be loaded. Please retry.');
   }
 }

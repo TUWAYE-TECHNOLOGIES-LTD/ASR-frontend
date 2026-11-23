@@ -36,7 +36,7 @@ export default function AssignTaskScreen() {
     setLoading(false);
 
     if (success) {
-      Alert.alert("Success", "Task assigned to patient successfully.", [
+      Alert.alert("Success", "Task assigned to user successfully.", [
         { text: "OK", onPress: () => router.back() }
       ]);
     } else {

@@ -67,7 +67,7 @@ export default function SignupScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.heroTitle}>Join Tuwaye AI</Text>
-          <Text style={styles.heroSub}>Register as a certified therapist to start accepting patients and earning through Mobile Money.</Text>
+          <Text style={styles.heroSub}>Register as a certified therapist to start supporting users and earning through Mobile Money.</Text>
 
           {!IS_SUPABASE_CONFIGURED ? (
             <Text style={styles.configError}>

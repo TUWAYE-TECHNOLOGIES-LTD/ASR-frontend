@@ -33,7 +33,7 @@ export const PLAN_LABELS: Record<PlanType, string> = {
 
 export const PLAN_DESCRIPTIONS: Record<PlanType, string> = {
   individual: 'For a single user — unlimited practice sessions & detailed feedback.',
-  organisation: 'For clinics & schools — manage multiple patients under one account.',
+  organisation: 'For clinics & schools — manage multiple users under one account.',
 };
 
 export interface PremiumDetails {

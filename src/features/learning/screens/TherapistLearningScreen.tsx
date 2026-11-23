@@ -29,7 +29,7 @@ export default function TherapistLearningScreen() {
   {!care.participation.length&&<Text style={ui.body}>No synced guided participation is available yet.</Text>}
   {care.participation.map(row=><FeedbackForm key={row.id} id={row.id} title={ACTIVITIES.find(a=>a.id===row.activityId)?.title??'Guided activity'} detail={`${new Date(row.createdAt).toLocaleDateString()} • ${row.stepsTried} steps explored • ${row.support}`} notes={care.feedback.filter(n=>n.participation_id===row.id).map(n=>n.message)}/>)}
   <Action secondary label="Refresh access and records" onPress={()=>setRevision(n=>n+1)}/>
-  <Action secondary label="Back to patient" onPress={()=>router.back()}/>
+  <Action secondary label="Back to user" onPress={()=>router.back()}/>
  </Page>;
 }
 function FeedbackForm({id,title,detail,notes}:{id:string;title:string;detail:string;notes:string[]}) {

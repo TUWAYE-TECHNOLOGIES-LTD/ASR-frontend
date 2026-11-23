@@ -43,7 +43,7 @@ export default function PatientViewScreen() {
       setPatient(details);
       setRecordings(recs);
       setAttempts(practice);
-      } catch { if (active) setLoadError('Patient history could not be refreshed. Please retry.'); }
+      } catch { if (active) setLoadError('User history could not be refreshed. Please retry.'); }
       finally { if (active) setLoading(false); }
     }
     loadData();
@@ -101,7 +101,7 @@ export default function PatientViewScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <MaterialCommunityIcons name="chevron-left" size={32} color="#1E293B" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Patient Details</Text>
+        <Text style={styles.headerTitle}>User Details</Text>
         <View style={{ width: 32 }} />
       </View>
 
@@ -116,7 +116,7 @@ export default function PatientViewScreen() {
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{patient?.full_name?.charAt(0).toUpperCase() || "?"}</Text>
             </View>
-            <Text style={styles.name}>{patient?.full_name || "Unknown Patient"}</Text>
+            <Text style={styles.name}>{patient?.full_name || "Unknown User"}</Text>
             <Text style={styles.phone}>{patient?.phone || "No phone number"}</Text>
             
             <TouchableOpacity 
@@ -149,7 +149,7 @@ export default function PatientViewScreen() {
             <View style={styles.emptyState}>
               <MaterialCommunityIcons name="microphone-off" size={48} color="#CBD5E1" />
               <Text style={styles.emptyTitle}>No Recordings Yet</Text>
-              <Text style={styles.emptySub}>This patient hasn&apos;t submitted any speech recordings.</Text>
+              <Text style={styles.emptySub}>This user hasn&apos;t submitted any speech recordings.</Text>
             </View>
           ) : (
             recordings.map((rec) => (

@@ -71,7 +71,7 @@ export default function SubscriptionScreen() {
         <View style={styles.trialCard}>
           {/* Badge */}
           <View style={styles.trialBadge}>
-            <Text style={styles.trialBadgeText}>7 DAYS FREE</Text>
+            <Text style={styles.trialBadgeText}>14 DAYS FREE</Text>
           </View>
 
           {/* Icon */}
@@ -80,7 +80,7 @@ export default function SubscriptionScreen() {
           </View>
 
           <Text style={styles.planName}>Trial</Text>
-          <Text style={styles.trialPrice}>Free for 7 days</Text>
+          <Text style={styles.trialPrice}>Free for 14 days</Text>
           <Text style={styles.noCreditCard}>NO CREDIT CARD REQUIRED</Text>
 
           {/* Features */}

@@ -29,7 +29,7 @@ export default function TherapistLayout() {
         <Tabs.Screen
           name="dashboard"
           options={{
-            title: "Patients",
+            title: "Users",
             tabBarIcon: ({ color }) => (
               <MaterialCommunityIcons name="account-group" size={26} color={color} />
             ),

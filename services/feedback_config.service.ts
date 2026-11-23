@@ -35,7 +35,7 @@ async function syncFeedbackUrlFromRemote(): Promise<string> {
     const queryPromise = supabase
       .from("app_settings")
       .select("key, value")
-      .in("key", [DEFAULT_FEEDBACK_KEY, "app_content"]);
+      .eq("key", DEFAULT_FEEDBACK_KEY);
 
     // Strict 2.5 second timeout to prevent hanging on slow networks
     const timeoutPromise = new Promise<{ data: any; error: any }>((resolve) =>
@@ -55,18 +55,11 @@ async function syncFeedbackUrlFromRemote(): Promise<string> {
             : directRow.value?.url || directRow.value?.betaFeedbackFormUrl || "";
       }
 
-      if (!foundUrl) {
-        const contentRow = data.find((r) => r.key === "app_content");
-        if (contentRow?.value?.betaFeedbackFormUrl) {
-          foundUrl = String(contentRow.value.betaFeedbackFormUrl).trim();
-        }
-      }
-
-      if (foundUrl) {
-        inMemoryFeedbackUrl = foundUrl;
-        await AsyncStorage.setItem(FEEDBACK_URL_STORAGE_KEY, foundUrl);
-        return foundUrl;
-      }
+      foundUrl = String(foundUrl).trim();
+      inMemoryFeedbackUrl = foundUrl;
+      if (foundUrl) await AsyncStorage.setItem(FEEDBACK_URL_STORAGE_KEY, foundUrl);
+      else await AsyncStorage.removeItem(FEEDBACK_URL_STORAGE_KEY);
+      return foundUrl;
     }
   } catch (err) {
     console.warn("Could not sync remote feedback URL:", err);
@@ -74,25 +67,16 @@ async function syncFeedbackUrlFromRemote(): Promise<string> {
   return inMemoryFeedbackUrl;
 }
 
-/**
- * Returns the feedback form URL instantly from in-memory cache or storage.
- */
+/** Refreshes the dashboard URL on tap, with the last known URL as an offline fallback. */
 export async function getFeedbackFormUrl(): Promise<string> {
-  if (inMemoryFeedbackUrl) {
-    // Return cached URL immediately, sync remotely in background
-    syncFeedbackUrlFromRemote();
-    return inMemoryFeedbackUrl;
-  }
-
+  // Check the dashboard value on each tap so an old installation cannot keep
+  // opening a replaced form. A cached URL remains available during outages.
   if (!isInitialized) {
     const cached = await AsyncStorage.getItem(FEEDBACK_URL_STORAGE_KEY);
     if (cached) {
       inMemoryFeedbackUrl = cached;
-      return cached;
     }
   }
-
-  // If memory is empty, do a fast remote sync
   return await syncFeedbackUrlFromRemote();
 }
 

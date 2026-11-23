@@ -53,14 +53,14 @@ export default function TherapistDashboard() {
 
             {/* Patients List */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Your Patients ({data?.patients.length})</Text>
+              <Text style={styles.sectionTitle}>Your Users ({data?.patients.length})</Text>
             </View>
 
             {data?.patients.length === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="account-group-outline" size={48} color="#CBD5E1" />
-                <Text style={styles.emptyTitle}>No Patients Yet</Text>
-                <Text style={styles.emptySub}>Share your referral code with patients.</Text>
+                <Text style={styles.emptyTitle}>No Users Yet</Text>
+                <Text style={styles.emptySub}>Share your referral code with users.</Text>
               </View>
             ) : (
               data?.patients.map((patient) => (

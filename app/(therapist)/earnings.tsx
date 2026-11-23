@@ -71,7 +71,7 @@ export default function EarningsScreen() {
                 <Text style={styles.codeText} numberOfLines={1} adjustsFontSizeToFit>{profile?.therapistCode || "NO CODE"}</Text>
               </View>
               <Text style={styles.codeInstructions}>
-                Share this code with your patients. When they sign up using this code, they will be automatically linked to your account.
+                Share this code with your users. When they sign up using this code, they will be automatically linked to your account.
               </Text>
 
               <TouchableOpacity style={styles.copyBtn} onPress={handleCopyLink}>

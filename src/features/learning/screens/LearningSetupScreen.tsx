@@ -18,7 +18,7 @@ export default function LearningSetupScreen() {
     catch {setMessage('Preferences could not be saved. Please retry.');}
     finally {setBusy(false);}
   };
-  return <Page title="Make this experience yours" subtitle="Choose the experience for the learner using this account. One learner per account; changing style does not create a separate patient profile.">
+  return <Page title="Make this experience yours" subtitle="Choose the experience for the learner using this account. One learner per account; changing style does not create a separate user profile.">
     <Panel><Text style={ui.heading}>Experience</Text>
       <Text style={ui.body}>{draft.audience==='child'?'Child • play with a grown-up':'Adult • everyday practice'}</Text>
       <Action secondary label="Review learner, languages and communication preferences" onPress={()=>router.push('/(app)/intake')}/>

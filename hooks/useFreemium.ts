@@ -50,7 +50,7 @@ export function useFreemium() {
   return { status, reason, orgName: snapshot?.orgName, isPremium: payment.isPremium,
     isTrialActive: status === 'trial', trialDaysLeft: status === 'trial' && snapshot?.trialEndsAt ?
       Math.max(0, Math.ceil((new Date(snapshot.trialEndsAt).getTime() - Date.now()) / 86400000)) : 0,
-    trialStartDate: snapshot?.trialEndsAt ? new Date(new Date(snapshot.trialEndsAt).getTime() - 7*86400000).toISOString() : null,
+    trialStartDate: snapshot?.trialEndsAt ? new Date(new Date(snapshot.trialEndsAt).getTime() - 14*86400000).toISOString() : null,
     hasFullAccess, freeExerciseType, canAccessExercise, setFreeExercise, resetFreeExercise, canSavePhrase,
     initTrial: async () => { /* Server owns trial creation; compatibility no-op. */ } };
 }
