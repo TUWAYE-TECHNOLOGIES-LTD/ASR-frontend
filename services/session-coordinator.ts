@@ -24,8 +24,20 @@ export function invalidateAppSession() {
   useAuthStore.getState().logout();
 }
 export async function recordLogoutIntent() {
-  invalidateAppSession();
   await AsyncStorage.setItem(LOGOUT_INTENT, 'true');
+  invalidateAppSession();
+}
+export async function signOutOfApplication() {
+  try {
+    await recordLogoutIntent();
+  } catch {
+    throw new Error('Sign out could not be saved on this device. Please retry.');
+  }
+  try {
+    await getSupabase()?.auth.signOut({ scope: 'local' });
+  } catch {
+    // The persisted logout intent blocks session restoration when cleanup fails.
+  }
 }
 export async function clearLogoutIntent() {
   await AsyncStorage.removeItem(LOGOUT_INTENT);
@@ -94,6 +106,9 @@ export async function restoreApplicationSession(options:{background?:boolean}={}
     return;
   }
   try {
+    const signedOut = await AsyncStorage.getItem(LOGOUT_INTENT) === 'true';
+    if (ticket !== revision) { await latestResolution; return; }
+    if (signedOut) { invalidateAppSession(); return; }
     const { data, error } = await boundedSessionRead(client.auth.getSession());
     if (ticket !== revision) { await latestResolution; return; }
     if (error) throw error;

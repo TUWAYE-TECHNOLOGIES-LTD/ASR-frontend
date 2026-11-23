@@ -15,7 +15,7 @@ import { openFeedbackForm } from "../../services/feedback_config.service";
 
 export default function TherapistProfileScreen() {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, isLoading, error } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
   useFocusEffect(
@@ -23,11 +23,6 @@ export default function TherapistProfileScreen() {
       getProfile().then(setProfile);
     }, [])
   );
-
-  const handleLogout = async () => {
-    await logout();
-    router.replace("/(auth)/login" as any);
-  };
 
   const navigateToEdit = (field: string, label: string) => {
     router.push({
@@ -106,9 +101,10 @@ export default function TherapistProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+        {error && <Text accessibilityRole="alert">{error}</Text>}
+        <TouchableOpacity style={styles.logoutBtn} onPress={logout} disabled={isLoading}>
           <MaterialCommunityIcons name="logout" size={24} color="#EF4444" />
-          <Text style={styles.logoutText}>Log Out</Text>
+          <Text style={styles.logoutText}>{isLoading ? 'Signing out…' : 'Log Out'}</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

@@ -217,11 +217,57 @@ test('organization join immediately refreshes the same authoritative Pro state',
 });
 
 test('offline logout intent prevents old persisted Supabase credentials restoring a login', async () => {
-  login('A'); await coordinator.recordLogoutIntent();
+  login('A');
+  const getSession = client.auth.getSession;
+  let cleanupScope;
+  let sessionReads = 0;
+  client.auth.signOut = async ({ scope }) => {
+    cleanupScope = scope;
+    return { error: { message: 'offline' } };
+  };
+  client.auth.getSession = async () => {
+    sessionReads++;
+    throw new Error('offline');
+  };
+  try {
+    await coordinator.signOutOfApplication();
+    assert.equal(cleanupScope, 'local');
+    coordinator.observeSession(session('A'));
+    await tick();
+    await coordinator.restoreApplicationSession();
+    assert.equal(sessionReads, 0);
+    assert.equal(auth.getState().isAuthenticated, false);
+    assert.equal(auth.getState().isReady, true);
+    assert.equal(auth.getState().authError, null);
+  } finally {
+    client.auth.getSession = getSession;
+    delete client.auth.signOut;
+  }
+  serverUser = 'B';
+  await coordinator.clearLogoutIntent();
   await coordinator.restoreApplicationSession();
-  assert.equal(auth.getState().isAuthenticated,false);
-  await coordinator.clearLogoutIntent(); await coordinator.restoreApplicationSession();
-  assert.equal(auth.getState().user.id,'A'); assert.equal(auth.getState().isReady,true);
+  assert.equal(auth.getState().user.id, 'B');
+  assert.equal(auth.getState().isReady, true);
+});
+
+test('a failed logout intent write leaves the account available for retry', async () => {
+  login('A');
+  const setItem = storage.setItem;
+  storage.setItem = async (key, value) => {
+    if (key === 'tuwaye:explicit-signout:v1') throw new Error('storage unavailable');
+    return setItem(key, value);
+  };
+  try {
+    await assert.rejects(coordinator.signOutOfApplication(), /could not be saved.*retry/);
+    assert.equal(auth.getState().user.id, 'A');
+  } finally {
+    storage.setItem = setItem;
+  }
+});
+
+test('learner Settings opens the sign-out confirmation route', () => {
+  const settings = fs.readFileSync(require.resolve('../app/(app)/settings.tsx'), 'utf8');
+  assert.match(settings, /style=\{styles\.logoutBtn\}\s+onPress=\{\(\) => router\.push\("\/\(app\)\/logout"\)\}/);
 });
 
 test('late session verification cannot replace the newer account or role', async () => {

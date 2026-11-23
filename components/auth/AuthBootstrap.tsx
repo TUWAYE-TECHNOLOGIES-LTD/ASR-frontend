@@ -5,7 +5,7 @@ import BrandedSplash from '../branding/BrandedSplash';
 import { getSupabase } from '../../lib/supabase';
 import { useAuthStore } from '../../store/auth.store';
 import { usePaymentStore } from '../../store/payment.store';
-import { observeSession, recordLogoutIntent, restoreApplicationSession } from '../../services/session-coordinator';
+import { observeSession, restoreApplicationSession, signOutOfApplication } from '../../services/session-coordinator';
 import { refreshAccess } from '../../services/subscription.service';
 import { stopSpeech } from '../../utils/tts';
 import { cancelPendingSpeech } from '../../services/tts.service';
@@ -18,6 +18,8 @@ import { syncLearning } from '../../src/features/learning/services/learning.repo
 export function AuthBootstrap({ children }: { children: React.ReactNode }) {
   // Show the existing brand animation once per launch, including restored sessions.
   const [brandReady, setBrandReady] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setBrandReady(true), 2200);
     return () => clearTimeout(timer);
@@ -65,7 +67,14 @@ export function AuthBootstrap({ children }: { children: React.ReactNode }) {
   const overlay = authError ? <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16 }}>
     <Text>{authError}</Text>
     <TouchableOpacity onPress={() => { void restoreApplicationSession(); }}><Text>Retry</Text></TouchableOpacity>
-    <TouchableOpacity onPress={() => { void recordLogoutIntent(); }}><Text>Sign out</Text></TouchableOpacity>
+    {signOutError && <Text accessibilityRole="alert">{signOutError}</Text>}
+    <TouchableOpacity disabled={signingOut} onPress={async () => {
+      setSigningOut(true);
+      setSignOutError('');
+      try { await signOutOfApplication(); }
+      catch (error) { setSignOutError(error instanceof Error ? error.message : 'Sign out failed. Please retry.'); }
+      finally { setSigningOut(false); }
+    }}><Text>{signingOut ? 'Signing out…' : 'Sign out'}</Text></TouchableOpacity>
   </View> : !brandReady || !isHydrated || !isReady ? <BrandedSplash /> : null;
   const group = segments[0];
   const protectedGroup = group === '(app)' || group === '(therapist)' || String(group) === 'communication-card';

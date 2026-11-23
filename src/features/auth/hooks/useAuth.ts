@@ -1,7 +1,7 @@
 import { useAuthFlowStore } from '../store/auth-flow.store';
 import { useCallback, useState } from 'react';
-import { signIn, signOut, signUp as register } from '../services/auth.service';
-import { clearLogoutIntent, recordLogoutIntent, restoreApplicationSession } from '../../../../services/session-coordinator';
+import { signIn, signUp as register } from '../services/auth.service';
+import { clearLogoutIntent, restoreApplicationSession, signOutOfApplication } from '../../../../services/session-coordinator';
 import { useAuthStore } from '../../../../store/auth.store';
 import type { SignUpPayload } from '../../../../types/auth.types';
 import { saveProfile } from '../../../../utils/profile';
@@ -43,8 +43,9 @@ export function useAuth() {
     finally { setIsLoading(false); }
   }, []);
   const logout = useCallback(async () => {
-    setIsLoading(true);
-    try { useAuthFlowStore.getState().clear(); await recordLogoutIntent(); await signOut(); }
+    setIsLoading(true); setError(null);
+    try { useAuthFlowStore.getState().clear(); await signOutOfApplication(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Sign out failed. Please retry.'); }
     finally { setIsLoading(false); }
   }, []);
   return { user, isAuthenticated, isHydrated, isLoading, error, login, signUp, logout };

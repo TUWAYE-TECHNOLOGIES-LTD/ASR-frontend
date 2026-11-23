@@ -500,7 +500,7 @@ export default function SettingsScreen() {
 
         <TouchableOpacity
           style={styles.logoutBtn}
-          onPress={() => router.replace("/(auth)" as any)}
+          onPress={() => router.push("/(app)/logout")}
         >
           <MaterialCommunityIcons name="logout" size={22} color="#EF4444" />
           <Text style={styles.logoutText}>{t("settings_signout")}</Text>

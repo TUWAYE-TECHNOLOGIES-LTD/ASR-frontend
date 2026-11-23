@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React from "react";
 import {
   ActivityIndicator,
   StyleSheet,
@@ -11,31 +11,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LanguageDropdownModal } from "../../components/LanguageDropdownModal";
-import { useLang } from "../../contexts/LanguageContext";
 import { useAuth } from "../../hooks/useAuth";
-import { usePaymentStore } from "../../store/payment.store";
 
 export default function LogoutScreen() {
   const router = useRouter();
-  const { setLang } = useLang();
-  const { logout, isLoading } = useAuth();
-  const revokePayment = usePaymentStore((s) => s.revoke);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-
-  const handleLogout = async () => {
-    setIsSigningOut(true);
-    try {
-      await logout();
-      revokePayment(); // clear premium state on logout
-      setLang("EN");
-      router.replace("/(auth)/login" as any);
-    } catch {
-      revokePayment();
-      router.replace("/(auth)/login" as any);
-    } finally {
-      setIsSigningOut(false);
-    }
-  };
+  const { logout, isLoading, error } = useAuth();
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -68,12 +48,13 @@ export default function LogoutScreen() {
           <Text style={styles.cardSub}>
             Your therapy progress, audio recordings, and custom phrases will stay securely saved on your account.
           </Text>
+          {error && <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>}
 
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={styles.cancelBtn}
               onPress={() => router.back()}
-              disabled={isSigningOut || isLoading}
+              disabled={isLoading}
               activeOpacity={0.8}
             >
               <Text style={styles.cancelBtnText}>Cancel</Text>
@@ -82,13 +63,13 @@ export default function LogoutScreen() {
             <TouchableOpacity
               style={[
                 styles.logoutBtn,
-                (isSigningOut || isLoading) && styles.btnDisabled,
+                isLoading && styles.btnDisabled,
               ]}
-              onPress={handleLogout}
-              disabled={isSigningOut || isLoading}
+              onPress={logout}
+              disabled={isLoading}
               activeOpacity={0.85}
             >
-              {isSigningOut || isLoading ? (
+              {isLoading ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <>
@@ -208,4 +189,5 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   btnDisabled: { opacity: 0.7 },
+  errorText: { color: "#B91C1C", textAlign: "center" },
 });

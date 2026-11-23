@@ -120,19 +120,6 @@ export async function signUp(payload: SignUpPayload): Promise<SignUpResult> {
   return { user, needsEmailConfirmation };
 }
 
-export async function signOut(): Promise<void> {
-  const supabase = getSupabase();
-  if (supabase) {
-    const { error } = await supabase.auth.signOut({ scope: "local" });
-    if (error) {
-      const msg = error.message?.includes("Network request failed")
-        ? "Cannot connect. Check your internet connection and retry."
-        : error.message;
-      throw new AuthServiceError(msg);
-    }
-  }
-}
-
 export function isAuthConfigured(): boolean {
   return IS_SUPABASE_CONFIGURED;
 }

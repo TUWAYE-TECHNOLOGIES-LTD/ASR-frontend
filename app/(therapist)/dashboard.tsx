@@ -15,7 +15,7 @@ import { useAuth } from "../../hooks/useAuth";
 
 export default function TherapistDashboard() {
   const router = useRouter();
-  const { logout, user } = useAuth();
+  const { user } = useAuth();
   const [data, setData] = useState<TherapistDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -25,11 +25,6 @@ export default function TherapistDashboard() {
       setLoading(false);
     });
   }, []);
-
-  const handleLogout = async () => {
-    await logout();
-    router.replace("/(auth)/login" as any);
-  };
 
   return (
     <SafeAreaView style={styles.container}>
