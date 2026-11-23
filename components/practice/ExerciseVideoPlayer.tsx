@@ -6,6 +6,8 @@ import ExerciseIllustration from "./ExerciseIllustration";
 
 interface ExerciseVideoPlayerProps {
   videoUri?: string;
+  illustrationUri?: string;
+  silentLoop?: boolean;
   localVideoAsset?: any;
   fallbackIcon?: string;
   isPlaying?: boolean;
@@ -16,6 +18,8 @@ interface ExerciseVideoPlayerProps {
 
 export default function ExerciseVideoPlayer({
   videoUri,
+  illustrationUri,
+  silentLoop = false,
   localVideoAsset,
   fallbackIcon = "medical-outline",
   isPlaying = true,
@@ -32,7 +36,10 @@ export default function ExerciseVideoPlayer({
   if (!videoSource || videoError) {
     return (
       <View style={[styles.container, style]}>
-        <ExerciseIllustration fallbackIcon={fallbackIcon} isPlaying={isPlaying} />
+        <ExerciseIllustration url={illustrationUri} fallbackIcon={fallbackIcon} isPlaying={isPlaying} />
+        {silentLoop && (
+          <Text style={styles.unavailable}>Video demo unavailable</Text>
+        )}
       </View>
     );
   }
@@ -46,13 +53,13 @@ export default function ExerciseVideoPlayer({
         resizeMode={ResizeMode.COVER}
         isLooping
         shouldPlay={isPlaying}
-        isMuted={muted}
+        isMuted={silentLoop || muted}
         rate={rate}
         onError={() => setVideoError(true)}
       />
 
       {/* Mute / Unmute Audio Toggle Overlay */}
-      <TouchableOpacity
+      {!silentLoop && <TouchableOpacity
         style={styles.muteBtn}
         onPress={() => setMuted((prev) => !prev)}
         activeOpacity={0.8}
@@ -65,7 +72,7 @@ export default function ExerciseVideoPlayer({
           color="#FFFFFF"
         />
         <Text style={styles.muteBtnText}>{muted ? "Muted" : "Sound On"}</Text>
-      </TouchableOpacity>
+      </TouchableOpacity>}
     </View>
   );
 }
@@ -84,6 +91,14 @@ const styles = StyleSheet.create({
   video: {
     width: "100%",
     height: "100%",
+  },
+  unavailable: {
+    position: "absolute",
+    bottom: 10,
+    color: "#0F172A",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 8,
+    padding: 6,
   },
   muteBtn: {
     position: "absolute",

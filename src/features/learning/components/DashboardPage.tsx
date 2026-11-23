@@ -6,13 +6,14 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 type Icon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** Dashboard styling for guided features without changing their data or controls. */
-export function DashboardPage({title,icon,eyebrow,headline,description,children,badges=[]}:{
+export function DashboardPage({title,icon,eyebrow,headline,description,children,badges=[],headerAction}:{
   title:string;icon:Icon;eyebrow:string;headline:string;description:string;
-  children:React.ReactNode;badges?:string[];
+  children:React.ReactNode;badges?:string[];headerAction?:React.ReactNode;
 }) {
   return <SafeAreaView style={styles.page} edges={['top','left','right']}>
     <View style={styles.header}><View style={styles.icon}><MaterialCommunityIcons name={icon} size={25} color="#0284C7"/></View>
       <View style={styles.flex}><Text style={styles.brand}>TUWAYE AI</Text><Text accessibilityRole="header" style={styles.title}>{title}</Text></View>
+      {headerAction}
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.hero}><View style={styles.heroRow}><Text style={styles.eyebrow}>{eyebrow}</Text><MaterialCommunityIcons name={icon} size={20} color="#7DD3FC"/></View>

@@ -50,6 +50,11 @@ export default function ExerciseTimerModal({
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const checkmarkScale = useRef(new Animated.Value(0)).current;
   const progressAnim = useRef(new Animated.Value(1)).current;
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   const handleComplete = useCallback(() => {
     setIsCompleted(true);
@@ -67,11 +72,13 @@ export default function ExerciseTimerModal({
         friction: 6,
       }),
     ]).start();
+  }, [checkmarkScale]);
 
-    setTimeout(() => {
-      onComplete();
-    }, 1500);
-  }, [onComplete, checkmarkScale]);
+  useEffect(() => {
+    if (!visible || !isCompleted) return;
+    const timeout = setTimeout(() => onCompleteRef.current(), 1500);
+    return () => clearTimeout(timeout);
+  }, [visible, exercise, isCompleted]);
 
   useEffect(() => {
     if (visible && exercise) {
@@ -108,26 +115,19 @@ export default function ExerciseTimerModal({
       return;
     }
 
-    const interval = setInterval(() => {
-      setTimeLeft((prev) => {
-        const newTime = prev - 1;
-        progressAnim.setValue(newTime / 30);
-
-        if (newTime <= 0) {
-          setTimeout(() => handleComplete(), 0);
-          return 0;
-        }
-
-        if (newTime <= 3) {
-          Vibration.vibrate(100);
-        }
-
-        return newTime;
-      });
+    const timeout = setTimeout(() => {
+      const nextTime = timeLeft - 1;
+      setTimeLeft(nextTime);
+      progressAnim.setValue(nextTime / 30);
+      if (nextTime === 0) {
+        handleComplete();
+      } else if (nextTime <= 3) {
+        Vibration.vibrate(100);
+      }
     }, 1000);
 
-    return () => clearInterval(interval);
-  }, [visible, exercise, modalMode, isPaused, isCompleted, handleComplete]);
+    return () => clearTimeout(timeout);
+  }, [visible, exercise, modalMode, isPaused, isCompleted, handleComplete, progressAnim, timeLeft]);
 
   const startPracticeMode = () => {
     setModalMode("practice");
@@ -155,12 +155,20 @@ export default function ExerciseTimerModal({
 
   if (!exercise) return null;
 
+  const illustrationUri = exercise.illustration_url?.trim();
+  // The admin editor also stores uploaded videos in illustration_url.
+  const legacyVideoUri = illustrationUri && /\.(mp4|webm|mov)(?:[?#]|$)/i.test(illustrationUri)
+    ? illustrationUri
+    : undefined;
+  const videoUri = exercise.video_url?.trim() || legacyVideoUri;
+
   return (
     <Modal
       visible={visible}
       animationType="fade"
       transparent={true}
       statusBarTranslucent
+      onRequestClose={handleClosePress}
     >
       <View style={styles.overlay}>
         <Animated.View
@@ -197,22 +205,25 @@ export default function ExerciseTimerModal({
           {/* 1. Continuous Video Demonstration Player */}
           <View style={styles.videoWrap}>
             <ExerciseVideoPlayer
-              videoUri={exercise.video_url || exercise.illustration_url}
+              key={JSON.stringify([exercise.id, videoUri, illustrationUri])}
+              videoUri={videoUri}
+              illustrationUri={legacyVideoUri ? undefined : illustrationUri}
+              silentLoop
               localVideoAsset={exercise.localVideoAsset}
               fallbackIcon={exercise.icon}
-              isPlaying={!isPaused && !isCompleted}
+              isPlaying={visible && !isPaused && !isCompleted}
               rate={playbackRate}
             />
 
             {/* Slow-Motion Speed Control Toggle */}
-            <TouchableOpacity
+            {(videoUri || exercise.localVideoAsset) && <TouchableOpacity
               style={styles.speedToggleBtn}
               onPress={toggleSpeed}
               activeOpacity={0.8}
             >
               <MaterialCommunityIcons name="speedometer" size={14} color="#FFFFFF" />
               <Text style={styles.speedToggleText}>{playbackRate === 0.5 ? "0.5x Slow-Mo" : "1.0x Speed"}</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
           </View>
 
           {/* Title & Instructions */}
@@ -282,7 +293,7 @@ export default function ExerciseTimerModal({
                   ]}
                 >
                   <Ionicons name="checkmark-circle" size={54} color="#10B981" />
-                  <Text style={styles.completionText}>Drill Completed!</Text>
+                  <Text style={styles.completionText}>30-second timer finished</Text>
                 </Animated.View>
               )}
             </>

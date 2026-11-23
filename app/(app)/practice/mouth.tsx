@@ -34,6 +34,7 @@ export interface PhysicalExercise {
   duration?: string;
   icon: string;
   illustration_url?: string;
+  video_url?: string;
   config?: any;
 }
 
@@ -89,6 +90,7 @@ export default function MouthExercisesScreen() {
               : "30 seconds",
             icon: ex.icon || "happy-outline",
             illustration_url: ex.illustration_url,
+            video_url: ex.video_url,
             config: ex.config,
           }));
           setExercises(mapped);
@@ -316,7 +318,7 @@ export default function MouthExercisesScreen() {
       {/* Exercise Timer & Modals */}
       <ExerciseTimerModal
         visible={activeExercise !== null && !showRestPeriod}
-        exercise={activeExercise as any}
+        exercise={activeExercise}
         onComplete={handleExerciseComplete}
         onSkip={handleExerciseSkip}
         onClose={() => {

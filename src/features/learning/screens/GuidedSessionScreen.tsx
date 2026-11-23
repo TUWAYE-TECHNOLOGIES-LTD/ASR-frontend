@@ -11,6 +11,9 @@ import { loadGuidedAssignment } from '../services/care.service';
 import { saveParticipation } from '../services/learning.repository';
 import { Action, Loading, palette, ui } from '../components/LearningUI';
 import { DashboardPage, DashboardPanel as Panel } from '../components/DashboardPage';
+import { GuidedPracticeHelp, TourAnchor } from '../components/PracticeTour';
+import { useLang } from '../../../../contexts/LanguageContext';
+import { LanguageDropdownModal } from '../../../../components/LanguageDropdownModal';
 
 export default function GuidedSessionScreen() {
   const {profile,error,retry}=useLearning();
@@ -27,6 +30,7 @@ export default function GuidedSessionScreen() {
   return <Session key={`${profile.audience}:${assigned?.id??profile.goal}:${assignmentId??'daily'}`} profile={profile} activity={assigned??dailyActivity(profile)} assignmentId={assignmentId}/>;
 }
 function Session({profile,activity,assignmentId}:{profile:LearningProfile;activity:LearningActivity;assignmentId?:string}) {
+  const {t}=useLang();
   const router=useRouter(),owner=useRef(captureAccount()).current,id=useRef(newAttemptId()).current;
   const [decisions,setDecisions]=useState<('tried'|'skipped')[]>([]),[choice,setChoice]=useState('');
   const [support,setSupport]=useState<Participation['support']>(profile.audience==='child'||profile.intake?.status==='complete'&&profile.intake.withSupport?'with-support':'independent');
@@ -72,7 +76,7 @@ function Session({profile,activity,assignmentId}:{profile:LearningProfile;activi
     } catch {if(alive.current)setMessage('This activity could not be saved. Your choices are still here; please retry.');}
     finally {saving.current=false;if(alive.current)setBusy(false);}
   };
-  return <DashboardPage title={child?'Play together':'Guided practice'} icon={child?'puzzle-outline':'book-open-outline'} eyebrow={step?`STEP ${decisions.length+1} OF ${activity.steps.length}`:'ACTIVITY COMPLETE'} headline={step?activity.title:saved?'Your activity is saved':'You explored together'} description={child?'A small adventure, at your own pace.':'Communicate in a way that works for you.'} badges={['English',seconds>=profile.minutes*60?'Time target reached':`${Math.floor(seconds/60)} min explored · ${profile.minutes}-min target`]}>
+  return <DashboardPage title={t(child?'tour_play_title':'tour_guided_title')} icon={child?'puzzle-outline':'book-open-outline'} eyebrow={step?`STEP ${decisions.length+1} OF ${activity.steps.length}`:'ACTIVITY COMPLETE'} headline={step?activity.title:saved?'Your activity is saved':'You explored together'} description={child?'A small adventure, at your own pace.':'Communicate in a way that works for you.'} badges={['English',seconds>=profile.minutes*60?'Time target reached':`${Math.floor(seconds/60)} min explored · ${profile.minutes}-min target`]} headerAction={<LanguageDropdownModal />}>
     {step?<Panel>
       <View style={{height:52,width:52,borderRadius:16,backgroundColor:'#F0F9FF',alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name={step.icon} size={34} color={child?palette.child:palette.accent} accessibilityElementsHidden importantForAccessibility="no"/></View>
       <Text style={ui.heading}>{step.prompt}</Text><Text style={ui.body}>{example}</Text>
@@ -84,8 +88,9 @@ function Session({profile,activity,assignmentId}:{profile:LearningProfile;activi
         {!!audioError&&<Text accessibilityRole="alert" style={ui.error}>{audioError} The words and pictures remain available.</Text>}
       </>}
       <Text style={ui.small}>Point, speak, gesture or listen. You can continue without being recognised by a microphone.</Text>
-      <Action label={child?'We explored this • next':'I explored this • next'} onPress={()=>next('tried')}/>
-      <Action secondary label="Skip this step" onPress={()=>next('skipped')}/>
+      <GuidedPracticeHelp target="next" />
+      <TourAnchor id="next"><Action label={t('tour_next')} onPress={()=>next('tried')}/></TourAnchor>
+      <Action secondary label={t('tour_skip_step')} onPress={()=>next('skipped')}/>
     </Panel>:<>
       <Panel><MaterialCommunityIcons name="star-outline" size={48} color={palette.child}/><Text style={ui.heading}>{decisions.filter(d=>d==='tried').length} steps explored</Text>
         <Text style={ui.body}>Participation counts. This is not a test of speech ability.</Text>
@@ -95,13 +100,15 @@ function Session({profile,activity,assignmentId}:{profile:LearningProfile;activi
           <Action secondary={support!=='with-support'} label="With support" onPress={()=>setSupport('with-support')}/>
           <Text style={ui.heading}>Was this useful today?</Text>
           {([['useful','Useful'],['unsure','Not sure yet'],['not-today','Not for today']] as const).map(([value,label])=><Action key={value} secondary={usefulness!==value} label={label} onPress={()=>setUsefulness(value)}/>)}
-          <Action label={busy?'Saving…':'Save participation on this device'} disabled={busy} onPress={save}/>
+          <GuidedPracticeHelp target="save" />
+          <TourAnchor id="save"><Action label={t(busy?'tour_saving':'tour_save')} disabled={busy} onPress={save}/></TourAnchor>
         </>}
         {saved&&<Text style={ui.body}>Saved on this device. Cloud sync will retry when available. Therapist access requires your sharing permission; an assignment is only marked complete when you choose to do so in Care.</Text>}
       </Panel>
       <Panel><Text style={ui.heading}>Try it away from the screen</Text><Text style={ui.body}>With someone you trust, use a greeting or request in any way that works for you. Your communication board is available too.</Text></Panel>
     </>}
     {!!message&&<Text accessibilityRole="alert" style={ui.error}>{message}</Text>}
+    {saved&&<><GuidedPracticeHelp target="history" /><TourAnchor id="history"><Action secondary label={t('tour_progress')} onPress={()=>router.push('/(app)/progress')}/></TourAnchor></>}
     <Action secondary label="Speak • communicate now" onPress={()=>{stopSpeech();router.push('/(app)/communication');}}/>
     <Action secondary label={saved?'Back to Today':'Rest • leave without saving this activity'} onPress={()=>{stopSpeech();router.replace('/(app)/home');}}/>
   </DashboardPage>;

@@ -2,7 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LanguageDropdownModal } from "../../components/LanguageDropdownModal";
 
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -17,6 +17,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import PaymentModal from "../../components/payment/PaymentModal";
 import { useLang } from "../../contexts/LanguageContext";
+import { TourAnchor, TourHelpSettings, useSettingsSpotlight, useTourReplay } from "../../src/features/learning/components/PracticeTour";
+import { LearningProfileContext } from "../../src/features/learning/components/ExperienceBoundary";
+import { useContext } from "react";
 import { usePayment } from "../../hooks/usePayment";
 import { getProfile, saveProfile, alertSaveResult, UserProfile } from "../../utils/profile";
 import {
@@ -30,6 +33,15 @@ import { openFeedbackForm } from "../../services/feedback_config.service";
 export default function SettingsScreen() {
   const router = useRouter();
   const { t } = useLang();
+  const child = useContext(LearningProfileContext)?.audience === 'child';
+  const replay = useTourReplay();
+  const spotlight = useSettingsSpotlight();
+  const scroll = useRef<ScrollView>(null);
+  const reveal = useCallback(() => {
+    if (spotlight === 'logout') scroll.current?.scrollToEnd({ animated: false });
+    else if (spotlight) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [spotlight]);
+  useEffect(reveal, [reveal]);
   const [largeText, setLargeText] = useState(true);
   const [highContrast, setHighContrast] = useState(false);
   const [voiceOutput, setVoiceOutput] = useState(true);
@@ -145,16 +157,23 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView
+        ref={scroll}
+        onContentSizeChange={reveal}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.profileSection}>
 
           <Text style={styles.userName}>{profile.name || "Your Name"}</Text>
-          <TouchableOpacity accessibilityRole="button" style={{padding:12}} onPress={()=>router.push('/(app)/intake')}>
+          <TourAnchor id="preferences"><TouchableOpacity accessibilityRole="button" style={{padding:12}} onPress={()=>router.push('/(app)/intake')}>
             <Text style={{color:'#0284C7',fontWeight:'700'}}>Learner setup & communication preferences</Text>
-          </TouchableOpacity>
+          </TouchableOpacity></TourAnchor>
         </View>
+
+        <TourHelpSettings onReplay={() => {
+          replay();
+          router.navigate(child ? '/(app)/learning-today' : '/(app)/home');
+        }} />
 
         {/* Premium Section */}
         <SectionHeader title="Premium Access" icon="crown-outline" color="#F59E0B" />
@@ -498,13 +517,13 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <TouchableOpacity
+        <TourAnchor id="logout"><TouchableOpacity
           style={styles.logoutBtn}
           onPress={() => router.push("/(app)/logout")}
         >
           <MaterialCommunityIcons name="logout" size={22} color="#EF4444" />
           <Text style={styles.logoutText}>{t("settings_signout")}</Text>
-        </TouchableOpacity>
+        </TouchableOpacity></TourAnchor>
       </ScrollView>
 
       <PaymentModal

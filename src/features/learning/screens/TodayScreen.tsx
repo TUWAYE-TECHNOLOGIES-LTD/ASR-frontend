@@ -11,8 +11,11 @@ import { loadParticipation } from '../services/learning.repository';
 import { useAdultControls } from '../services/adult-controls';
 import { LearningSyncStatus } from '../components/LearningSyncStatus';
 import { CarePlanSummary } from '../components/CarePlanSummary';
+import { TourAnchor } from '../components/PracticeTour';
+import { useLang } from '../../../../contexts/LanguageContext';
 
 export default function TodayScreen() {
+  const {t}=useLang();
   const {profile,error,retry}=useLearning(),router=useRouter();
   const [count,setCount]=useState<number|null>(null);
   useFocusEffect(useCallback(()=>{let active=true;const owner=captureAccount();void loadParticipation().then(rows=>{owner.assertCurrent();if(active)setCount(participationSummary(rows.filter(r=>r.audience===profile?.audience)).sessions);}).catch(()=>{if(active)setCount(null);});return ()=>{active=false;};},[profile?.audience]));
@@ -21,7 +24,7 @@ export default function TodayScreen() {
   return <DashboardPage title={child?'Play & learn':'Guided learning'} icon={child?'puzzle-outline':'book-open-outline'} eyebrow={child?'PLAY TOGETHER':'YOUR LEARNING PLAN'} headline={child?'Ready for a little adventure?':'Your practice, your pace'} description={child?'Choose, explore and take turns with your grown-up.':'Make room for the conversations that matter to you.'} badges={[`${profile.minutes}-minute preferred target`,'English activities']}>
     <Panel><View style={ui.row}><MaterialCommunityIcons name={child?'map-marker-path':'account-voice'} size={36} color={child?palette.child:palette.accent}/><Text style={ui.heading}>{activity.title}</Text></View>
       <Text style={ui.body}>{activity.description}</Text><Text style={ui.small}>{profile.minutes}-minute daily target • three optional steps • English activity</Text>
-      <Action label={child?'Let’s play together':'Start a guided activity'} onPress={()=>router.push('/(app)/learning-session')}/>
+      <TourAnchor id="today-guided"><Action label={t(child?'tour_play_title':'tour_start')} onPress={()=>router.push('/(app)/learning-session')}/></TourAnchor>
       <Text style={ui.small}>Try, point, listen or skip. There are no scores to unlock the next step.</Text>
     </Panel>
     <Panel><SectionHeading icon="message-text-outline" title="Communication, anytime"/>

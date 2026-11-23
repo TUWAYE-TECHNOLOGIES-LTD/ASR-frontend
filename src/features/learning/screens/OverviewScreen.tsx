@@ -1,7 +1,9 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
+import { useIsFocused } from '@react-navigation/native';
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { LearningProfileContext } from '../components/ExperienceBoundary';
+import { TourAnchor, useGuidedEntrySpotlight } from '../components/PracticeTour';
 import { getDailyProgress, type DailyProgress } from "../../../../services/daily-progress.service";
 import { subscribePracticeHistory } from '../../../../services/practice-attempts.repository';
 import { subscribeLearning } from '../services/learning.repository';
@@ -84,6 +86,15 @@ function AnimatedCard({
 }
 
 export default function HomeScreen() {
+  const focused = useIsFocused();
+  const showGuidedEntry = useGuidedEntrySpotlight();
+  const tourScroll = useRef<ScrollView>(null);
+  const guidedEntryY = useRef(0);
+  useEffect(() => {
+    if (focused && showGuidedEntry) {
+      tourScroll.current?.scrollTo({ y: Math.max(0, guidedEntryY.current - 24), animated: false });
+    }
+  }, [focused, showGuidedEntry]);
   const router = useRouter();
   const learner=useContext(LearningProfileContext);
   const communicationMode=learner?.intake?.status==='complete'?learner.intake.communication:'speech';
@@ -185,7 +196,7 @@ export default function HomeScreen() {
       {/* Top Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity
+          <TourAnchor id="settings" enabled={focused}><TouchableOpacity
             style={styles.avatarPill}
             hitSlop={4}
             onPress={() => router.push("/(app)/settings")}
@@ -194,7 +205,7 @@ export default function HomeScreen() {
             accessibilityHint="View your personal details, preferences and sign-out option"
           >
             <MaterialCommunityIcons name="account-heart-outline" size={22} color="#00A8E8" />
-          </TouchableOpacity>
+          </TouchableOpacity></TourAnchor>
           <View style={styles.headerTextWrap}>
             <Text style={styles.greetingText}>{getGreeting()},</Text>
             <Text style={styles.userNameText}>{displayName} 👋</Text>
@@ -203,10 +214,10 @@ export default function HomeScreen() {
 
         <View style={styles.headerRight}>
           {/* Language Selector Dropdown Button */}
-          <LanguageDropdownModal />
+          <TourAnchor id="language" enabled={focused}><LanguageDropdownModal /></TourAnchor>
 
           {/* Notifications button */}
-          <Pressable
+          <TourAnchor id="notifications" enabled={focused}><Pressable
             style={({ pressed }) => [
               styles.notificationButton,
               { opacity: pressed ? 0.7 : 1 },
@@ -217,11 +228,12 @@ export default function HomeScreen() {
           >
             <Ionicons name="notifications-outline" size={20} color="#475569" />
             {hasUnreadNotifs && <View style={styles.notifBadgeDot} />}
-          </Pressable>
+          </Pressable></TourAnchor>
         </View>
       </View>
 
       <ScrollView
+        ref={tourScroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
@@ -315,7 +327,10 @@ export default function HomeScreen() {
         <Text style={styles.sectionHeader}>{t("home_section_core")}</Text>
 
         {/* Add guided learning inside the established dashboard, without replacing it. */}
-        <AnimatedCard style={[styles.card, styles.blueCard]} onPress={() => router.push("/(app)/learning-today")}>
+        <TourAnchor id="guided" enabled={focused} onLayout={({ nativeEvent: { layout } }) => {
+          guidedEntryY.current = layout.y;
+          if (focused && showGuidedEntry) tourScroll.current?.scrollTo({ y: Math.max(0, layout.y - 24), animated: false });
+        }}><AnimatedCard style={[styles.card, styles.blueCard]} onPress={() => router.push("/(app)/learning-today")}>
           <View style={styles.cardInner}>
             <MaterialCommunityIcons name="book-open-outline" size={30} color="#FFFFFF" />
             <View style={styles.cardContent}>
@@ -325,6 +340,8 @@ export default function HomeScreen() {
             <Ionicons name="chevron-forward" size={24} color="#FFFFFF" />
           </View>
         </AnimatedCard>
+
+        </TourAnchor>
 
         {/* Let's Talk & Symbol Board Card */}
         <AnimatedCard
