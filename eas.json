@@ -1,22 +1,62 @@
 {
   "cli": {
+    "appVersionSource": "local",
     "version": ">= 3.0.0",
     "promptToConfigurePushNotifications": false
   },
   "build": {
+    "development": {
+      "environment": "development",
+      "channel": "development",
+      "env": { "EXPO_PUBLIC_APP_ENV": "development" },
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "channel": "staging",
+      "env": { "EXPO_PUBLIC_APP_ENV": "staging" },
       "android": {
         "buildType": "apk"
       }
     },
     "preview2": {
+      "extends": "preview",
       "android": {
         "buildType": "app-bundle"
       }
     },
     "production": {
+      "environment": "production",
+      "channel": "production",
+      "env": { "EXPO_PUBLIC_APP_ENV": "production" },
       "android": {
         "buildType": "app-bundle"
+      }
+    },
+    "production-apk": {
+      "distribution": "internal",
+      "channel": "production",
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://prexabuidivzdrumcjho.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InByZXhhYnVpZGl2emRydW1jamhvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxNDQ0MzcsImV4cCI6MjA5NDcyMDQzN30.iFAzjT-QoB2jGnkICqM69rSBZGXjDLwYHuuqny093rE",
+        "EXPO_PUBLIC_SUPABASE_PROJECT_REF": "prexabuidivzdrumcjho",
+        "EXPO_PUBLIC_MODAL_HOST_PREFIX": "noelaita03--acam-kagimu-whisper-endpoint",
+        "EXPO_PUBLIC_ASR_URL": "https://noelaita03--acam-kagimu-whisper-endpoint-transcriber-tra-9ddcd2.us-east.modal.run",
+        "EXPO_PUBLIC_TTS_URL": "https://noelaita03--acam-kagimu-whisper-endpoint-tts-synthesize.us-east.modal.run",
+        "EXPO_PUBLIC_TTS_POST_URL": "https://noelaita03--acam-kagimu-whisper-endpoint-tts-synthesize-post.us-east.modal.run",
+        "EXPO_PUBLIC_SCORE_URL": "https://noelaita03--acam-kagimu-whisper-endpoint-scorer-score-base64.us-east.modal.run",
+        "EXPO_PUBLIC_REALTIME_ASR_URL": "wss://noelaita03--acam-kagimu-whisper-endpoint-realtime-asgi-app.us-east.modal.run/ws/transcribe",
+        "EXPO_PUBLIC_TRANSLATE_URL": "https://noelaita03--acam-kagimu-whisper-endpoint-translator-translate.us-east.modal.run",
+        "EXPO_PUBLIC_DEV_AUTH_BYPASS": "false"
+      },
+      "android": {
+        "buildType": "apk"
       }
     }
   },

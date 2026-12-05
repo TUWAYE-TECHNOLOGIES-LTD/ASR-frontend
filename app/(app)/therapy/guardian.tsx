@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
   Vibration,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../../../constants/colors";
@@ -21,23 +22,38 @@ export default function GuardianScreen() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sosMessage, setSosMessage] = useState("Emergency: I need assistance. Please call me or come to my location as soon as possible.");
 
   // Load profile when screen comes into focus
   useFocusEffect(
     useCallback(() => {
-      const loadProfile = async () => {
+      const loadData = async () => {
         setIsLoading(true);
         try {
           const userProfile = await getProfile();
           setProfile(userProfile);
+          
+          // Fetch dynamic SOS message
+          const { supabase } = require("../../../lib/supabase");
+          if (supabase) {
+            const { data, error } = await supabase
+              .from('app_settings')
+              .select('value')
+              .eq('key', 'app_content')
+              .single();
+              
+            if (!error && data?.value?.sosMessage) {
+              setSosMessage(data.value.sosMessage);
+            }
+          }
         } catch (error) {
-          console.error("Error loading profile:", error);
+          console.error("Error loading data:", error);
         } finally {
           setIsLoading(false);
         }
       };
 
-      loadProfile();
+      loadData();
     }, []),
   );
 
@@ -49,7 +65,7 @@ export default function GuardianScreen() {
         [
           {
             text: "Go to Profile",
-            onPress: () => router.push("/(app)/profile" as any),
+            onPress: () => router.push("/(app)/settings" as any),
           },
           { text: "Cancel", style: "cancel" },
         ],
@@ -77,12 +93,35 @@ export default function GuardianScreen() {
     }
   }, [profile, router]);
 
+  const handleText = useCallback(async () => {
+    if (!profile?.guardianPhone) return;
+
+    Vibration.vibrate(100);
+    const phoneNumber = profile.guardianPhone.replace(/[^\d+]/g, "");
+    
+    // Platform-specific SMS URL formatting
+    const separator = Platform.OS === 'ios' ? '&' : '?';
+    const smsUrl = `sms:${phoneNumber}${separator}body=${encodeURIComponent(sosMessage)}`;
+
+    try {
+      const canOpen = await Linking.canOpenURL(smsUrl);
+      if (canOpen) {
+        await Linking.openURL(smsUrl);
+      } else {
+        Alert.alert("Error", "Cannot open messaging app on this device");
+      }
+    } catch (error) {
+      Alert.alert("Error", "Failed to open messaging app");
+      console.error("Error opening SMS:", error);
+    }
+  }, [profile, sosMessage]);
+
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => router.push("/(app)/therapy" as any)}
           style={styles.backButton}
         >
           <MaterialCommunityIcons
@@ -151,19 +190,34 @@ export default function GuardianScreen() {
               </View>
             </View>
 
-            {/* Call Button */}
-            <TouchableOpacity
-              style={styles.callButton}
-              onPress={handleCall}
-              activeOpacity={0.85}
-            >
-              <MaterialCommunityIcons
-                name="phone-in-talk"
-                size={36}
-                color={colors.white}
-              />
-              <Text style={styles.callButtonText}>CALL GUARDIAN</Text>
-            </TouchableOpacity>
+            {/* Emergency Action Buttons */}
+            <View style={styles.actionButtonsContainer}>
+              <TouchableOpacity
+                style={styles.callButton}
+                onPress={handleCall}
+                activeOpacity={0.85}
+              >
+                <MaterialCommunityIcons
+                  name="phone-in-talk"
+                  size={36}
+                  color={colors.white}
+                />
+                <Text style={styles.callButtonText}>CALL GUARDIAN</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.textButton}
+                onPress={handleText}
+                activeOpacity={0.85}
+              >
+                <MaterialCommunityIcons
+                  name="message-alert"
+                  size={36}
+                  color={colors.white}
+                />
+                <Text style={styles.callButtonText}>TEXT GUARDIAN</Text>
+              </TouchableOpacity>
+            </View>
 
             {/* Last Updated */}
             <View style={styles.infoBox}>
@@ -181,7 +235,7 @@ export default function GuardianScreen() {
             {/* Edit Profile Link */}
             <TouchableOpacity
               style={styles.editLink}
-              onPress={() => router.push("/(app)/profile" as any)}
+              onPress={() => router.push("/(app)/settings" as any)}
             >
               <MaterialCommunityIcons
                 name="pencil"
@@ -204,13 +258,13 @@ export default function GuardianScreen() {
               </View>
               <Text style={styles.emptyTitle}>No Emergency Contact</Text>
               <Text style={styles.emptyDescription}>
-                Please add your guardian's contact information in your profile
+                Please add your guardian&apos;s contact information in your profile
                 to set up emergency calling.
               </Text>
 
               <TouchableOpacity
                 style={styles.setupButton}
-                onPress={() => router.push("/(app)/profile" as any)}
+                onPress={() => router.push("/(app)/settings" as any)}
               >
                 <MaterialCommunityIcons
                   name="account-edit"
@@ -256,6 +310,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
     gap: spacing.lg,
+    width: '100%',
+    maxWidth: 900,
+    alignSelf: 'center',
   },
   centerContent: {
     flex: 1,
@@ -327,16 +384,34 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
     color: colors.text,
   },
+  actionButtonsContainer: {
+    gap: spacing.md,
+  },
   callButton: {
     backgroundColor: "#DC2626",
     borderRadius: 12,
-    paddingVertical: spacing.xl,
+    paddingVertical: 18,
     paddingHorizontal: spacing.lg,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.md,
     shadowColor: "#DC2626",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  textButton: {
+    backgroundColor: "#2563EB",
+    borderRadius: 12,
+    paddingVertical: 18,
+    paddingHorizontal: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    shadowColor: "#2563EB",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,

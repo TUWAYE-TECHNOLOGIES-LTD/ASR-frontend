@@ -1,6 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import * as Speech from "expo-speech";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -9,598 +10,410 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import ScreenWrapper from "../../../components/layout/ScreenWrapper";
+import { SafeAreaView } from "react-native-safe-area-context";
+
 import RecordButton from "../../../components/audio/RecordButton";
-import { LanguageToggle } from "../../../components/LanguageToggle";
+import { LanguageDropdownModal } from "../../../components/LanguageDropdownModal";
+import { CueHierarchyHeader, CueLevel } from "../../../components/practice/CueHierarchyHeader";
 import { colors } from "../../../constants/colors";
-import { spacing } from "../../../constants/spacing";
-import { typography } from "../../../constants/typography";
 import { useLang } from "../../../contexts/LanguageContext";
 import { usePractice } from "../../../hooks/usePractice";
-import { synthesizeSpeech } from "../../../services/tts.service";
 import { cleanTranscription } from "../../../utils/text-cleanup";
-
-function ScoreBar({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: number;
-  color: string;
-}) {
-  return (
-    <View style={{ width: "100%", marginBottom: 10 }}>
-      <Text style={{ fontSize: 12, color: "#64748B", marginBottom: 4 }}>
-        {label}
-      </Text>
-      <View
-        style={{
-          height: 8,
-          backgroundColor: "#E2E8F0",
-          borderRadius: 4,
-          overflow: "hidden",
-        }}
-      >
-        <View
-          style={{
-            height: "100%",
-            width: `${value}%` as any,
-            backgroundColor: color,
-            borderRadius: 4,
-          }}
-        />
-      </View>
-      <Text
-        style={{
-          fontSize: 12,
-          fontWeight: "700",
-          color: "#1E293B",
-          marginTop: 2,
-        }}
-      >
-        {value}%
-      </Text>
-    </View>
-  );
-}
-
-type PracticeMode = "list" | "individual" | "guided";
-type SentenceDifficulty = "easy" | "medium" | "hard";
-
-interface Sentence {
-  id: number;
-  text: string;
-  difficulty: SentenceDifficulty;
-  category: string;
-  wordCount: number;
-  targetPatterns: string[];
-  tips: string;
-}
-
-// Sentence library with progression from easy to hard
-const SENTENCE_LIBRARY: Sentence[] = [
-  // EASY - Simple, 3-5 words
-  {
-    id: 1,
-    text: "Hello, how are you?",
-    difficulty: "easy",
-    category: "Greetings",
-    wordCount: 4,
-    targetPatterns: ["hello how are you", "hello how are you", "how are you"],
-    tips: "Start with Hello, then pause slightly before asking the question",
-  },
-  {
-    id: 2,
-    text: "My name is Robert.",
-    difficulty: "easy",
-    category: "Introduction",
-    wordCount: 4,
-    targetPatterns: ["my name is robert", "name is robert", "robert"],
-    tips: "Speak clearly, stress your name at the end",
-  },
-  {
-    id: 3,
-    text: "I would like water.",
-    difficulty: "easy",
-    category: "Requests",
-    wordCount: 4,
-    targetPatterns: ["i would like water", "like water", "water"],
-    tips: "Clear pronunciation of each word",
-  },
-  {
-    id: 4,
-    text: "What time is it?",
-    difficulty: "easy",
-    category: "Questions",
-    wordCount: 4,
-    targetPatterns: ["what time is it", "time is it", "what time"],
-    tips: "Use rising intonation at the end for a question",
-  },
-
-  // MEDIUM - Longer, 5-8 words
-  {
-    id: 5,
-    text: "Can you help me please?",
-    difficulty: "medium",
-    category: "Requests",
-    wordCount: 5,
-    targetPatterns: [
-      "can you help me please",
-      "help me please",
-      "can you help",
-    ],
-    tips: "Polite tone, emphasize please at the end",
-  },
-  {
-    id: 6,
-    text: "I am very happy today.",
-    difficulty: "medium",
-    category: "Emotions",
-    wordCount: 5,
-    targetPatterns: ["i am very happy today", "very happy", "happy today"],
-    tips: "Express emotion through your voice, not just words",
-  },
-  {
-    id: 7,
-    text: "The weather is beautiful this morning.",
-    difficulty: "medium",
-    category: "Observations",
-    wordCount: 6,
-    targetPatterns: [
-      "weather is beautiful this morning",
-      "beautiful morning",
-      "weather",
-    ],
-    tips: "Use natural pacing, don't rush through adjectives",
-  },
-  {
-    id: 8,
-    text: "I enjoy reading books in the evening.",
-    difficulty: "medium",
-    category: "Hobbies",
-    wordCount: 7,
-    targetPatterns: [
-      "enjoy reading books evening",
-      "reading books",
-      "enjoy reading",
-    ],
-    tips: "Maintain steady rhythm throughout the sentence",
-  },
-
-  // HARD - Complex, 8+ words
-  {
-    id: 9,
-    text: "I appreciate your help with this important project.",
-    difficulty: "hard",
-    category: "Professional",
-    wordCount: 8,
-    targetPatterns: [
-      "appreciate your help important project",
-      "important project",
-      "appreciate",
-    ],
-    tips: "Stress key words: appreciate, important, project",
-  },
-  {
-    id: 10,
-    text: "Would you like to join us for dinner this evening?",
-    difficulty: "hard",
-    category: "Social",
-    wordCount: 10,
-    targetPatterns: [
-      "would you like join us dinner evening",
-      "join us dinner",
-      "this evening",
-    ],
-    tips: "Natural conversational pace, emphasize the invitation",
-  },
-];
+import { speakText, stopSpeech } from "../../../utils/tts";
+import { getAccuracyScore } from "../../../services/scoring.service";
+import { ClinicalScorePanel } from "../../../components/practice/ClinicalScorePanel";
 
 export default function SentencePracticeScreen() {
   const router = useRouter();
-  const { t } = useLang();
-  const [rating, setRating] = useState(0);
-  const [playingExample, setPlayingExample] = useState(false);
+  const { t, lang } = useLang();
   const {
     current,
     currentIndex,
     items,
     isLoadingContent,
     isRecording,
-    isPlayingRef,
+    recordingNotice,
     isScoring,
     score,
     scoreError,
-    playReference,
     toggleRecording,
     next,
     prev,
   } = usePractice("sentences");
 
-  const handleHearSentence = async () => {
-    try {
-      setPlayingExample(true);
-      await synthesizeSpeech(current?.text || "hello");
-      setPlayingExample(false);
-    } catch (error) {
-      console.error("Error playing sentence:", error);
-      setPlayingExample(false);
+  // Cue Hierarchy State (Level 1: Full Support -> Level 4: Independent Memory Recall)
+  const [cueLevel, setCueLevel] = useState<CueLevel>(1);
+  const [consecutiveSuccessCount, setConsecutiveSuccessCount] = useState(0);
+  const [isPlayingExample, setIsPlayingExample] = useState(false);
+  const [exampleError, setExampleError] = useState<string | null>(null);
+  useEffect(() => { stopSpeech(); setIsPlayingExample(false); setExampleError(null); },[lang,current?.id,current?.text]);
+  const [revealedMemory, setRevealedMemory] = useState(false);
+
+  // Reset memory reveal on sentence change
+  useEffect(() => {
+    setRevealedMemory(false);
+  }, [currentIndex, cueLevel]);
+
+  // Update cue level dynamically based on AI scoring feedback
+  useEffect(() => {
+    if (score) {
+      const overallScore = Number(score.overall || 0);
+      if (overallScore >= 75) {
+        const nextCount = consecutiveSuccessCount + 1;
+        if (nextCount >= 3) {
+          setConsecutiveSuccessCount(0);
+          if (cueLevel < 4) setCueLevel((cueLevel + 1) as CueLevel);
+        } else {
+          setConsecutiveSuccessCount(nextCount);
+        }
+      } else if (overallScore < 50) {
+        setConsecutiveSuccessCount(0);
+      }
     }
+  }, [score]);
+
+  const playAudio = (text: string) => {
+    if (isPlayingExample) {
+      stopSpeech();
+      setIsPlayingExample(false);
+      return;
+    }
+    setIsPlayingExample(true);
+    setExampleError(null);
+    speakText(text, lang, {
+      scope: 'exercise',
+      onStart: () => setIsPlayingExample(true),
+      onDone: () => setIsPlayingExample(false),
+      onError: error => { setIsPlayingExample(false); setExampleError(error.message); },
+    });
   };
 
   return (
-    <ScreenWrapper style={styles.screen}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      {/* Header aligned on single line */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => router.push("/(app)/exercise" as any)}
-          style={styles.headerIconButton}
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          hitSlop={10}
         >
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
+          <Ionicons name="chevron-back" size={24} color="#64748B" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("sentence_header")}</Text>
-        <LanguageToggle />
+
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle}>Sentence Fluency</Text>
+          <Text style={styles.headerSub}>Phrasing & Conversational Rhythm</Text>
+        </View>
+
+        <LanguageDropdownModal />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>
-            {t("sentence_instruction_title")}
-          </Text>
-          <Text style={styles.instructionText}>
-            {t("sentence_instruction_text")}
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Cue Hierarchy Guidance Bar */}
+        <CueHierarchyHeader
+          cueLevel={cueLevel}
+          consecutiveSuccessCount={consecutiveSuccessCount}
+          onSelectLevel={setCueLevel}
+        />
+
+        {/* Clinical Guidance Hero Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroBadge}>
+            <MaterialCommunityIcons name="chat-processing-outline" size={16} color="#00A8E8" />
+            <Text style={styles.heroBadgeText}>CONVERSATIONAL PHRASING DRILLS</Text>
+          </View>
+          <Text style={styles.heroTitle}>Continuous Speech & Pacing</Text>
+          <Text style={styles.heroDesc}>
+            Practice connected sentences using diaphragmatic breath support to prevent speech blocks and improve voice naturalness.
           </Text>
         </View>
 
         {isLoadingContent ? (
-          <ActivityIndicator
-            color={colors.primary}
-            size="large"
-            style={{ marginTop: 40 }}
-          />
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator color="#00A8E8" size="large" />
+          </View>
         ) : current ? (
           <>
+            {/* Sentence Prompt Card */}
             <View style={styles.promptCard}>
-              <Text style={styles.promptText}>{current.text}</Text>
+              <View style={styles.levelBadgeRow}>
+                <View
+                  style={[
+                    styles.levelPillBadge,
+                    cueLevel === 1 && { backgroundColor: "#ECFDF5" },
+                    cueLevel === 2 && { backgroundColor: "#F0F9FF" },
+                    cueLevel === 3 && { backgroundColor: "#FEF3C7" },
+                    cueLevel === 4 && { backgroundColor: "#F3E8FF" },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.levelPillText,
+                      cueLevel === 1 && { color: "#059669" },
+                      cueLevel === 2 && { color: "#00A8E8" },
+                      cueLevel === 3 && { color: "#D97706" },
+                      cueLevel === 4 && { color: "#7C3AED" },
+                    ]}
+                  >
+                    {cueLevel === 1 && "LEVEL 1: FULL SUPPORT"}
+                    {cueLevel === 2 && "LEVEL 2: FIRST WORD HINT"}
+                    {cueLevel === 3 && "LEVEL 3: MINIMAL SUPPORT (NO AUDIO)"}
+                    {cueLevel === 4 && "LEVEL 4: INDEPENDENT SENTENCE RECALL"}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Sentence Display Text */}
+              <Text style={styles.promptText}>
+                {cueLevel === 1 && (current?.text || current?.display)}
+                {cueLevel === 2 && (((current?.text || current?.display || "").split(" ")[0]) || "") + " ..."}
+                {cueLevel === 3 && (current?.text || current?.display)}
+                {cueLevel === 4 &&
+                  (revealedMemory
+                    ? current?.text || current?.display
+                    : "[ Speak Full Sentence From Memory ]")}
+              </Text>
+
               {current.translation && (
-                <Text style={styles.translationText}>
-                  {current.translation}
-                </Text>
+                <Text style={styles.translationText}>Translation: &quot;{current.translation}&quot;</Text>
               )}
-              <TouchableOpacity
-                onPress={playReference}
-                style={styles.playButton}
-                disabled={isPlayingRef}
-              >
-                {isPlayingRef ? (
-                  <ActivityIndicator color={colors.primary} size="small" />
-                ) : (
+
+              {/* Level 4 Memory Peek Option */}
+              {cueLevel === 4 && (
+                <TouchableOpacity
+                  style={styles.revealBtn}
+                  onPress={() => setRevealedMemory((prev) => !prev)}
+                  activeOpacity={0.8}
+                >
                   <Ionicons
-                    name="volume-high"
-                    size={22}
-                    color={colors.primary}
+                    name={revealedMemory ? "eye-off-outline" : "eye-outline"}
+                    size={16}
+                    color="#7C3AED"
                   />
-                )}
-              </TouchableOpacity>
+                  <Text style={styles.revealBtnText}>
+                    {revealedMemory ? "Hide Sentence" : "Peek Target Sentence"}
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {/* Audio Playback Model (Available on Level 1 & Level 2) */}
+              {cueLevel <= 2 && (
+                <TouchableOpacity
+                  onPress={() => playAudio(current?.display ?? current?.text)}
+                  style={styles.audioBtn}
+                  disabled={isPlayingExample}
+                  activeOpacity={0.8}
+                >
+                  {isPlayingExample ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <>
+                      <Ionicons name="volume-high" size={18} color="#FFFFFF" />
+                      <Text style={styles.audioBtnText}>Hear Sentence Flow</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
             </View>
 
-            {/* Hear Sentence Button */}
-            <TouchableOpacity
-              onPress={handleHearSentence}
-              style={styles.hearSoundBtn}
-              disabled={playingExample}
-            >
-              {playingExample ? (
-                <ActivityIndicator color={colors.primary} size="small" />
-              ) : (
-                <>
-                  <Ionicons
-                    name="volume-high"
-                    size={18}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.hearSoundText}>
-                    {t("practice_hear_sentence") || "Hear Sentence"}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-
+            {/* Navigation Bar */}
             <View style={styles.navRow}>
-              <TouchableOpacity onPress={prev} style={styles.navBtn}>
-                <Ionicons
-                  name="chevron-back"
-                  size={20}
-                  color={colors.primary}
-                />
+              <TouchableOpacity onPress={prev} style={styles.navBtn} activeOpacity={0.8}>
+                <Ionicons name="chevron-back" size={20} color="#00A8E8" />
+                <Text style={styles.navBtnText}>Prev</Text>
               </TouchableOpacity>
               <Text style={styles.navLabel}>
-                {currentIndex + 1} / {items.length}
+                Sentence {currentIndex + 1} of {items.length}
               </Text>
-              <TouchableOpacity onPress={next} style={styles.navBtn}>
-                <Ionicons
-                  name="chevron-forward"
-                  size={20}
-                  color={colors.primary}
-                />
+              <TouchableOpacity onPress={next} style={styles.navBtn} activeOpacity={0.8}>
+                <Text style={styles.navBtnText}>Next</Text>
+                <Ionicons name="chevron-forward" size={20} color="#00A8E8" />
               </TouchableOpacity>
             </View>
 
+            {/* Microphone & Recording Section */}
             <View style={styles.micSection}>
+              {!!exampleError && <Text accessibilityRole="alert">{exampleError}</Text>}
+              <Text>{recordingNotice || 'Record up to 29 seconds.'}</Text>
               <RecordButton
                 isRecording={isRecording}
                 onPress={toggleRecording}
-                style={styles.recordButton}
               />
               <Text style={styles.recordHint}>
                 {isRecording
-                  ? t("practice_recording")
-                  : t("practice_tap_record")}
+                  ? "Listening... Speak the sentence clearly"
+                  : isScoring
+                  ? "Analyzing sentence fluency & pronunciation..."
+                  : "Tap microphone to record sentence"}
               </Text>
             </View>
 
-            {isScoring && (
-              <View style={styles.scoringRow}>
-                <ActivityIndicator color={colors.primary} size="small" />
-                <Text style={styles.scoringText}>Analysing...</Text>
+            {/* AI Score Feedback */}
+            {scoreError && (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle" size={20} color="#EF4444" />
+                <Text style={styles.errorText}>{scoreError}</Text>
               </View>
             )}
 
             {score && !isScoring && (
-              <View style={styles.performanceCard}>
-                <Text style={styles.performanceTitle}>
-                  {t("practice_your_performance")}
-                </Text>
-                <Text
-                  style={[
-                    styles.performanceOverall,
-                    {
-                      color: score.pronunciation >= 70 ? "#10B981" : "#EF4444",
-                    },
-                  ]}
-                >
-                  {score.overall}
-                </Text>
-                <ScoreBar
-                  label={t("practice_pronunciation")}
-                  value={score.pronunciation}
-                  color="#3B82F6"
-                />
-                <ScoreBar
-                  label={t("practice_fluency")}
-                  value={score.fluency}
-                  color="#8B5CF6"
-                />
-                {score.weak_sounds?.length > 0 && (
-                  <View style={styles.weakBox}>
-                    <Text style={styles.weakTitle}>Weak sounds detected:</Text>
-                    {score.weak_sounds.map((s, i) => (
-                      <Text key={i} style={styles.weakItem}>
-                        • {s}
-                      </Text>
-                    ))}
-                  </View>
-                )}
-                <Text style={styles.transcribedText}>
-                  You said: "{cleanTranscription(score.transcription)}"
-                </Text>
-
-                {/* Star Rating */}
-                <View style={styles.ratingContainer}>
-                  <Text style={styles.ratingLabel}>
-                    {t("practice_rate_attempt") || "Rate this attempt:"}
-                  </Text>
-                  <View style={styles.starsRow}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <TouchableOpacity
-                        key={star}
-                        onPress={() => setRating(star)}
-                        style={styles.starButton}
-                      >
-                        <Ionicons
-                          name={rating >= star ? "star" : "star-outline"}
-                          size={28}
-                          color={rating >= star ? "#FFD700" : colors.border}
-                        />
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              </View>
+              <ClinicalScorePanel
+                score={score}
+                cueLevel={cueLevel}
+                type="sentences"
+                targetText={current?.text}
+              />
             )}
-
-            {scoreError && <Text style={styles.errorText}>{scoreError}</Text>}
           </>
-        ) : null}
+        ) : (
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>No sentences available.</Text>
+          </View>
+        )}
       </ScrollView>
-    </ScreenWrapper>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: "#EAF6FF" },
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  loadingContainer: { paddingVertical: 40, alignItems: "center" },
+
+  /* Header */
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
   },
-  headerIconButton: {
-    width: 40,
-    height: 40,
+  backBtn: { padding: 4 },
+  headerTitleWrap: { alignItems: "center" },
+  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
+  headerSub: { fontSize: 11, fontWeight: "600", color: "#64748B" },
+
+  content: { padding: 20, paddingBottom: 40, gap: 16, width: '100%', maxWidth: 800, alignSelf: 'center' },
+
+  /* Hero Banner */
+  heroCard: {
+    backgroundColor: "#0F172A",
     borderRadius: 20,
+    padding: 20,
+    gap: 8,
+  },
+  heroBadge: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.white,
+    gap: 6,
+    backgroundColor: "rgba(0, 168, 232, 0.15)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    alignSelf: "flex-start",
   },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-  },
-  headerRightSpacer: { width: 40, height: 40 },
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  instructionCard: {
-    backgroundColor: "#FDF2F8",
-    borderRadius: 16,
-    padding: spacing.md,
-    borderLeftWidth: 4,
-    borderLeftColor: "#EC4899",
-  },
-  instructionTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  instructionText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    lineHeight: 20,
-  },
+  heroBadgeText: { color: "#00A8E8", fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  heroTitle: { color: "#FFFFFF", fontSize: 19, fontWeight: "800" },
+  heroDesc: { color: "#94A3B8", fontSize: 13, lineHeight: 19 },
+
+  /* Prompt Card */
   promptCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.lg,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 24,
     alignItems: "center",
-    elevation: 2,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  promptText: {
-    fontSize: 20,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    textAlign: "center",
-    lineHeight: 30,
-    marginBottom: 8,
+  levelBadgeRow: { marginBottom: 2 },
+  levelPillBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
-  translationText: {
-    fontSize: 13,
-    color: "#64748B",
-    marginBottom: 12,
-    fontStyle: "italic",
-    textAlign: "center",
-  },
-  playButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  levelPillText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+
+  promptText: { fontSize: 24, fontWeight: "800", color: "#0F172A", lineHeight: 34, textAlign: "center" },
+  translationText: { fontSize: 13, color: "#64748B", fontWeight: "600", textAlign: "center" },
+
+  revealBtn: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#EAF2FF",
+    gap: 6,
+    backgroundColor: "#F3E8FF",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
   },
+  revealBtnText: { fontSize: 12, fontWeight: "700", color: "#7C3AED" },
+
+  audioBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#00A8E8",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    marginTop: 4,
+  },
+  audioBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
+
+  /* Navigation Bar */
   navRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 20,
-  },
-  navBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "white",
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 2,
-  },
-  navLabel: { fontSize: 14, fontWeight: "600", color: "#64748B" },
-  micSection: { alignItems: "center", paddingVertical: spacing.md },
-  recordButton: { width: 110, height: 110, borderRadius: 55 },
-  recordHint: {
-    marginTop: spacing.sm,
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-  },
-  scoringRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  scoringText: { fontSize: 14, color: "#64748B" },
-  performanceCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.lg,
-    elevation: 2,
-  },
-  performanceTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.textSecondary,
-    marginBottom: 4,
-    textAlign: "center",
-  },
-  performanceOverall: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  weakBox: {
-    backgroundColor: "#FEF2F2",
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 12,
-  },
-  weakTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#EF4444",
-    marginBottom: 4,
-  },
-  weakItem: { fontSize: 13, color: "#EF4444" },
-  transcribedText: {
-    fontSize: 12,
-    color: "#94A3B8",
-    marginTop: 10,
-    fontStyle: "italic",
-    textAlign: "center",
-  },
-  hearSoundBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#E0F2FE",
-    borderRadius: 12,
+    justifyContent: "space-between",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 16,
     paddingVertical: 12,
-    gap: 8,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: "#E2E8F0",
   },
-  hearSoundText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.primary,
-  },
-  ratingContainer: {
-    marginTop: 16,
-    alignItems: "center",
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
-  },
-  ratingLabel: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-    marginBottom: 8,
-  },
-  starsRow: {
+  navBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8 },
+  navBtnText: { fontSize: 13, fontWeight: "700", color: "#00A8E8" },
+  navLabel: { fontSize: 13, fontWeight: "700", color: "#64748B" },
+
+  /* Microphone & Recording */
+  micSection: { alignItems: "center", gap: 12, paddingVertical: 10 },
+  recordHint: { fontSize: 13, fontWeight: "700", color: "#64748B" },
+
+  /* Score Feedback */
+  errorBox: {
     flexDirection: "row",
+    alignItems: "center",
     gap: 8,
+    backgroundColor: "#FEF2F2",
+    padding: 14,
+    borderRadius: 14,
   },
-  starButton: {
-    padding: 4,
+  errorText: { color: "#DC2626", fontSize: 13, fontWeight: "600" },
+
+  scoreCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 18,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  errorText: { fontSize: 13, color: "#EF4444", textAlign: "center" },
+  scoreHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  scoreTitle: { fontSize: 15, fontWeight: "800", color: "#0F172A" },
+  scoreBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  scoreBadgeText: { fontSize: 12, fontWeight: "800" },
+  transcriptionRow: { flexDirection: "row", gap: 6, alignItems: "center" },
+  transcriptionLabel: { fontSize: 13, color: "#64748B" },
+  transcriptionVal: { fontSize: 14, fontWeight: "700", color: "#0F172A", flex: 1 },
+
+  emptyWrap: { padding: 40, alignItems: "center" },
+  emptyText: { color: "#64748B", fontSize: 14 },
 });

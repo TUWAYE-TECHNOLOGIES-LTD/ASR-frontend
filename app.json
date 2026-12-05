@@ -3,7 +3,7 @@
     "name": "Tuwaye AI",
     "slug": "asr-frontend",
     "owner": "asiima",
-    "version": "1.0.0",
+    "version": "2.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/tuwayelogo.png",
     "scheme": "asrfrontend",
@@ -16,6 +16,7 @@
       }
     },
     "android": {
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/tuwayelogo.png",
@@ -34,7 +35,7 @@
       "networkSecurityConfig": "network_security_config"
     },
     "web": {
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -42,16 +43,18 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
+          "image": "./assets/images/tuwayelogo.png",
+          "imageWidth": 160,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
           "dark": {
-            "backgroundColor": "#000000"
+            "image": "./assets/images/tuwayelogo.png",
+            "backgroundColor": "#ffffff"
           }
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,

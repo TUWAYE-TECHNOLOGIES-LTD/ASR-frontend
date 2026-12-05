@@ -1,6 +1,10 @@
+import { backendAuthHeaders } from "./backend-auth";
 import { ENDPOINTS } from "../constants/config";
 import { TranscriptionResult } from "../types/asr.types";
 import { languageStore } from "../store/language.store";
+import { captureAccount } from './account-storage';
+import { measureSpeech } from './speech-diagnostics';
+import { speechFailureMessage } from './speech-policy';
 // FIX: expo-file-system v54 deprecated the old API — use legacy import
 import * as FileSystem from "expo-file-system/legacy";
 
@@ -16,8 +20,6 @@ export async function testASRConnectivity(): Promise<{
 }> {
   const startTime = Date.now();
   try {
-    console.log("🏥 Testing ASR endpoint availability...");
-    console.log("   URL:", MODAL_ASR_URL);
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
@@ -35,18 +37,10 @@ export async function testASRConnectivity(): Promise<{
     clearTimeout(timer);
     const responseTime = Date.now() - startTime;
 
-    console.log("✅ ASR endpoint is AVAILABLE", {
-      status: response.status,
-      responseTime: `${responseTime}ms`,
-    });
-
-    return { available: true, status: response.status, responseTime };
+    // A reachable URL (for example HTTP 405) is not a successful health check.
+    return { available: response.ok, status: response.status, responseTime };
   } catch (err: any) {
     const responseTime = Date.now() - startTime;
-    console.error("❌ ASR endpoint is NOT AVAILABLE:", {
-      error: err?.message,
-      responseTime: `${responseTime}ms`,
-    });
     return {
       available: false,
       error: err?.message || "Unknown error",
@@ -56,19 +50,8 @@ export async function testASRConnectivity(): Promise<{
 }
 
 export async function logEndpointStatus(): Promise<void> {
-  console.log("\n=== 📊 MODAL ENDPOINT STATUS CHECK ===");
-  const asrStatus = await testASRConnectivity();
-
-  console.log("ASR Endpoint Status:");
-  console.log("  Available:", asrStatus.available ? "✅ YES" : "❌ NO");
-  console.log("  URL:", MODAL_ASR_URL);
-  if (asrStatus.available) {
-    console.log("  HTTP Status:", asrStatus.status);
-    console.log("  Response Time:", asrStatus.responseTime, "ms");
-  } else {
-    console.log("  Error:", asrStatus.error);
-  }
-  console.log("===================================\n");
+  const status = await testASRConnectivity();
+  console.info('[Speech connectivity]', { available: status.available, status: status.status });
 }
 
 async function fetchWithTimeout(
@@ -77,20 +60,17 @@ async function fetchWithTimeout(
   timeoutMs: number,
 ): Promise<Response> {
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  options.signal?.addEventListener('abort',cancel,{ once:true });
+  if (options.signal?.aborted) controller.abort();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    console.log("🔄 Fetch attempt:", { url, method: options.method });
     const response = await fetch(url, {
       ...options,
       signal: controller.signal,
     });
-    console.log("✅ Fetch succeeded with status:", response.status);
     return response;
   } catch (err: any) {
-    console.error("❌ Fetch failed:");
-    console.error("  Error name:", err?.name);
-    console.error("  Error message:", err?.message);
-    console.error("  Error code:", err?.code);
 
     if (err.name === "AbortError") {
       throw new Error(
@@ -100,7 +80,12 @@ async function fetchWithTimeout(
     throw err;
   } finally {
     clearTimeout(timer);
+    options.signal?.removeEventListener('abort',cancel);
   }
+}
+
+function isMeaningfulTranscription(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text.trim());
 }
 
 function getMimeType(uri: string): string {
@@ -149,12 +134,6 @@ async function readAudioAsBase64(audioUri: string): Promise<string> {
     throw new Error(`Audio file does not exist at path: ${audioUri}`);
   }
 
-  console.log("📁 File info:", {
-    exists: fileInfo.exists,
-    size: (fileInfo as any).size ?? "unknown",
-    uri: fileInfo.uri,
-  });
-
   const base64 = await FileSystem.readAsStringAsync(audioUri, {
     encoding: FileSystem.EncodingType.Base64,
   });
@@ -171,16 +150,13 @@ async function readAudioAsBase64(audioUri: string): Promise<string> {
 export async function transcribeAudio(
   audioUri: string,
   retryCount: number = 0,
-  maxRetries: number = 3,
+  maxRetries: number = 0,
+  options?: { signal?: AbortSignal; language?: string },
 ): Promise<TranscriptionResult> {
-  const language = languageStore.getState().language;
+  const account = captureAccount();
+  const finish = measureSpeech('asr');
+  const language = options?.language ?? languageStore.getState().language;
   const mimeType = getMimeType(audioUri);
-
-  console.log("=== transcribeAudio START (Base64 Method) ===");
-  console.log("Audio URI:", audioUri);
-  console.log("Language:", language);
-  console.log("MIME Type:", mimeType);
-  console.log("Attempt:", retryCount + 1, "of", maxRetries + 1);
 
   if (!audioUri || typeof audioUri !== "string") {
     throw new Error(`Invalid audio URI: ${audioUri}`);
@@ -188,30 +164,24 @@ export async function transcribeAudio(
 
   try {
     // --- Step 1: Read audio file ---
-    console.log("📖 Reading audio file as base64...");
     let base64Audio: string;
     try {
       base64Audio = await readAudioAsBase64(audioUri);
-      console.log(
-        "✅ File read successfully. Size:",
-        base64Audio.length,
-        "chars",
-      );
-    } catch (readErr: any) {
+    } catch {
       // Local file errors are never retryable — throw immediately
-      throw new Error(`Failed to read audio file: ${readErr?.message}`);
+      throw new Error('The recording could not be read. Please record again.');
     }
 
     // --- Step 2: Send to ASR server ---
-    console.log("📤 Sending base64 audio via JSON POST...");
 
     const payload = {
       audio_base64: base64Audio,
       language,
       mime_type: mimeType,
     };
-    console.log("  Payload size:", JSON.stringify(payload).length, "bytes");
 
+    const auth = await backendAuthHeaders();
+    account.assertCurrent();
     const response = await fetchWithTimeout(
       MODAL_ASR_URL,
       {
@@ -219,69 +189,57 @@ export async function transcribeAudio(
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
+          ...auth,
         },
         body: JSON.stringify(payload),
+        signal:options?.signal,
       },
       TIMEOUT_MS,
     );
-
-    console.log("✅ Response received with status:", response.status);
+    account.assertCurrent();
 
     // --- Step 3: Handle server errors ---
     if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      console.error("❌ ASR error response:", {
-        status: response.status,
-        statusText: response.statusText,
-        body: body.substring(0, 500),
-      });
 
       if (response.status >= 500 && retryCount < maxRetries) {
         const backoffMs = 2000 + retryCount * 1000;
-        console.log(`🔄 Server error (5xx), retrying in ${backoffMs}ms...`);
         await new Promise((resolve) => setTimeout(resolve, backoffMs));
-        return transcribeAudio(audioUri, retryCount + 1, maxRetries);
+        account.assertCurrent();
+        return transcribeAudio(audioUri, retryCount + 1, maxRetries,options);
       }
 
-      throw new Error(
-        `Transcription failed (${response.status}): ${body || response.statusText}`,
-      );
+      throw new Error(speechFailureMessage(response.status));
     }
 
     // --- Step 4: Parse response ---
     const data = await response.json();
-    console.log("✅ Transcription successful");
-    console.log("   Result preview:", data.transcription?.substring(0, 100));
-    console.log("=== transcribeAudio SUCCESS ===\n");
+    const transcription = String(
+      data.transcription ?? data.text ?? data.result ?? "",
+    ).trim();
 
-    return { transcription: data.transcription ?? data.result ?? "" };
+    if (!isMeaningfulTranscription(transcription)) {
+      throw new Error('No clear speech was detected. Record clearly, closer to the microphone, and try again.');
+    }
+
+    account.assertCurrent();
+    if (options?.signal?.aborted) throw new Error('Transcription request cancelled');
+    finish('ok'); return { transcription };
   } catch (err: any) {
-    console.error("❌ transcribeAudio error on attempt", retryCount + 1);
-    console.error("  Error name:", err?.name);
-    console.error("  Error message:", err?.message);
-    console.error("  Error code:", err?.code);
+    finish(options?.signal?.aborted ? 'cancelled' : 'failed');
 
     if (isRetryableNetworkError(err) && retryCount < maxRetries) {
       const backoffMs = 2000 + retryCount * 1000;
-      console.log(
-        `🔄 Network error detected. Retrying in ${backoffMs}ms... (attempt ${retryCount + 2}/${maxRetries + 1})`,
-      );
       await new Promise((resolve) => setTimeout(resolve, backoffMs));
-      return transcribeAudio(audioUri, retryCount + 1, maxRetries);
+      account.assertCurrent();
+      return transcribeAudio(audioUri, retryCount + 1, maxRetries,options);
     }
 
     if (isRetryableNetworkError(err)) {
-      console.error(
-        "❌ FINAL ERROR: Network failure after",
-        maxRetries + 1,
-        "attempts",
-      );
       throw new Error(
-        `Cannot reach ASR server after ${maxRetries + 1} attempts.\n\nPlease check:\n1. Device has internet connection\n2. Modal endpoint is deployed and running\n3. No firewall or VPN is blocking modal.run`,
+        'Speech processing is unavailable. Check your connection and retry.',
       );
     }
 
-    console.error("=== transcribeAudio FAILED ===\n");
     throw err;
   }
 }
@@ -289,11 +247,6 @@ export async function transcribeAudio(
 export const asrService = {
   async uploadAudio(audioUri: string): Promise<{ transcription: string }> {
     return transcribeAudio(audioUri);
-  },
-
-  async getScore(transcription: string, expected: string) {
-    // TODO: implement scoring if needed
-    return { score: 0 };
   },
 
   async testConnectivity(): Promise<boolean> {

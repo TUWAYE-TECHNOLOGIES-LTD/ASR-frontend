@@ -1,6 +1,5 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
-const SESSIONS_KEY = "therapy_sessions";
+import { getAttemptHistory, newAttemptId, savePracticeAttempt } from '../services/practice-attempts.repository';
+import { practiceStreak, transcriptAverage } from '../services/practice-progress';
 
 export type ExerciseType =
   | "mouth"
@@ -11,6 +10,7 @@ export type ExerciseType =
   | "voice";
 
 export type TherapySession = {
+  ownerId: string;
   id: string;
   exerciseType: ExerciseType;
   exerciseName: string;
@@ -19,11 +19,14 @@ export type TherapySession = {
   score: number; // percentage (0-100)
   transcription?: string;
   completed: boolean;
+  activity?: 'practice' | 'communication';
+  language?: string;
+  attemptId?: string;
 };
 
 export type SessionStats = {
   totalSessions: number;
-  avgScore: number;
+  avgScore: number | null;
   totalDuration: number; // minutes
   completionRate: number; // percentage
   weeklyProgress: number; // sessions this week
@@ -34,28 +37,23 @@ export type SessionStats = {
 export async function saveSession(
   session: Omit<TherapySession, "id">,
 ): Promise<void> {
-  try {
-    const sessions = await getSessions();
-    const newSession: TherapySession = {
-      ...session,
-      id: `session_${Date.now()}`,
-    };
-    sessions.unshift(newSession); // Add to beginning
-    await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-  } catch (error) {
-    console.error("Error saving session:", error);
-  }
+  await savePracticeAttempt({ schemaVersion: 1, id: session.attemptId ?? newAttemptId(), ownerId: session.ownerId,
+    activity: session.activity ?? 'practice', exercise: session.exerciseType,
+    reference: session.exerciseName, transcription: session.transcription ?? '', language: session.language ?? 'unknown',
+    createdAt: Date.parse(session.date), durationSeconds: session.duration, completed: session.completed,
+    measurement: { version: session.exerciseType === 'voice' ? 'self-rating-v1' : 'completion-v1',
+      kind: session.exerciseType === 'voice' ? 'self_rating' : 'completion',
+      value: session.score, fluencyMeasured: false }, weakSounds: [] });
 }
 
 // Get all sessions
 export async function getSessions(): Promise<TherapySession[]> {
-  try {
-    const data = await AsyncStorage.getItem(SESSIONS_KEY);
-    return data ? JSON.parse(data) : [];
-  } catch (error) {
-    console.error("Error getting sessions:", error);
-    return [];
-  }
+  return (await getAttemptHistory()).attempts.filter(a => a.activity === 'practice').map(a => ({
+    ownerId: a.ownerId, id: a.id, exerciseType: a.exercise as ExerciseType, exerciseName: a.reference,
+    date: new Date(a.createdAt).toISOString(), duration: a.durationSeconds ?? 0,
+    score: a.measurement.kind === 'transcript_match' ? a.measurement.value ?? NaN : NaN,
+    completed: a.completed, transcription: a.transcription,
+  }));
 }
 
 // Get recent sessions (last N)
@@ -74,97 +72,21 @@ export async function getSessionsByType(
   return sessions.filter((s) => s.exerciseType === type);
 }
 
-// Calculate session statistics
+// Aggregates share the exact measurement grouping and calendar rules used by home.
 export async function getSessionStats(): Promise<SessionStats> {
-  const sessions = await getSessions();
-  const completedSessions = sessions.filter((s) => s.completed);
-
-  if (completedSessions.length === 0) {
-    return {
-      totalSessions: 0,
-      avgScore: 0,
-      totalDuration: 0,
-      completionRate: 0,
-      weeklyProgress: 0,
-      streak: 0,
-    };
-  }
-
-  // Calculate average score
-  const totalScore = completedSessions.reduce((sum, s) => sum + s.score, 0);
-  const avgScore = Math.round(totalScore / completedSessions.length);
-
-  // Calculate total duration in minutes
-  const totalDuration = Math.round(
-    completedSessions.reduce((sum, s) => sum + s.duration, 0) / 60,
-  );
-
-  // Calculate completion rate
-  const completionRate = Math.round(
-    (completedSessions.length / sessions.length) * 100,
-  );
-
-  // Calculate weekly progress (sessions in last 7 days)
-  const oneWeekAgo = new Date();
-  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-  const weeklyProgress = completedSessions.filter(
-    (s) => new Date(s.date) >= oneWeekAgo,
-  ).length;
-
-  // Calculate streak (consecutive days with practice)
-  const streak = calculateStreak(completedSessions);
-
+  const history = await getAttemptHistory();
+  const all = history.attempts.filter(a => a.activity === 'practice');
+  const completed = all.filter(a => a.completed);
+  const weekAgo = Date.now() - 7 * 86400000;
   return {
-    totalSessions: completedSessions.length,
-    avgScore,
-    totalDuration,
-    completionRate,
-    weeklyProgress,
-    streak,
+    totalSessions: completed.length,
+    avgScore: transcriptAverage(completed).value,
+    totalDuration: Math.round(completed.reduce((sum,a) => sum + (a.durationSeconds ?? 0),0)/60),
+    completionRate: all.length ? Math.round(completed.length/all.length*100) : 0,
+    weeklyProgress: completed.filter(a => a.createdAt >= weekAgo).length,
+    streak: practiceStreak(completed),
   };
 }
-
-// Calculate consecutive practice days
-function calculateStreak(sessions: TherapySession[]): number {
-  if (sessions.length === 0) return 0;
-
-  const sortedSessions = sessions.sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-  );
-
-  const uniqueDays = new Set<string>();
-  sortedSessions.forEach((s) => {
-    const day = new Date(s.date).toDateString();
-    uniqueDays.add(day);
-  });
-
-  const days = Array.from(uniqueDays).sort(
-    (a, b) => new Date(b).getTime() - new Date(a).getTime(),
-  );
-
-  let streak = 0;
-  let currentDate = new Date();
-  currentDate.setHours(0, 0, 0, 0);
-
-  for (const day of days) {
-    const sessionDate = new Date(day);
-    sessionDate.setHours(0, 0, 0, 0);
-
-    const diffDays = Math.floor(
-      (currentDate.getTime() - sessionDate.getTime()) / (1000 * 60 * 60 * 24),
-    );
-
-    if (diffDays === streak) {
-      streak++;
-      currentDate = sessionDate;
-    } else {
-      break;
-    }
-  }
-
-  return streak;
-}
-
 // Get exercise name from type
 export function getExerciseName(type: ExerciseType): string {
   const names: Record<ExerciseType, string> = {

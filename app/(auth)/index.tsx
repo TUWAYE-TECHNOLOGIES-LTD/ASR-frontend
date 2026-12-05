@@ -1,49 +1,35 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import {
-  Image,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Image,
+    Platform,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    useWindowDimensions,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import WelcomeRobot from "../../assets/images/welcome.png";
-import { languageStore } from "../../store/language.store";
 import { useLang } from "../../contexts/LanguageContext";
+import { LanguageToggle } from "../../components/LanguageToggle";
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const { lang, setLang, t } = useLang();
-  const [language, setLanguageState] = useState<"en" | "lug">("en");
+  const { t } = useLang();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const tablet = windowWidth >= 768;
+  const heroMaxHeight = Math.min(270, Math.round(windowHeight * 0.32));
 
-  useEffect(() => {
-    // Subscribe to store changes
-    const unsubscribe = languageStore.subscribe(
-      (state) => state.language,
-      (lang) => setLanguageState(lang),
-    );
-
-    // Set initial value
-    setLanguageState(languageStore.getState().language);
-
-    return unsubscribe;
-  }, []);
-
-  const handleSetLanguage = (lang: "EN" | "LG") => {
-    setLang(lang);
+  const handleGetStarted = async () => {
+    router.push("/(auth)/signup");
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <View style={[styles.content, tablet && styles.tabletContent]}>
         {/* 1. Header Section */}
         <View style={styles.headerSection}>
           <Text style={styles.brandName}>
@@ -51,53 +37,22 @@ export default function WelcomeScreen() {
           </Text>
           <View style={styles.underline} />
 
-          <View style={styles.languageToggle}>
-            <TouchableOpacity
-              onPress={() => handleSetLanguage("EN")}
-              style={[styles.langBtn, lang === "EN" && styles.langBtnActive]}
-            >
-              <Text
-                style={[
-                  styles.langText,
-                  lang === "EN" && styles.langTextActive,
-                ]}
-              >
-                ENGLISH
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => handleSetLanguage("LG")}
-              style={[styles.langBtn, lang === "LG" && styles.langBtnActive]}
-            >
-              <Text
-                style={[
-                  styles.langText,
-                  lang === "LG" && styles.langTextActive,
-                ]}
-              >
-                LUGANDA
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <LanguageToggle style={styles.languageToggle} />
         </View>
 
         {/* 2. Hero Visual Card */}
         <View style={styles.heroContainer}>
-          <View style={styles.imageCard}>
+          <View style={[styles.imageCard, tablet && styles.tabletImageCard, { maxHeight: heroMaxHeight }]}>
             <Image
               source={WelcomeRobot}
               style={styles.heroImage}
               resizeMode="contain"
             />
-            <View style={styles.floatingBadge}>
-              <MaterialCommunityIcons name="robot" size={18} color="#0EA5E9" />
-              <Text style={styles.badgeText}>{t("welcome_badge")}</Text>
-            </View>
           </View>
         </View>
 
         {/* 3. Feature Highlights */}
-        <View style={styles.featuresGrid}>
+        <View style={[styles.featuresGrid, tablet && styles.tabletFeatures]}>
           <View style={styles.featureItem}>
             <View style={[styles.featIcon, { backgroundColor: "#E0F2FE" }]}>
               <MaterialCommunityIcons
@@ -131,14 +86,14 @@ export default function WelcomeScreen() {
         </View>
 
         {/* 4. Footer CTA */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, tablet && styles.tabletFooter]}>
           <View style={styles.textWrapper}>
             <Text style={styles.missionText}>{t("welcome_mission")}</Text>
             <Text style={styles.subText}>{t("welcome_sub")}</Text>
           </View>
           <TouchableOpacity
-            style={styles.getStartedBtn}
-            onPress={() => router.push("/(auth)/login")}
+            style={[styles.getStartedBtn, tablet && styles.tabletButton]}
+            onPress={handleGetStarted}
             activeOpacity={0.8}
           >
             <Text style={styles.btnText}>{t("welcome_get_started")}</Text>
@@ -148,9 +103,8 @@ export default function WelcomeScreen() {
               color="white"
             />
           </TouchableOpacity>
-          <Text style={styles.trustMarks}>{t("welcome_trust")}</Text>
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -158,14 +112,19 @@ export default function WelcomeScreen() {
 // ... styles remain the same as your provided code
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
-  scrollContent: { paddingHorizontal: 25, paddingBottom: 40 },
-  headerSection: { alignItems: "center", marginTop: 30, marginBottom: 20 },
+  content: {
+    flex: 1,
+    paddingHorizontal: 25,
+    justifyContent: "space-between",
+  },
+  tabletContent: { width: '100%', maxWidth: 1000, alignSelf: 'center' },
+  headerSection: { alignItems: "center", marginTop: 8 },
   brandName: {
-    fontSize: 48,
+    fontSize: 40,
     fontWeight: "900",
     color: "#0F172A",
     letterSpacing: -2,
-    lineHeight: 52,
+    lineHeight: 44,
   },
   brandAccent: { color: "#0EA5E9" },
   underline: {
@@ -176,39 +135,20 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   languageToggle: {
-    flexDirection: "row",
-    backgroundColor: "#F1F5F9",
-    padding: 5,
-    borderRadius: 15,
-    marginTop: 25,
-    width: 240,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+    marginTop: 16,
   },
-  langBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: "center",
-    borderRadius: 12,
+  heroContainer: {
+    flexGrow: 1,
+    flexShrink: 1,
+    justifyContent: "center",
+    minHeight: 0,
   },
-  langBtnActive: {
-    backgroundColor: "white",
-    elevation: 3,
-    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.1)",
-  },
-  langText: {
-    color: "#94A3B8",
-    fontWeight: "800",
-    fontSize: 13,
-    letterSpacing: 0.5,
-  },
-  langTextActive: { color: "#0EA5E9" },
-  heroContainer: { marginVertical: 30 },
   imageCard: {
     width: "100%",
-    height: 280,
-    borderRadius: 35,
+    flex: 1,
+    borderRadius: 0,
     backgroundColor: "white",
+    overflow: "hidden",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1.5,
@@ -224,32 +164,14 @@ const styles = StyleSheet.create({
       web: { boxShadow: "0px 8px 20px rgba(0, 0, 0, 0.08)" },
     }),
   },
-  heroImage: { width: "80%", height: "80%" },
-  floatingBadge: {
-    position: "absolute",
-    top: 20,
-    left: 20,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: "#E0F2FE",
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#0F172A",
-    textTransform: "uppercase",
-  },
+  tabletImageCard: { maxWidth: 680, alignSelf: 'center', borderRadius: 24 },
+  heroImage: { width: "94%", height: "94%" },
   featuresGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 40,
+    marginVertical: 8,
   },
+  tabletFeatures: { width: '100%', maxWidth: 700, alignSelf: 'center' },
   featureItem: { alignItems: "center", flex: 1 },
   featIcon: {
     width: 50,
@@ -260,24 +182,25 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   featLabel: { fontSize: 12, fontWeight: "700", color: "#64748B" },
-  footer: { marginTop: "auto" },
-  textWrapper: { alignItems: "center", marginBottom: 25 },
+  footer: { paddingBottom: 4 },
+  tabletFooter: { width: '100%', maxWidth: 700, alignSelf: 'center' },
+  textWrapper: { alignItems: "center", marginBottom: 12 },
   missionText: {
-    fontSize: 24,
+    fontSize: 22,
     color: "#0F172A",
     fontWeight: "900",
     textAlign: "center",
   },
   subText: {
-    fontSize: 15,
+    fontSize: 14,
     color: "#64748B",
-    marginTop: 10,
+    marginTop: 6,
     textAlign: "center",
     paddingHorizontal: 20,
   },
   getStartedBtn: {
     backgroundColor: "#0EA5E9",
-    height: 75,
+    height: 64,
     borderRadius: 22,
     flexDirection: "row",
     justifyContent: "center",
@@ -286,13 +209,14 @@ const styles = StyleSheet.create({
     elevation: 6,
     boxShadow: "0px 6px 20px rgba(14, 165, 233, 0.3)",
   },
+  tabletButton: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   btnText: { color: "white", fontSize: 22, fontWeight: "800" },
   trustMarks: {
-    fontSize: 11,
+    fontSize: 10,
     color: "#94A3B8",
     fontWeight: "700",
     textAlign: "center",
-    marginTop: 25,
+    marginTop: 12,
     letterSpacing: 1.2,
   },
 });

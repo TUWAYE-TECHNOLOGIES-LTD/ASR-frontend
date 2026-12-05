@@ -1,8 +1,12 @@
-const TRANSCRIBE_URL =
-  "https://ack-7--acam-kagimu-whisper-endpoint-transcriber-transcri-1ca5af.modal.run";
-const CONTENT_URL =
-  "https://chirumatic--tuwaye-speech-scoring-speechscorer-content.modal.run";
-const TIMEOUT_MS = 60_000; // 60s — covers cold start + model inference
+import { ENDPOINTS } from "../constants/config";
+import { readAudioAsBase64, getMimeType } from "../utils/audio-file";
+import { backendAuthHeaders } from "./backend-auth";
+import { captureAccount } from './account-storage';
+import { measureSpeech } from './speech-diagnostics';
+import { speechFailureMessage } from './speech-policy';
+
+const SCORE_URL = ENDPOINTS.score;
+const TIMEOUT_MS = 240_000; // Bounded allowance for admission, queueing and cold inference.
 
 export type ScoreResult = {
   transcription: string;
@@ -11,240 +15,165 @@ export type ScoreResult = {
   fluency: number;
   overall: string;
   weak_sounds: string[];
+  transcript_accuracy?: number;
+  score_version?: string;
+  measurement?: string;
+  fluency_measured?: boolean;
+  /** True when the authenticated server scorer completed successfully. */
+  usedServerScorer?: boolean;
 };
 
 export type PracticeItem = {
   id: string;
   text: string;
-  display?: string; // for sounds e.g. "/a/"
+  display?: string;
   hint?: string;
   translation?: string;
+  image_url?: string;
+  illustration_url?: string;
+  speech_text?: string;
 };
 
+export function getAccuracyScore(score: ScoreResult | null | undefined): number {
+  if (!score) return 0;
+  if (Number.isFinite(score.transcript_accuracy)) return Math.round(score.transcript_accuracy!);
+
+  if (typeof score.overall === "number" && !isNaN(score.overall)) {
+    return Math.round(score.overall);
+  }
+
+  if (typeof score.overall === "string") {
+    const parsed = parseFloat(score.overall);
+    if (!isNaN(parsed) && Number.isFinite(parsed)) {
+      return Math.round(parsed);
+    }
+  }
+
+  const pron = Number(score.pronunciation ?? 0);
+  const flue = Number(score.fluency ?? 0);
+  const ref = (score.reference || "").trim();
+
+  // For single words or poor pronunciation (< 50%), pronunciation accuracy governs overall score
+  if (!ref.includes(" ") || pron < 50) {
+    return Math.round(pron);
+  }
+
+  return Math.round((pron * 0.7) + (flue * 0.3));
+}
+
+function mapUiLanguageToBackend(language: string): "en" | "lug" | "sw" {
+  if (language === "LG" || language === "lug") return "lug";
+  if (language === "SW" || language === "sw") return "sw";
+  return "en";
+}
+
+type ServerScoreResponse = {
+  transcription?: string;
+  reference?: string;
+  pronunciation?: number;
+  fluency?: number;
+  overall?: string;
+  weak_sounds?: string[];
+  transcript_accuracy?: number;
+  score_version?: string;
+  measurement?: string;
+  fluency_measured?: boolean;
+};
+
+function normalizeServerScore(
+  data: ServerScoreResponse,
+  referenceText: string,
+): ScoreResult {
+  const pronunciation = Number(data.pronunciation ?? 0);
+  const fluency = Number(data.fluency ?? 0);
+
+  return {
+    transcription: (data.transcription ?? "").trim(),
+    reference: data.reference ?? referenceText,
+    pronunciation: Number.isFinite(pronunciation) ? pronunciation : 0,
+    fluency: Number.isFinite(fluency) ? fluency : 0,
+    overall: data.overall ?? "Try again",
+    weak_sounds: Array.isArray(data.weak_sounds) ? data.weak_sounds : [],
+    usedServerScorer: true,
+    transcript_accuracy: data.transcript_accuracy,
+    score_version: data.score_version,
+    measurement: data.measurement,
+    fluency_measured: data.fluency_measured,
+  };
+}
+
+async function scoreWithModal(
+  audioUri: string,
+  referenceText: string,
+  backendLanguage: "en" | "lug" | "sw",
+  signal: AbortSignal,
+): Promise<ScoreResult> {
+  const account = captureAccount();
+  const base64Audio = await readAudioAsBase64(audioUri);
+  const mimeType = getMimeType(audioUri);
+
+  const auth = await backendAuthHeaders();
+  account.assertCurrent();
+  const response = await fetch(SCORE_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...auth,
+    },
+    body: JSON.stringify({
+      audio_base64: base64Audio,
+      reference_text: referenceText,
+      language: backendLanguage,
+      mime_type: mimeType,
+    }),
+    signal,
+  });
+  account.assertCurrent();
+
+  if (!response.ok) {
+    throw new Error(speechFailureMessage(response.status));
+  }
+
+  const data = (await response.json()) as ServerScoreResponse;
+  account.assertCurrent();
+  if (signal.aborted) throw new Error('Scoring cancelled');
+  return normalizeServerScore(data, referenceText);
+}
+
+/**
+ * Score a practice attempt: Authenticated Modal Scorer; failures remain unscored.
+ */
 export async function scoreAttempt(
   audioUri: string,
   referenceText: string,
   language: string = "EN",
+  signal?: AbortSignal,
 ): Promise<ScoreResult> {
+  const finish = measureSpeech('scoring');
+  const backendLanguage = mapUiLanguageToBackend(language);
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel, { once: true });
+  if (signal?.aborted) controller.abort();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
-  // Map frontend language codes (EN, LG) to backend codes (en, lug)
-  const backendLanguage =
-    language === "EN" ? "en" : language === "LG" ? "lug" : "en";
-
-  console.log(
-    "Scoring attempt:",
-    "audioUri=",
-    audioUri,
-    "reference=",
-    referenceText,
-    "language=",
-    backendLanguage,
-  );
-
   try {
-    // Step 1: Get transcription from proven Transcriber endpoint
-    const uri = audioUri.startsWith("file://")
-      ? audioUri
-      : `file://${audioUri}`;
-
-    // Read file as base64
-    const FileSystem = await import("expo-file-system/legacy");
-    const base64Audio = await FileSystem.readAsStringAsync(uri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-
-    console.log("Audio loaded as base64:", base64Audio.length, "chars");
-
-    const transcribePayload = {
-      audio_base64: base64Audio,
-      language: backendLanguage,
-      mime_type: "audio/m4a",
-    };
-
-    console.log("Calling transcriber endpoint...");
-    const transcribeResponse = await fetch(TRANSCRIBE_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(transcribePayload),
-      signal: controller.signal,
-    });
-
-    if (!transcribeResponse.ok) {
-      const body = await transcribeResponse.text().catch(() => "");
-      throw new Error(
-        `Transcription failed (${transcribeResponse.status}): ${body}`,
-      );
-    }
-
-    const transcribeData = await transcribeResponse.json();
-    const transcription = transcribeData.transcription ?? "";
-
-    console.log("✓ Transcription successful:", transcription);
-
-    // Step 2: Calculate scores locally
-    console.log("Calculating scores locally...");
-    const pronunciation = calculatePronunciationScore(
-      transcription,
+    const result = await scoreWithModal(
+      audioUri,
       referenceText,
+      backendLanguage,
+      controller.signal,
     );
-    const fluency = calculateFluencyScore(transcription, referenceText);
-    const overallScore = (pronunciation + fluency) / 2;
-    const overall = calculateOverallRating(overallScore);
-
-    console.log(
-      `✓ Scores calculated: pronunciation=${pronunciation}, fluency=${fluency}`,
-    );
-
-    return {
-      transcription,
-      reference: referenceText,
-      pronunciation,
-      fluency,
-      overall,
-      weak_sounds: [],
-    };
-  } catch (err: any) {
-    if (err.name === "AbortError")
-      throw new Error("Scoring timed out. Please try again.");
-    console.error("Score attempt error:", err);
-    throw err;
+    finish('ok'); return result;
+  } catch (error: unknown) {
+    finish(signal?.aborted ? 'cancelled' : 'failed');
+    // Authorization, usage and no-speech failures must remain unscored.
+    if (signal?.aborted) throw new Error("Scoring cancelled.");
+    if (controller.signal.aborted) throw new Error("Scoring timed out. Please try again.");
+    throw error;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
   }
-}
-
-// Levenshtein distance algorithm for fuzzy string matching
-function levenshteinDistance(s1: string, s2: string): number {
-  const len1 = s1.length;
-  const len2 = s2.length;
-  const matrix: number[][] = [];
-
-  for (let i = 0; i <= len2; i++) {
-    matrix[i] = [i];
-  }
-
-  for (let j = 0; j <= len1; j++) {
-    matrix[0][j] = j;
-  }
-
-  for (let i = 1; i <= len2; i++) {
-    for (let j = 1; j <= len1; j++) {
-      if (s2.charAt(i - 1) === s1.charAt(j - 1)) {
-        matrix[i][j] = matrix[i - 1][j - 1];
-      } else {
-        matrix[i][j] = Math.min(
-          matrix[i - 1][j - 1] + 1, // substitution
-          matrix[i][j - 1] + 1, // insertion
-          matrix[i - 1][j] + 1, // deletion
-        );
-      }
-    }
-  }
-
-  return matrix[len2][len1];
-}
-
-// Convert Levenshtein distance to similarity ratio (0-100%)
-function levenshteinRatio(s1: string, s2: string): number {
-  const maxLen = Math.max(s1.length, s2.length);
-  if (maxLen === 0) return 100;
-
-  const distance = levenshteinDistance(s1, s2);
-  return ((maxLen - distance) / maxLen) * 100;
-}
-
-// Local scoring functions
-function calculatePronunciationScore(
-  transcribed: string,
-  reference: string,
-): number {
-  if (!transcribed || !reference) return 0;
-
-  const trans_clean = transcribed.toLowerCase().trim();
-  const ref_clean = reference.toLowerCase().trim();
-
-  console.log(`  Pronunciation: comparing "${trans_clean}" vs "${ref_clean}"`);
-
-  // Multiple words (sentence): word-by-word fuzzy matching
-  if (ref_clean.includes(" ")) {
-    const trans_words = trans_clean.split(/\s+/).filter((w) => w);
-    const ref_words = ref_clean.split(/\s+/).filter((w) => w);
-
-    const wordScores = ref_words.map((ref_word, i) => {
-      const trans_word = trans_words[i] || "";
-      return levenshteinRatio(trans_word, ref_word);
-    });
-
-    const avgScore =
-      wordScores.length > 0
-        ? wordScores.reduce((a, b) => a + b, 0) / wordScores.length
-        : 0;
-
-    console.log(
-      `    Sentence mode: word scores=[${wordScores.map((s) => s.toFixed(1)).join(", ")}] → avg ${avgScore.toFixed(1)}%`,
-    );
-    return Math.round(avgScore);
-  }
-
-  // Single word or sound: fuzzy matching
-  const score = levenshteinRatio(trans_clean, ref_clean);
-  console.log(
-    `    Single word/sound mode: Levenshtein ratio = ${score.toFixed(1)}%`,
-  );
-  return Math.round(score);
-}
-
-function calculateFluencyScore(transcribed: string, reference: string): number {
-  if (!transcribed) {
-    console.log(`  Fluency: no transcription = 0%`);
-    return 0;
-  }
-  if (!reference) {
-    console.log(`  Fluency: no reference = 50%`);
-    return 50;
-  }
-
-  const trans_words = transcribed.split(/\s+/).filter((w) => w).length;
-  const ref_words = reference.split(/\s+/).filter((w) => w).length;
-  const ratio = trans_words / Math.max(ref_words, 1);
-
-  console.log(
-    `  Fluency: ${trans_words} words vs ${ref_words} reference = ratio ${ratio.toFixed(2)}`,
-  );
-
-  let score = 50;
-  if (ratio === 0) score = 0;
-  else if (ratio < 0.5)
-    score = 40; // Too quiet
-  else if (ratio < 0.8)
-    score = 60; // Under-spoken
-  else if (ratio <= 1.2)
-    score = 80; // Good
-  else if (ratio <= 1.5)
-    score = 70; // Over-spoken
-  else score = 50; // Way off
-
-  console.log(`    Score: ${score}%`);
-  return score;
-}
-
-function calculateOverallRating(score: number): string {
-  if (score >= 80) return "Excellent!";
-  if (score >= 70) return "Good";
-  if (score >= 50) return "Keep practicing";
-  return "Try again";
-}
-
-export async function fetchPracticeContent(
-  type: "sounds" | "words" | "sentences",
-): Promise<PracticeItem[]> {
-  const response = await fetch(`${CONTENT_URL}?type=${type}`, {
-    method: "GET",
-  });
-  if (!response.ok) throw new Error("Failed to load practice content");
-  return await response.json();
 }

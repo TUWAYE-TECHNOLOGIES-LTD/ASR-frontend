@@ -1,17 +1,29 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import {
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import PaymentModal from "../../../components/payment/PaymentModal";
+import { useFreemium } from "../../../hooks/useFreemium";
+import type { ExerciseType } from "../../../hooks/useFreemium";
 
 export default function PracticeHubScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const tablet = width >= 768;
+  const { hasFullAccess, freeExerciseType, canAccessExercise, setFreeExercise, status, trialDaysLeft } = useFreemium();
+  const [blockedPaywall, setBlockedPaywall] = useState(false);
+  const [paymentModalVisible, setPaymentModalVisible] = useState(false);
 
   const exercises = [
     {
@@ -61,6 +73,25 @@ export default function PracticeHubScreen() {
     },
   ];
 
+  const handleExercisePress = async (exercise: typeof exercises[0]) => {
+    const type = exercise.id as ExerciseType;
+
+    if (hasFullAccess) {
+      router.push(exercise.route as any);
+      return;
+    }
+
+    // Free user: lock in first exercise choice, block subsequent ones
+    if (canAccessExercise(type)) {
+      if (!freeExerciseType) {
+        await setFreeExercise(type);
+      }
+      router.push(exercise.route as any);
+    } else {
+      setBlockedPaywall(true);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
@@ -80,6 +111,30 @@ export default function PracticeHubScreen() {
         />
       </View>
 
+      {/* Trial banner */}
+      {status === 'trial' && (
+        <View style={styles.trialBanner}>
+          <MaterialCommunityIcons name="clock-outline" size={16} color="#F59E0B" />
+          <Text style={styles.trialText}>
+            Free trial: <Text style={styles.trialBold}>{trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''} left</Text> · All features unlocked
+          </Text>
+        </View>
+      )}
+
+      {/* Free tier notice */}
+      {status === 'trial_expired' && !hasFullAccess && (
+        <View style={styles.freeBanner}>
+          <MaterialCommunityIcons name="lock-outline" size={16} color="#EF4444" />
+          <Text style={styles.freeText}>
+            Free plan: 1 exercise type per session.{' '}
+            {freeExerciseType ? `Locked to: ${freeExerciseType}` : 'Choose one below.'}
+          </Text>
+          <TouchableOpacity onPress={() => setPaymentModalVisible(true)}>
+            <Text style={styles.upgradeLink}>Upgrade</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -88,36 +143,75 @@ export default function PracticeHubScreen() {
           Choose an exercise to improve your speech skills
         </Text>
 
-        {exercises.map((exercise) => (
-          <TouchableOpacity
-            key={exercise.id}
-            style={styles.card}
-            onPress={() => router.push(exercise.route as any)}
-            activeOpacity={0.7}
-          >
-            <View
-              style={[styles.iconBox, { backgroundColor: exercise.bgColor }]}
+        <View style={tablet && styles.cardGridTablet}>
+        {exercises.map((exercise) => {
+          const type = exercise.id as ExerciseType;
+          const isLocked = !hasFullAccess && freeExerciseType !== null && freeExerciseType !== type;
+
+          return (
+            <TouchableOpacity
+              key={exercise.id}
+              style={[styles.card, tablet && styles.cardTablet, isLocked && styles.cardLocked]}
+              onPress={() => handleExercisePress(exercise)}
+              activeOpacity={0.7}
             >
-              <MaterialCommunityIcons
-                name={exercise.icon as any}
-                size={32}
-                color={exercise.color}
-              />
-            </View>
-            <View style={styles.cardContent}>
-              <Text style={styles.cardTitle}>{exercise.title}</Text>
-              <Text style={styles.cardDescription}>{exercise.description}</Text>
-            </View>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={24}
-              color="#CBD5E1"
-            />
-          </TouchableOpacity>
-        ))}
+              <View
+                style={[styles.iconBox, { backgroundColor: isLocked ? '#F1F5F9' : exercise.bgColor }]}
+              >
+                <MaterialCommunityIcons
+                  name={exercise.icon as any}
+                  size={32}
+                  color={isLocked ? '#CBD5E1' : exercise.color}
+                />
+              </View>
+              <View style={styles.cardContent}>
+                <Text style={[styles.cardTitle, isLocked && styles.cardTitleLocked]}>{exercise.title}</Text>
+                <Text style={styles.cardDescription}>{exercise.description}</Text>
+              </View>
+              {isLocked ? (
+                <MaterialCommunityIcons name="lock" size={22} color="#CBD5E1" />
+              ) : (
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={24}
+                  color="#CBD5E1"
+                />
+              )}
+            </TouchableOpacity>
+          );
+        })}
+        </View>
 
         <View style={{ height: 20 }} />
       </ScrollView>
+
+      {/* Blocked exercise paywall modal */}
+      <Modal visible={blockedPaywall} transparent animationType="slide" onRequestClose={() => setBlockedPaywall(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setBlockedPaywall(false)}>
+          <Pressable style={styles.modalSheet}>
+            <MaterialCommunityIcons name="crown" size={48} color="#F59E0B" style={{ alignSelf: 'center', marginBottom: 12 }} />
+            <Text style={styles.modalTitle}>Unlock All Exercises</Text>
+            <Text style={styles.modalBody}>
+              Free users can only access one exercise type per session. Upgrade to practice sound, words, sentences, breathing, and voice freely.
+            </Text>
+            <TouchableOpacity
+              style={styles.modalBtn}
+              onPress={() => { setBlockedPaywall(false); setPaymentModalVisible(true); }}
+            >
+              <Text style={styles.modalBtnText}>Unlock Premium</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setBlockedPaywall(false)} style={{ marginTop: 12 }}>
+              <Text style={styles.modalCancel}>Maybe later</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <PaymentModal
+        visible={paymentModalVisible}
+        onClose={() => setPaymentModalVisible(false)}
+        onSuccess={() => setPaymentModalVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -142,9 +236,37 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#1E293B",
   },
+  trialBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFBEB',
+    borderBottomWidth: 1,
+    borderBottomColor: '#FDE68A',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  trialText: { flex: 1, fontSize: 12, color: '#92400E' },
+  trialBold: { fontWeight: '800' },
+  freeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF2F2',
+    borderBottomWidth: 1,
+    borderBottomColor: '#FCA5A5',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  freeText: { flex: 1, fontSize: 12, color: '#991B1B' },
+  upgradeLink: { fontSize: 12, fontWeight: '800', color: '#EF4444' },
   scrollContent: {
     padding: 20,
+    width: '100%',
+    maxWidth: 1000,
+    alignSelf: 'center',
   },
+  cardGridTablet: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   subtitle: {
     fontSize: 15,
     color: "#64748B",
@@ -172,6 +294,11 @@ const styles = StyleSheet.create({
       },
     }),
   },
+  cardTablet: { width: '48%', marginBottom: 0 },
+  cardLocked: {
+    opacity: 0.55,
+    backgroundColor: '#F8FAFC',
+  },
   iconBox: {
     width: 60,
     height: 60,
@@ -189,9 +316,36 @@ const styles = StyleSheet.create({
     color: "#1E293B",
     marginBottom: 4,
   },
+  cardTitleLocked: { color: '#94A3B8' },
   cardDescription: {
     fontSize: 13,
     color: "#64748B",
     lineHeight: 18,
   },
+  // Paywall modal
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    backgroundColor: 'white',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 28,
+    paddingBottom: 40,
+  },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: '#1E293B', textAlign: 'center', marginBottom: 10 },
+  modalBody: { fontSize: 14, color: '#64748B', textAlign: 'center', lineHeight: 22, marginBottom: 20 },
+  modalBtn: {
+    backgroundColor: '#F59E0B',
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  modalBtnText: { color: 'white', fontWeight: '800', fontSize: 16 },
+  modalCancel: { color: '#94A3B8', fontSize: 14, textAlign: 'center' },
 });

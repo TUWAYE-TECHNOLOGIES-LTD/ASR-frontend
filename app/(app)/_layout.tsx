@@ -1,119 +1,43 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Tabs } from "expo-router";
-import React from "react";
-import { StyleSheet } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLang } from "../../contexts/LanguageContext";
+import React, { useContext } from 'react';
+import { withLayoutContext } from 'expo-router';
+import { createBottomTabNavigator, type BottomTabNavigationOptions, type BottomTabNavigationEventMap } from '@react-navigation/bottom-tabs';
+import type { ParamListBase, TabNavigationState } from '@react-navigation/native';
+import { useWindowDimensions } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AuthGuard } from '../../components/auth/AuthGuard';
+import { OfflineBanner } from '../../components/ui/OfflineBanner';
+import { ExperienceBoundary, LearningProfileContext } from '../../src/features/learning/components/ExperienceBoundary';
+import { PracticeTourProvider, TourAnchor, TourHost } from '../../src/features/learning/components/PracticeTour';
+import { APP_ROUTES, primaryNavigation } from '../../src/features/learning/model/navigation';
+import { restoreTabState } from '../../src/shared/navigation/restoreTabState';
+
+// Expo 6's public Tabs replaces UNSTABLE_router supplied by callers. Its layout
+// adapter lets us compose Expo's own tab behavior with the hydration fallback.
+const NativeTabs = createBottomTabNavigator();
+const Tabs = withLayoutContext<BottomTabNavigationOptions, typeof NativeTabs.Navigator,
+  TabNavigationState<ParamListBase>, BottomTabNavigationEventMap>(NativeTabs.Navigator);
+const tabTargets = ['home-tab', 'practice-tab', 'speak-tab', 'progress-tab', 'therapy-tab'] as const;
 
 export default function AppLayout() {
-  const activeColor = "#FFFFFF";
-  const inactiveColor = "rgba(255,255,255,0.6)";
-  const insets = useSafeAreaInsets();
-  const tabBarHeight = 60 + insets.bottom;
-  const { t } = useLang();
-
-  return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: activeColor,
-        tabBarInactiveTintColor: inactiveColor,
-        tabBarStyle: [
-          styles.tabBar,
-          { height: tabBarHeight, paddingBottom: insets.bottom + 6 },
-        ],
-        tabBarLabelStyle: styles.tabLabel,
-      }}
-    >
-      <Tabs.Screen
-        name="home"
-        options={{
-          title: t("nav_home"),
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="home" size={26} color={color} />
-          ),
-        }}
-      />
-
-      <Tabs.Screen name="talk" options={{ title: t("nav_talk"), href: null }} />
-
-      <Tabs.Screen
-        name="communication/index"
-        options={{
-          title: t("nav_talk"),
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="microphone" size={26} color={color} />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="therapy/index"
-        options={{
-          title: t("nav_therapy"),
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons
-              name="medical-bag"
-              size={26}
-              color={color}
-            />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: t("nav_settings"),
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons
-              name="account-cog-outline"
-              size={26}
-              color={color}
-            />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="logout"
-        options={{
-          title: t("nav_logout"),
-          tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="logout" size={26} color={color} />
-          ),
-        }}
-      />
-
-      {/* --- HIDE ALL OTHER AUTO-GENERATED TABS --- */}
-      <Tabs.Screen name="practice" options={{ href: null }} />
-      <Tabs.Screen name="exercise" options={{ href: null }} />
-      <Tabs.Screen name="exercise/index" options={{ href: null }} />
-      <Tabs.Screen name="practice/mouth" options={{ href: null }} />
-      <Tabs.Screen name="practice/sound" options={{ href: null }} />
-      <Tabs.Screen name="practice/word" options={{ href: null }} />
-      <Tabs.Screen name="practice/sentence" options={{ href: null }} />
-      <Tabs.Screen name="practice/breathing" options={{ href: null }} />
-      <Tabs.Screen name="practice/voice" options={{ href: null }} />
-      <Tabs.Screen name="feedback/index" options={{ href: null }} />
-      <Tabs.Screen name="therapy/guardian" options={{ href: null }} />
-      <Tabs.Screen name="profile/index" options={{ href: null }} />
-      <Tabs.Screen name="profile/edit-details" options={{ href: null }} />
-      <Tabs.Screen name="therapy/session-review" options={{ href: null }} />
-      <Tabs.Screen name="community/index" options={{ href: null }} />
+  return <AuthGuard><PracticeTourProvider><ExperienceBoundary><AppTabs /></ExperienceBoundary></PracticeTourProvider></AuthGuard>;
+}
+function AppTabs() {
+  const profile=useContext(LearningProfileContext),insets=useSafeAreaInsets();
+  const {width}=useWindowDimensions();
+  const tablet=width>=768;
+  const primary=primaryNavigation(profile?.audience==='child');
+  const visible=new Set<string>(primary.map(screen=>screen.name));
+  return <TourHost child={profile?.audience==='child'} ready={!!profile?.intake}><OfflineBanner />
+    <Tabs initialRouteName="home" UNSTABLE_router={restoreTabState} screenOptions={{headerShown:false,tabBarActiveTintColor:'#0284C7',tabBarInactiveTintColor:'#475569',
+      tabBarStyle:{height:(tablet?72:64)+insets.bottom,paddingBottom:insets.bottom+6,paddingTop:8,backgroundColor:'#fff',borderTopColor:'#E2E8F0'},
+      tabBarItemStyle:tablet?{maxWidth:180}:undefined,
+      tabBarLabelStyle:{fontSize:tablet?14:12,fontWeight:'600'}}}>
+      {primary.map((screen,index)=><Tabs.Screen key={screen.name} name={screen.name} options={{title:screen.title,
+        tabBarIcon:({color})=><TourAnchor id={tabTargets[index]}><MaterialCommunityIcons name={screen.icon} size={26} color={color}/></TourAnchor>}}/>)}
+      {APP_ROUTES.filter(name=>!visible.has(name)).map(name=><Tabs.Screen key={name} name={name}
+        options={{tabBarButton:()=>null,tabBarItemStyle:{display:'none'}}}/>)}
     </Tabs>
-  );
+  </TourHost>;
 }
 
-const styles = StyleSheet.create({
-  tabBar: {
-    paddingTop: 10,
-    backgroundColor: "#00A8E8",
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-});
