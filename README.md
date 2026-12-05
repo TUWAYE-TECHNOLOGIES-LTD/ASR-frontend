@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/images/icon.png" alt="Tuwaye AI app icon" width="96">
+  <img src="./assets/images/tuwayelogo.png" alt="Tuwaye AI logo" width="96">
 </p>
 
 # Tuwaye AI
