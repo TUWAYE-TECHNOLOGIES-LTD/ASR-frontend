@@ -38,12 +38,6 @@ import {
 
 const PHRASES_KEY = "quick_phrases";
 
-function scoreColor(val: number) {
-  if (val >= 80) return "#10B981";
-  if (val >= 50) return "#F59E0B";
-  return "#EF4444";
-}
-
 function ScoreBar({ value, color }: { value: number; color: string }) {
   return (
     <View style={styles.scoreBarTrack}>
@@ -62,14 +56,15 @@ function ScoreBar({ value, color }: { value: number; color: string }) {
 
 export default function TherapyDashboard() {
   const router = useRouter();
-  const { t } = useLang();
+  const { t, interfaceLang } = useLang();
+  const dateLocale = { EN: "en-UG", LG: "lg-UG", SW: "sw-UG" }[interfaceLang];
   const { hasFullAccess, reason, orgName, trialDaysLeft } = useFreemium();
   const [showPaywallModal, setShowPaywallModal] = useState(false);
   const [ratings, setRatings] = useState<SpeechRating[]>([]);
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
   const [totalPhrases, setTotalPhrases] = useState(0);
   const [assignedTasks, setAssignedTasks] = useState<AssignedTask[]>([]);
-  const [historyStatus, setHistoryStatus] = useState('Loading practice history…');
+  const [historyFailed, setHistoryFailed] = useState<boolean | null>(null);
   const [streak, setStreak] = useState(0);
 
   useFocusEffect(useCallback(() => {
@@ -82,8 +77,8 @@ export default function TherapyDashboard() {
         if (!active) return;
         setRatings(rs); setTotalPhrases(raw ? JSON.parse(raw).length : 0); setAssignedTasks(tasks); setSessions(current);
         setStreak(practiceStreak(history.attempts));
-        setHistoryStatus(history.syncError ?? (history.pendingCount ? `${history.pendingCount} practice update(s) waiting to sync.` : 'Practice history is up to date.'));
-      }).catch(() => { if (active) setHistoryStatus('Practice history could not be loaded. Please retry.'); });
+        setHistoryFailed(!!history.syncError);
+      }).catch(() => { if (active) setHistoryFailed(true); });
     return () => { active = false; };
   }, []));
 
@@ -106,12 +101,12 @@ export default function TherapyDashboard() {
   }, [sessions]);
 
   const weeklyTrend = useMemo(() => {
-    const days: { label: string; score: number }[] = [];
+    const days: { label: string; score: number | null }[] = [];
+    const latestVersion = sessions.find(s => s.measurement === "transcript_match" && Number.isFinite(s.pronunciation))?.scoreVersion;
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const dayStr = d.toDateString();
-      const latestVersion = sessions.find(s => s.measurement === 'transcript_match')?.scoreVersion;
       const ds = sessions.filter(
         (s) => new Date(s.savedAt).toDateString() === dayStr,
       ).filter(s => s.measurement === 'transcript_match' && s.scoreVersion === latestVersion && Number.isFinite(s.pronunciation));
@@ -119,16 +114,14 @@ export default function TherapyDashboard() {
         ? Math.round(
             ds.reduce((sum, s) => sum + (s.pronunciation ?? 0), 0) / ds.length,
           )
-        : 0;
+        : null;
       days.push({
-        label: d.toLocaleDateString("en", { weekday: "short" }),
+        label: d.toLocaleDateString(dateLocale, { weekday: "short" }),
         score: dayAvg,
       });
     }
     return days;
-  }, [sessions]);
-
-  const maxTrend = Math.max(...weeklyTrend.map((d) => d.score), 1);
+  }, [dateLocale, sessions]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -323,53 +316,26 @@ export default function TherapyDashboard() {
             </View>
             <Text style={styles.cardHeaderTitle}>{t("therapy_progress")}</Text>
           </View>
-          <Text>{historyStatus}</Text>
-          <PracticeSyncStatus onRefreshed={history => {
-            setSessions(history.attempts.filter(a => a.activity === 'practice').map(attemptToSession));
-            setStreak(practiceStreak(history.attempts)); setHistoryStatus(history.syncError ?? 'Practice history refreshed.');
-          }} />
-          <Text>Only matching score versions are averaged. Self-ratings and older scores are excluded.</Text>
-
           {sessions.length > 0 ? (
-            <View style={{ gap: 14, marginTop: 6 }}>
-              <View style={styles.scoreRow}>
-                <Text style={styles.scoreLabel}>
-                  Experimental transcript match
-                </Text>
-                <ScoreBar
-                  value={scores.pronunciation}
-                  color={scoreColor(scores.pronunciation)}
-                />
-                <Text
-                  style={[
-                    styles.scoreValue,
-                    { color: scoreColor(scores.pronunciation) },
-                  ]}
-                >
-                  {Number.isFinite(scores.pronunciation) ? `${scores.pronunciation}%` : 'Not measured'}
-                </Text>
+            <View style={styles.metrics}>
+              <View style={styles.matchPanel}>
+                <View style={styles.metricHeading}>
+                  <Text style={styles.scoreLabel}>{t("therapy_match_average")}</Text>
+                  {Number.isFinite(scores.pronunciation) && (
+                    <Text style={styles.scoreValue}>{scores.pronunciation}%</Text>
+                  )}
+                </View>
+                {Number.isFinite(scores.pronunciation) ? (
+                  <ScoreBar value={scores.pronunciation} color="#0E7490" />
+                ) : <Text style={styles.metricNote}>{t("therapy_no_comparable")}</Text>}
+                <Text style={styles.metricNote}>{t("therapy_match_note")}</Text>
               </View>
-
-              <View style={styles.scoreRow}>
+              <View style={styles.fluencyRow}>
                 <Text style={styles.scoreLabel}>{t("practice_fluency")}</Text>
-                <ScoreBar
-                  value={scores.fluency}
-                  color={scoreColor(scores.fluency)}
-                />
-                <Text
-                  style={[
-                    styles.scoreValue,
-                    { color: scoreColor(scores.fluency) },
-                  ]}
-                >
-                  Not measured
-                </Text>
+                <Text style={styles.mutedValue}>{t("therapy_not_measured")}</Text>
               </View>
             </View>
-          ) : (
-            <Text style={styles.emptyText}>{t("therapy_no_sessions")}</Text>
-          )}
-
+          ) : historyFailed === false && <Text style={styles.emptyText}>{t("therapy_no_comparable")}</Text>}
           {ratings.length > 0 && (
             <View style={styles.ratingSection}>
               <Text style={styles.ratingSectionLabel}>{t("therapy_speech_rating")}</Text>
@@ -388,55 +354,67 @@ export default function TherapyDashboard() {
               </View>
             </View>
           )}
+          <PracticeSyncStatus compact loadFailed={historyFailed === true} onRefreshed={history => {
+            setSessions(history.attempts.filter(a => a.activity === 'practice').map(attemptToSession));
+            setStreak(practiceStreak(history.attempts));
+            setHistoryFailed(!!history.syncError);
+          }} />
         </View>
 
-        {/* Weekly Trend Bar Chart */}
         {sessions.length > 0 && (
           <View style={styles.card}>
             <View style={styles.cardHeaderRow}>
               <View style={[styles.iconBox, { backgroundColor: "#EFF6FF" }]}>
-                <MaterialCommunityIcons
-                  name="trending-up"
-                  size={22}
-                  color="#2563EB"
-                />
+                <MaterialCommunityIcons name="trending-up" size={22} color="#2563EB" />
               </View>
-              <Text style={styles.cardHeaderTitle}>{t("therapy_weekly_trend")}</Text>
+              <Text style={styles.cardHeaderTitle}>{t("therapy_match_week")}</Text>
             </View>
-
-            <View style={styles.chartRow}>
-              {weeklyTrend.map((day, i) => (
-                <View key={i} style={styles.chartCol}>
-                  <Text style={styles.chartPct}>
-                    {day.score > 0 ? `${day.score}%` : ""}
-                  </Text>
-                  <View style={styles.chartBarTrack}>
-                    <View
-                      style={[
-                        styles.chartBarFill,
-                        {
-                          height: `${(day.score / maxTrend) * 100}%` as any,
-                          backgroundColor: scoreColor(day.score),
-                          opacity: day.score > 0 ? 1 : 0.2,
-                        },
-                      ]}
-                    />
+            {weeklyTrend.some(day => day.score !== null) ? (
+              <View style={styles.chartRow}>
+                {weeklyTrend.map((day, i) => (
+                  <View key={i} style={styles.chartCol}>
+                    <Text style={styles.chartPct}>{day.score === null ? "—" : `${day.score}%`}</Text>
+                    <View style={styles.chartBarTrack}>
+                      {day.score !== null && <View style={[styles.chartBarFill,
+                        { height: `${day.score}%`, backgroundColor: "#0E7490" }]} />}
+                    </View>
+                    <Text style={styles.chartDayLabel}>{day.label}</Text>
                   </View>
-                  <Text style={styles.chartDayLabel}>{day.label}</Text>
-                </View>
-              ))}
-            </View>
+                ))}
+              </View>
+            ) : <Text style={styles.emptyText}>{t("therapy_no_week_scores")}</Text>}
           </View>
         )}
-        <View style={styles.card}>
-          <Text style={styles.cardHeaderTitle}>Recent practice activity</Text>
-          {sessions.slice(0, 20).map(session => <TouchableOpacity key={session.id}
-            onPress={() => router.push({ pathname: '/(app)/therapy/session-review', params: { sessionId: session.id } })}
-            style={{ paddingVertical: 12 }}>
-            <Text>{session.reference} · {new Date(session.savedAt).toLocaleDateString()} · {session.completed ? 'Completed' : 'Unscored attempt'}</Text>
-            <Text>{session.measurement === 'transcript_match' ? `${session.transcriptAccuracy ?? '—'}% transcript match` : session.measurement} · {session.scoreVersion}</Text>
-          </TouchableOpacity>)}
-        </View>
+        {(sessions.length > 0 || historyFailed === false) && <View style={styles.card}>
+          <View style={styles.cardHeaderRow}>
+            <View style={[styles.iconBox, { backgroundColor: "#EFF6FF" }]}>
+              <MaterialCommunityIcons name="history" size={22} color="#2563EB" />
+            </View>
+            <Text style={styles.cardHeaderTitle}>{t("therapy_recent_activity")}</Text>
+          </View>
+          {sessions.length === 0 && <Text style={styles.emptyText}>
+            {t("therapy_no_sessions")}
+          </Text>}
+          {sessions.slice(0, 20).map(session => {
+            const match = session.measurement === "transcript_match" ? session.transcriptAccuracy : undefined;
+            const date = new Date(session.savedAt).toLocaleDateString(dateLocale, { day: "numeric", month: "short", year: "numeric" });
+            return <TouchableOpacity key={session.id} accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/(app)/therapy/session-review', params: { sessionId: session.id } })}
+              style={styles.activityRow} activeOpacity={0.7}>
+              <View style={styles.activityText}>
+                <Text numberOfLines={2} style={styles.activityTitle}>{session.reference.trim() || t("therapy_practice_attempt")}</Text>
+                <Text style={styles.activityDate}>{date}</Text>
+                <View style={styles.activityMeta}>
+                  <Text style={styles.activityStatus}>{t(session.completed ? "therapy_attempt_done" : "therapy_attempt_unscored")}</Text>
+                  {typeof match === "number" && Number.isFinite(match) && (
+                    <Text style={styles.matchTag}>{t("therapy_match_label").replace("{score}", String(match))}</Text>
+                  )}
+                </View>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={22} color="#64748B" />
+            </TouchableOpacity>;
+          })}
+        </View>}
       </ScrollView>
 
       {/* Paywall Modal */}
@@ -544,7 +522,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  cardHeaderTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
+  cardHeaderTitle: { flexShrink: 1, fontSize: 16, fontWeight: "800", color: "#0F172A" },
 
   /* Therapist Tasks */
   taskSub: { fontSize: 13, color: "#64748B", marginBottom: 12 },
@@ -590,25 +568,32 @@ const styles = StyleSheet.create({
   moduleSub: { fontSize: 11, color: "#64748B", fontWeight: "600" },
 
   /* Progress Metrics */
-  scoreRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  scoreLabel: { width: 110, fontSize: 13, fontWeight: "700", color: "#475569" },
+  metrics: { marginTop: 14, gap: 12 },
+  matchPanel: { padding: 14, gap: 10, borderRadius: 14, backgroundColor: "#F0F9FC" },
+  metricHeading: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
+  scoreLabel: { flexGrow: 1, flexShrink: 1, fontSize: 14, fontWeight: "700", color: "#1E293B" },
+  metricNote: { fontSize: 12, lineHeight: 18, color: "#475569" },
+  fluencyRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingHorizontal: 2 },
+  mutedValue: { fontSize: 13, color: "#475569", backgroundColor: "#F1F5F9", borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8 },
   scoreBarTrack: {
-    flex: 1,
     height: 8,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#DCEBF0",
     borderRadius: 4,
     overflow: "hidden",
   },
   scoreBarFill: { height: "100%", borderRadius: 4 },
-  scoreValue: { width: 44, fontSize: 13, fontWeight: "800", textAlign: "right" },
-  emptyText: { fontSize: 13, color: "#94A3B8", textAlign: "center", paddingVertical: 10 },
+  scoreValue: { fontSize: 24, fontWeight: "800", color: "#155E75", fontVariant: ["tabular-nums"] },
+  emptyText: { fontSize: 14, lineHeight: 21, color: "#475569", paddingTop: 12 },
+  activityRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, borderTopWidth: 1, borderTopColor: "#E2E8F0", minHeight: 60 },
+  activityText: { flex: 1, gap: 4 },
+  activityTitle: { fontSize: 16, fontWeight: "700", color: "#0F172A" },
+  activityDate: { fontSize: 13, color: "#475569" },
+  activityMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 3 },
+  activityStatus: { fontSize: 12, fontWeight: "600", color: "#475569" },
+  matchTag: { fontSize: 12, fontWeight: "700", color: "#155E75", backgroundColor: "#E8F5F9", borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8 },
   ratingSection: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: "#F1F5F9" },
   ratingSectionLabel: { fontSize: 13, fontWeight: "700", color: "#64748B", marginBottom: 6 },
-  starsRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  starsRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 },
   avgText: { fontSize: 13, fontWeight: "700", color: "#475569", marginLeft: 8 },
 
   /* Chart */
@@ -616,8 +601,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    height: 140,
-    paddingTop: 20,
+    paddingTop: 16,
   },
   chartCol: { alignItems: "center", flex: 1 },
   chartPct: { fontSize: 10, fontWeight: "700", color: "#64748B", marginBottom: 6 },

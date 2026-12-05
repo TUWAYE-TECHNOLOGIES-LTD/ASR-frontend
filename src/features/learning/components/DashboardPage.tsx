@@ -7,7 +7,7 @@ type Icon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** Dashboard styling for guided features without changing their data or controls. */
 export function DashboardPage({title,icon,eyebrow,headline,description,children,badges=[],headerAction}:{
-  title:string;icon:Icon;eyebrow:string;headline:string;description:string;
+  title:string;icon:Icon;eyebrow?:string;headline?:string;description?:string;
   children:React.ReactNode;badges?:string[];headerAction?:React.ReactNode;
 }) {
   return <SafeAreaView style={styles.page} edges={['top','left','right']}>
@@ -16,10 +16,10 @@ export function DashboardPage({title,icon,eyebrow,headline,description,children,
       {headerAction}
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.hero}><View style={styles.heroRow}><Text style={styles.eyebrow}>{eyebrow}</Text><MaterialCommunityIcons name={icon} size={20} color="#7DD3FC"/></View>
+      {!!headline&&<View style={styles.hero}><View style={styles.heroRow}><Text style={styles.eyebrow}>{eyebrow}</Text><MaterialCommunityIcons name={icon} size={20} color="#7DD3FC"/></View>
         <Text style={styles.headline}>{headline}</Text><Text style={styles.description}>{description}</Text>
         {!!badges.length&&<View style={styles.badges}>{badges.map(badge=><Text key={badge} style={styles.badge}>{badge}</Text>)}</View>}
-      </View>{children}
+      </View>}{children}
     </ScrollView>
   </SafeAreaView>;
 }

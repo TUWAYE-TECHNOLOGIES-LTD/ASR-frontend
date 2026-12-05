@@ -1,67 +1,62 @@
-# Tuwaye AI mobile app
+<p align="center">
+  <img src="./assets/images/icon.png" alt="Tuwaye AI app icon" width="96">
+</p>
 
-Expo 54, React Native, TypeScript and Supabase. Speech inference runs on Modal.
-Use Node 22 and the committed npm lockfile.
+# Tuwaye AI
 
-## Start a new checkout
+**Speech practice and everyday communication, built in Uganda.**
 
-Run in this directory:
+Tuwaye AI is a mobile app for adults and children who want structured speech practice and support with everyday communication. Learners can follow guided activities, record their speech, and track their practice over time. A basic communication board gives them quick access to common phrases.
 
-```powershell
+[Project website](https://tuwayeai.org/) · [Architecture](#architecture) · [Local development](#local-development)
+
+## What learners can do
+
+- **Practice speech.** Work through guided sound, word, and sentence exercises with spoken examples and recording tools.
+- **Follow a daily plan.** Set practice goals in an adult or child experience, with caregiver controls for managed use.
+- **Communicate everyday needs.** Use a fixed-phrase board with an audio pack that can be downloaded for offline use.
+- **Continue across devices.** Save guided activity locally and sync it to the learner’s account. Learners can opt in to share guided activity with an assigned therapist for exercises and feedback.
+
+The interface supports English, Luganda, and Kiswahili. Speech model selection is handled for each supported language and speech feature.
+
+## Architecture
+
+| Layer | Implementation |
+| --- | --- |
+| Mobile client | Expo SDK 54, React Native 0.81, React 19, and strict TypeScript. Expo Router handles navigation, Expo Audio handles recording and playback, and i18next handles interface localization. |
+| Application services | Supabase provides authentication, PostgreSQL, storage, and Edge Functions. Account-scoped repositories handle recordings, sessions, and practice history. |
+| Speech inference | Python services on Modal provide transcription, speech synthesis, and scoring. The client routes requests through a language-aware speech policy and supports WebSocket streaming for real-time transcription. |
+
+### Engineering decisions
+
+- **Keep practice responsive on unreliable connections.** Guided activity saves locally first. Synchronization retries with backoff, and conflicting changes to a learning plan require an explicit choice.
+- **Scope data and asynchronous work to the active account.** Session coordination and account-aware storage keep pending speech and learning operations tied to the learner who started them.
+- **Require consent for guided-care sharing.** Database policies restrict therapist access to the currently assigned therapist when the learner has enabled sharing.
+
+Start with [route entry points](./app), the [learning feature](./src/features/learning), or the [speech policy](./services/speech-policy.ts). The [regression tests](./tests) cover account isolation, speech lifecycle, authentication and setup, and learning continuity.
+
+## Local development
+
+Use **Node.js 22 or newer** and npm. Run these commands from the root of the mobile repository.
+
+```sh
 npm ci
-Copy-Item .env.example .env
-# Fill in your public Supabase settings. Preserve an existing .env.
+```
+
+Copy [`.env.example`](./.env.example) to `.env` if you are setting up a fresh checkout. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` for your development project. Use a Supabase publishable or anon key. Store service-role and provider credentials on the server.
+
+```sh
 npm run validate:config
-npm run check
 npm start
 ```
 
-The existing development endpoint defaults are retained. Use a development build
-for native acceptance testing; Expo Go is useful for iteration but does not prove
-installed-app deep links or release behavior.
+| Command | Purpose |
+| --- | --- |
+| `npm run android` | Build and run the Android development app with the Android SDK. |
+| `npm run ios` | Build and run the iOS development app on macOS with Xcode. |
+| `npm run web` | Start the browser development server. |
+| `npm run check` | Run the module inventory, TypeScript, ESLint, and offline regression suites. |
+| `npm run smoke:web` | Compile a web build with synthetic configuration for local verification. |
+| `npm run validate:release` | Check explicit staging or production configuration. |
 
-## Commands
-
-- `npm run check`: import inventory, generated route types, TypeScript, lint and
-  account, speech and setup/auth regression tests; no live cloud calls.
-- `npm run smoke:web`: compile using synthetic targets; never distribute its output.
-- `npm run validate:config`: validate local configuration without printing values.
-- `npm run validate:release`: require explicit staging/production configuration.
-- `node scripts/inventory-project.cjs --write`: refresh the reviewed module map.
-
-Read [Package 4](../docs/APP_ALIGNMENT_PACKAGE_4.md) for EAS environments, email
-redirect allowlists, CI, diagnostics, release prerequisites and rollback. No new
-SQL is introduced by Package 4. Earlier migrations and Modal deployment still apply.
-
-The [adult/child product foundation](../docs/PRODUCT_STAGE_1.md) adds Today,
-personal goals, optional shared play, participation and essential communication.
-The [implementation plan](../docs/PRODUCT_IMPLEMENTATION_PLAN.md) distinguishes
-this first stage from the remaining care, language and clinical validation work.
-`npm run check` also runs the learning/communication regression suite.
-
-[Stage 2](../docs/PRODUCT_STAGE_2.md) adds cloud learning continuity and consented
-guided assignments/feedback. **Apply `../supabase/032_learning_continuity.sql`
-after 031** before testing those cloud features. Local data remains available if
-the migration or network is unavailable. `npm run check` also includes continuity
-regressions; SQL isolation assertions have a separate disposable-database runner.
-
-## Organization
-
-- `app/`: Expo Router entry points and existing routes. Auth routes are thin wrappers.
-- `src/features/auth/`: auth screens, hooks, services and transient email-flow state.
-- `src/features/learning/`: adult/child preferences, Today, guided activities,
-  navigation policy, caregiver controls and local participation.
-- `src/features/communication/`: simplified English board and downloaded/public
-  fixed-message audio; the public card never exposes private account content.
-- `src/config/`: shared environment validation and public production resource pins.
-- `src/shared/`: shared application infrastructure such as the root error boundary.
-- `services/`: existing account, practice, recordings, speech and access repositories.
-- `components/`, `hooks/`, `store/`, `utils/`, `types/`: established shared modules.
-- `tests/`, `scripts/`: offline regression coverage and reproducible project checks.
-- `supabase/`: app database baseline/Edge Functions; follow the documented migration
-  lineage before changing a deployed database.
-
-[Folder conventions](FOLDER_STRUCTURE.md) and [collaboration guide](COLLABORATION_GUIDE.md)
-explain how to continue migrating one feature at a time without changing its URLs.
-Do not add service-role keys, provider secrets, passwords or personal speech to
-public environment files, diagnostics or tickets.
+End-to-end testing requires a configured Supabase project and deployed Modal endpoints. The [environment template](./.env.example) lists speech endpoint overrides. Cloud learning and guided care require backend migration `032_learning_continuity.sql` after 031. Use a native development build to verify microphone permissions, background and resume behavior, and auth deep links. Speech regressions mock inference, so model quality requires separate evaluation.
